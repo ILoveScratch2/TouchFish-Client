@@ -558,7 +558,13 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
 
   void _pruneRecalledEssence(ChatWsEvent event) {
     if (_essenceMids.isEmpty) return;
-    if (event.type != 'MESSAGE.NEW' && event.type != 'NOTIFICATION.NEW') return;
+    // 实时撤回 MESSAGE.RECALLED
+    // MESSAGE.NEW / NOTIFICATION.NEW 兼容路径
+    if (event.type != 'MESSAGE.NEW' &&
+        event.type != 'MESSAGE.RECALLED' &&
+        event.type != 'NOTIFICATION.NEW') {
+      return;
+    }
     final data = event.notification;
     if (data == null) return;
     final info = NotificationInfo.fromServerMessageInfo(data);

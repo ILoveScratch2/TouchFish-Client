@@ -502,8 +502,8 @@ class NotificationService extends ChangeNotifier {
     _pollInterval = interval;
     _pollTimer?.cancel();
     _pollTimer = null;
-    // 首次启动/登录时会在短时间内恢复历史通知（可能较多），
-    // 抑制应用内横幅一段时间，只累计各栏目角标，避免集中轰炸。
+    // 首次启动/登录时会在短时间内恢复历史通知（可能较多）
+    // 抑制应用内横幅一段时间，只累计各栏目角标
     if (_isFirstFetchForSession || _isInitialLoad) {
       AppNotificationService.instance.suppressInAppBanners(
         const Duration(seconds: 10),
@@ -606,13 +606,17 @@ class NotificationService extends ChangeNotifier {
     if (event.notification == null) return;
     final notification = NotificationInfo.fromServerJson(event.notification!);
     if (ephemeral || notification.isTransientEvent) {
-      if (notification.isEssenceEvent) {
-        final gid = notification.groupEventGid;
-        if (gid != null) _essenceChanges.add(gid);
-        if (gid != null &&
-            ChatDataService.instance.roomNotifyLevel('G$gid') != 0) {
-          return;
-        }
+      final gid = notification.groupEventGid;
+      // 刷新信号先发：即使不该提醒，精华页也要重新拉取
+      if (notification.isEssenceEvent && gid != null) {
+        _essenceChanges.add(gid);
+      }
+      
+      final selfUid = AuthState.instance.uid;
+      if (selfUid != null && notification.senderUid == selfUid) return;
+      if (gid != null &&
+          ChatDataService.instance.roomNotifyLevel('G$gid') != 0) {
+        return;
       }
       unawaited(_presentNotification(notification));
       return;
