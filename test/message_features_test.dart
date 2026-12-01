@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:touchfish_client/l10n/app_localizations.dart';
 import 'package:touchfish_client/models/file_attachment.dart';
@@ -795,6 +796,54 @@ void main() {
     final avatarTop = tester.getTopLeft(find.byType(CircleAvatar)).dy;
     final messageTop = tester.getTopLeft(find.text(message.text)).dy;
     expect(avatarTop, lessThan(messageTop));
+  });
+
+  testWidgets('tapping the message avatar opens the sender profile', (
+    tester,
+  ) async {
+    await SettingsService.instance.setValue('enableMarkdownRendering', false);
+    final message = ChatMessage(
+      id: 'avatar-tap',
+      mid: 41,
+      text: 'hello',
+      timestamp: DateTime(2026),
+      isMe: false,
+      senderUid: 2,
+      senderName: 'Alice',
+    );
+    final router = GoRouter(
+      initialLocation: '/chat/G1',
+      routes: [
+        GoRoute(
+          path: '/chat/:roomId',
+          builder: (_, _) => Scaffold(body: MessageBubble(message: message)),
+        ),
+        GoRoute(
+          path: '/user/:userId',
+          builder: (_, state) => Scaffold(
+            body: Text('profile-${state.pathParameters['userId']}'),
+          ),
+        ),
+      ],
+    );
+    await tester.pumpWidget(
+      MaterialApp.router(
+        routerConfig: router,
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(CircleAvatar));
+    await tester.pumpAndSettle();
+
+    expect(find.text('profile-2'), findsOneWidget);
   });
 
   testWidgets('quickly crossing messages leaves only one hover action menu', (

@@ -8,6 +8,7 @@ import 'optimized_image.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
+import 'package:go_router/go_router.dart';
 import '../models/message_model.dart';
 import 'package:intl/intl.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -1502,8 +1503,13 @@ class _MessageBubbleState extends State<_MessageBubbleContent>
     );
   }
 
+  /// 气泡前的头像。点击跳转发消息者的用户主页。
+  ///
+  /// 选择模式（多选）下气泡被 `_SelectionWrapper` 的 IgnorePointer 屏蔽，
+  /// 因此这里不必再判断。uid 0 是合法值（例如 root），只有负数无效；
+  /// 拿不到 uid 时保持不可点击。
   Widget _buildAvatar(ColorScheme colorScheme, String? senderAvatar) {
-    return CircleAvatar(
+    final avatar = CircleAvatar(
       radius: 16,
       backgroundColor: colorScheme.primaryContainer,
       child: senderAvatar != null
@@ -1516,6 +1522,13 @@ class _MessageBubbleState extends State<_MessageBubbleContent>
               ),
             )
           : Icon(Icons.person, size: 18, color: colorScheme.onPrimaryContainer),
+    );
+    final uid = widget.message.senderUid;
+    if (uid == null || uid < 0) return avatar;
+    return InkWell(
+      customBorder: const CircleBorder(),
+      onTap: () => context.push('/user/$uid'),
+      child: avatar,
     );
   }
 
