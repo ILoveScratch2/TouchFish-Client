@@ -199,43 +199,6 @@ class _StorageManagementScreenState extends State<StorageManagementScreen> {
     }
   }
 
-  Future<void> _dereferenceFile(String hash, String fileName) async {
-    final uid = AuthState.instance.uid;
-    final password = AuthState.instance.password;
-    if (uid == null || password == null) return;
-
-    final l10n = AppLocalizations.of(context)!;
-    final confirmed = await showTouchFishErrorDialog<bool>(
-      context,
-      title: l10n.storageDereference,
-      message: l10n.storageDereferenceConfirm(fileName),
-      icon: Icons.link_off,
-      selectableMessage: false,
-      actions: [
-        TouchFishDialogAction<bool>(label: l10n.cancel, result: false),
-        TouchFishDialogAction<bool>(
-          label: l10n.storageDereference,
-          result: true,
-          isPrimary: true,
-        ),
-      ],
-    );
-    if (confirmed != true || !mounted) return;
-
-    final ok = await TfApiClient.instance.dereferenceFile(uid, password, hash);
-    if (!mounted) return;
-    if (ok) {
-      TouchFishSnackbarService.instance.show(
-        l10n.storageDereferenced(fileName),
-      );
-      await _loadData();
-    } else {
-      TouchFishSnackbarService.instance.show(
-        l10n.storageDereferenceFailed,
-      );
-    }
-  }
-
   IconData _fileIcon(String fileName) {
     final ext = fileName.toLowerCase();
     if (ext.endsWith('.png') ||
@@ -507,23 +470,11 @@ class _StorageManagementScreenState extends State<StorageManagementScreen> {
           PopupMenuButton<String>(
             tooltip: MaterialLocalizations.of(context).moreButtonTooltip,
             onSelected: (value) {
-              if (value == 'dereference') {
-                _dereferenceFile(hash, fileName);
-              } else if (value == 'delete') {
+              if (value == 'delete') {
                 _deleteFile(hash, fileName);
               }
             },
             itemBuilder: (context) => [
-              PopupMenuItem(
-                value: 'dereference',
-                child: Row(
-                  children: [
-                    const Icon(Icons.link_off, size: 20),
-                    const SizedBox(width: TFSpace.md),
-                    Text(l10n.storageDereference, maxLines: 1),
-                  ],
-                ),
-              ),
               PopupMenuItem(
                 value: 'delete',
                 child: Row(

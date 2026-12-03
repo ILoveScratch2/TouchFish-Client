@@ -954,6 +954,11 @@
     }
   },
   "fileDownloadFailed": "下載未成",
+  "fileDeletedByUploader": "附件已為上傳者所刪",
+  "fileAdoptToMyFiles": "存入吾之檔案",
+  "fileAdoptSuccess": "已存入吾之檔案",
+  "fileAdoptFailed": "存入不成，檔案或已被清除",
+  "fileAdoptQuotaExceeded": "儲位不足，無法存入",
   "taskSheetTitle": "傳輸之事",
   "taskNoTasks": "今無任務",
   "taskTotalCount": "凡 {count} 項",

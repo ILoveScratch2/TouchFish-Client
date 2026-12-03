@@ -195,9 +195,19 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
       // 修改邮筱
       final newEmail = _emailController.text.trim();
       if (newEmail != _currentUser!.email && newEmail.isNotEmpty) {
+        var emailPassword = password;
+        if (emailPassword.isEmpty) {
+          final entered = await _promptPasswordForSensitiveAction();
+          if (!mounted) return;
+          if (entered == null || entered.isEmpty) {
+            setState(() => _isSubmitting = false);
+            return;
+          }
+          emailPassword = entered;
+        }
         final ok = await TfApiClient.instance.changeEmail(
           uid,
-          password,
+          emailPassword,
           newEmail,
         );
         if (!ok) allOk = false;
@@ -266,6 +276,39 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
         setState(() => _isSubmitting = false);
         TouchFishSnackbarService.instance.show(l10n.profileEditSaveFailed);
       }
+    }
+  }
+
+  /// 改邮箱等敏感操作需要当前密码
+  Future<String?> _promptPasswordForSensitiveAction() async {
+    final l10n = AppLocalizations.of(context)!;
+    final controller = TextEditingController();
+    try {
+      return await showDialog<String>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(l10n.loginPassword),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            obscureText: true,
+            decoration: InputDecoration(labelText: l10n.loginPassword),
+            onSubmitted: (value) => Navigator.pop(dialogContext, value),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(l10n.cancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, controller.text),
+              child: Text(l10n.confirm),
+            ),
+          ],
+        ),
+      );
+    } finally {
+      controller.dispose();
     }
   }
 

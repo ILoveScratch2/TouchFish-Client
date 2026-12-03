@@ -2685,6 +2685,23 @@ class AppLocalizationsEn extends AppLocalizations {
   String get fileDownloadFailed => 'Download failed';
 
   @override
+  String get fileDeletedByUploader =>
+      'This attachment was deleted by the uploader';
+
+  @override
+  String get fileAdoptToMyFiles => 'Save to my files';
+
+  @override
+  String get fileAdoptSuccess => 'Saved to my files';
+
+  @override
+  String get fileAdoptFailed =>
+      'Could not save; the file may have been removed';
+
+  @override
+  String get fileAdoptQuotaExceeded => 'Not enough storage to save this file';
+
+  @override
   String get taskSheetTitle => 'Transfer tasks';
 
   @override

@@ -2554,6 +2554,21 @@ class AppLocalizationsOch extends AppLocalizations {
   String get fileDownloadFailed => '下載未成';
 
   @override
+  String get fileDeletedByUploader => '附件已為上傳者所刪';
+
+  @override
+  String get fileAdoptToMyFiles => '存入吾之檔案';
+
+  @override
+  String get fileAdoptSuccess => '已存入吾之檔案';
+
+  @override
+  String get fileAdoptFailed => '存入不成，檔案或已被清除';
+
+  @override
+  String get fileAdoptQuotaExceeded => '儲位不足，無法存入';
+
+  @override
   String get taskSheetTitle => '傳輸之事';
 
   @override

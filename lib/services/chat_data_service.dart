@@ -922,7 +922,7 @@ class ChatDataService extends ChangeNotifier {
       }
       final seq = await LocalMessageStore.instance.getRoomSyncSeq(room.id);
       if (seq != null && seq > 0) {
-        syncService.registerRoomSeq(room.id, seq);
+        syncService.registerRoomSeq(room.id, seq, recordGaps: false);
         continue;
       }
       // 旧数据迁移的客户端只有 sync_mid

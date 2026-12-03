@@ -12,6 +12,11 @@ class FileAttachment {
   final String? blurhash;
   final bool hasThumb;
 
+  /// 上传者已删除
+  final bool deleted;
+  final bool canAdopt;
+  final int? deletedBy;
+
   const FileAttachment({
     required this.hash,
     required this.fileName,
@@ -21,6 +26,9 @@ class FileAttachment {
     this.height,
     this.blurhash,
     this.hasThumb = false,
+    this.deleted = false,
+    this.canAdopt = false,
+    this.deletedBy,
   });
 
   factory FileAttachment.fromMap(Map<String, dynamic> json) {
@@ -33,10 +41,6 @@ class FileAttachment {
         _asMimeType(json['content_type']);
     final fileType = json['file_type']?.toString();
     final extension = json['extension']?.toString();
-    // 优先级：file_type（服务端一般存扩展名）→ 显式 MIME → extension 字段 → 文件扩展名。
-    // 注意：消息记录里的 content_type 是内容编码（plain / file / redirect），
-    // 不是 MIME。若把它当 MIME 用，缺 file_type 映射的类型（如 m4a 语音）
-    // 会得到 mimeType='file'，进而被渲染成文件卡片而不是语音气泡。
     final mimeType = _mimeFromFileType(fileType)
         ?? rawMime
         ?? _mimeFromFileType(extension)
@@ -53,6 +57,9 @@ class FileAttachment {
       height: _asInt(json['height']),
       blurhash: json['blurhash']?.toString(),
       hasThumb: hasThumb,
+      deleted: json['deleted'] == true,
+      canAdopt: json['can_adopt'] == true,
+      deletedBy: _asInt(json['deleted_by']),
     );
   }
 
@@ -64,6 +71,9 @@ class FileAttachment {
     int? height,
     String? blurhash,
     bool? hasThumb,
+    bool? deleted,
+    bool? canAdopt,
+    int? deletedBy,
   }) {
     return FileAttachment(
       hash: hash,
@@ -74,6 +84,9 @@ class FileAttachment {
       height: height ?? this.height,
       blurhash: blurhash ?? this.blurhash,
       hasThumb: hasThumb ?? this.hasThumb,
+      deleted: deleted ?? this.deleted,
+      canAdopt: canAdopt ?? this.canAdopt,
+      deletedBy: deletedBy ?? this.deletedBy,
     );
   }
 

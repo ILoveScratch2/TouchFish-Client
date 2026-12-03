@@ -318,6 +318,17 @@ class FileCacheService {
     return evictions;
   }
 
+  static String _safeFileName(String raw) {
+    var name = raw.replaceAll('\\', '/').split('/').last;
+    name = name.replaceAll(RegExp(r'[\x00-\x1f]'), '').trim();
+    if (name.isEmpty || name == '.' || name == '..') return 'download';
+    if (RegExp(r'^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(\..*)?$', caseSensitive: false)
+        .hasMatch(name)) {
+      name = '_$name';
+    }
+    return name;
+  }
+
   /// 保存到下载目录
   Future<File?> saveFilePermanently(
     String url,
@@ -335,16 +346,14 @@ class FileCacheService {
         return null;
       }
 
-      var target = path.join(downloadsDir.path, fileName);
+      final safeName = _safeFileName(fileName);
+      var target = path.join(downloadsDir.path, safeName);
       if (await File(target).exists()) {
-        final ext = path.extension(fileName);
-        final stem = path.basenameWithoutExtension(fileName);
+        final ext = path.extension(safeName);
+        final stem = path.basenameWithoutExtension(safeName);
         var counter = 1;
         do {
-          target = path.join(
-            downloadsDir.path,
-            '$stem ($counter)$ext',
-          );
+          target = path.join(downloadsDir.path, '$stem ($counter)$ext');
           counter++;
         } while (await File(target).exists());
       }
@@ -367,10 +376,11 @@ class FileCacheService {
         talker.error('Downloads directory not available');
         return null;
       }
-      var target = path.join(downloadsDir.path, fileName);
+      final safeName = _safeFileName(fileName);
+      var target = path.join(downloadsDir.path, safeName);
       if (await File(target).exists()) {
-        final ext = path.extension(fileName);
-        final stem = path.basenameWithoutExtension(fileName);
+        final ext = path.extension(safeName);
+        final stem = path.basenameWithoutExtension(safeName);
         var counter = 1;
         do {
           target = path.join(downloadsDir.path, '$stem ($counter)$ext');

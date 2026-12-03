@@ -15,6 +15,7 @@ import '../models/file_attachment.dart';
 import '../models/settings_service.dart';
 import '../providers/task/task_manager_provider.dart';
 import '../services/api/tf_api_client.dart';
+import '../services/auth_state.dart';
 import '../utils/format.dart';
 import '../services/file_download_service.dart';
 import '../services/snackbar_service.dart';
@@ -74,11 +75,17 @@ class _FileAttachmentViewState extends ConsumerState<FileAttachmentView> {
   bool _previewRequested = false;
   bool _downloading = false;
 
-  /// 磁盘缓存里已有该文件：省流量模式下也直接展示（零流量）。
+  /// 磁盘缓存里已有该文件：省流量模式下也直接展示（零流量）
   bool _cachedLocally = false;
 
-  /// 当前正在进行的下载任务 ID（用于行内显示真实进度）。
+  /// 当前正在进行的下载任务 ID（用于行内显示真实进度）
   String? _activeTaskId;
+
+  /// 接手（保存到我的文件）请求进行中
+  bool _adopting = false;
+
+  /// 右键位置，用于在指针处弹出桌面菜单
+  Offset? _menuPosition;
   late FileAttachment _attachment;
   late Future<String> _urlFuture;
 
@@ -267,36 +274,88 @@ class _FileAttachmentViewState extends ConsumerState<FileAttachmentView> {
     }
   }
 
-  void _showDownloadOptions() {
+  /// 附件操作菜单项
+  List<Widget> _menuTiles(BuildContext sheetContext) {
     final l10n = AppLocalizations.of(context)!;
+    return [
+      ListTile(
+        leading: const Icon(Symbols.download),
+        title: Text(l10n.fileDownload),
+        onTap: () {
+          Navigator.pop(sheetContext);
+          _download();
+        },
+      ),
+      if (!kIsWeb)
+        ListTile(
+          leading: const Icon(Symbols.save),
+          title: Text(l10n.fileSaveToLocal),
+          subtitle: Text(l10n.fileSaveToLocalDescription),
+          onTap: () {
+            Navigator.pop(sheetContext);
+            _saveToLocal();
+          },
+        ),
+      if (_attachment.canAdopt)
+        ListTile(
+          leading: const Icon(Symbols.folder_copy),
+          title: Text(l10n.fileAdoptToMyFiles),
+          onTap: () {
+            Navigator.pop(sheetContext);
+            _adoptFile(context, l10n);
+          },
+        ),
+    ];
+  }
+
+  void _showAttachmentMenu() {
     showModalBottomSheet(
       context: context,
-      builder: (context) => SafeArea(
+      builder: (sheetContext) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Symbols.download),
-              title: Text(l10n.fileDownload),
-              onTap: () {
-                Navigator.pop(context);
-                _download();
-              },
-            ),
-            if (!kIsWeb)
-              ListTile(
-                leading: const Icon(Symbols.save),
-                title: Text(l10n.fileSaveToLocal),
-                subtitle: Text(l10n.fileSaveToLocalDescription),
-                onTap: () {
-                  Navigator.pop(context);
-                  _saveToLocal();
-                },
-              ),
-          ],
+          children: _menuTiles(sheetContext),
         ),
       ),
     );
+  }
+
+  /// 桌面右键
+  Future<void> _showDesktopMenu() async {
+    final position = _menuPosition;
+    if (position == null) return;
+    final l10n = AppLocalizations.of(context)!;
+    final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
+    final entries = <(IconData, String, VoidCallback)>[
+      (Symbols.download, l10n.fileDownload, _download),
+      if (!kIsWeb) (Symbols.save, l10n.fileSaveToLocal, _saveToLocal),
+      if (_attachment.canAdopt)
+        (Symbols.folder_copy, l10n.fileAdoptToMyFiles, () => _adoptFile(context, l10n)),
+    ];
+    final selected = await showMenu<int>(
+      context: context,
+      position: RelativeRect.fromLTRB(
+        position.dx,
+        position.dy,
+        overlay.size.width - position.dx,
+        overlay.size.height - position.dy,
+      ),
+      items: [
+        for (var i = 0; i < entries.length; i++)
+          PopupMenuItem<int>(
+            value: i,
+            child: Row(
+              children: [
+                Icon(entries[i].$1, size: 20),
+                const SizedBox(width: 12),
+                Flexible(child: Text(entries[i].$2)),
+              ],
+            ),
+          ),
+      ],
+    );
+    if (selected == null || !mounted) return;
+    entries[selected].$3();
   }
 
   Future<void> _preview() async {
@@ -333,8 +392,103 @@ class _FileAttachmentViewState extends ConsumerState<FileAttachmentView> {
     );
   }
 
+  /// 上传者已删除该附件
+  Widget _buildDeletedTombstone(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    return Material(
+      color: theme.colorScheme.surfaceContainerHighest,
+      borderRadius: BorderRadius.circular(8),
+      child: Padding(
+        padding: EdgeInsets.all(widget.compact ? 8 : 12),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Symbols.link_off,
+              size: 22,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+            const SizedBox(width: 10),
+            Flexible(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _attachment.fileName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodyMedium,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    l10n.fileDeletedByUploader,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// 保存到我的文件
+  Future<void> _adoptFile(BuildContext context, AppLocalizations l10n) async {
+    if (_adopting) return;
+    final uid = AuthState.instance.uid;
+    final password = AuthState.instance.password;
+    if (uid == null || password == null) return;
+
+    setState(() => _adopting = true);
+    final result = await TfApiClient.instance.adoptFile(
+      uid,
+      password,
+      _attachment.hash,
+      fileName: _attachment.fileName,
+    );
+    if (!mounted) return;
+
+    if (result != null && result['success'] == true) {
+      // 转存成功
+      setState(() {
+        _adopting = false;
+        _attachment = _attachment.copyWith(canAdopt: false);
+      });
+      TouchFishSnackbarService.instance.showSuccess(l10n.fileAdoptSuccess);
+      return;
+    }
+
+    setState(() => _adopting = false);
+    final error = result?['error']?.toString();
+    if (error == 'quota_exceeded') {
+      TouchFishSnackbarService.instance.showError(l10n.fileAdoptQuotaExceeded);
+    } else {
+      TouchFishSnackbarService.instance.showError(l10n.fileAdoptFailed);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (_attachment.deleted) {
+      // 内容已销毁
+      return _buildDeletedTombstone(context);
+    }
+    final content = _buildBody(context);
+    if (widget.compact) return content;
+    return GestureDetector(
+      onLongPress: _downloading ? null : _showAttachmentMenu,
+      onSecondaryTapDown: (details) => _menuPosition = details.globalPosition,
+      onSecondaryTap: _showDesktopMenu,
+      child: content,
+    );
+  }
+
+  Widget _buildBody(BuildContext context) {
     if (_shouldPreview) {
       return _AttachmentPreview(
         attachment: _attachment,
@@ -349,8 +503,7 @@ class _FileAttachmentViewState extends ConsumerState<FileAttachmentView> {
 
     final l10n = AppLocalizations.of(context)!;
 
-    // 行内下载真实进度：任务完成前 `_downloading` 一直为真，圆环数值随
-    // taskManager 刷新；web/stub 无任务（_activeTaskId 为 null）时回退小转圈。
+    // 行内下载真实进度
     double? downloadProgress;
     if (_downloading && _activeTaskId != null) {
       final tasks = ref.watch(taskManagerProvider);
@@ -363,8 +516,7 @@ class _FileAttachmentViewState extends ConsumerState<FileAttachmentView> {
       }
     }
 
-    // 省流量/超限等场景不自动加载图片：用本地已有的 blurhash 做零成本预览，
-    // 没有 blurhash 也保留可点击的图片占位卡，点击后才真正加载
+    // 省流量/超限等场景不自动加载图片
     if (!widget.compact && widget.allowAutomaticPreview && _attachment.isImage) {
       return _buildDataSavingPreview(context, l10n, downloadProgress);
     }
@@ -404,7 +556,7 @@ class _FileAttachmentViewState extends ConsumerState<FileAttachmentView> {
               ),
             IconButton(
               onPressed: _downloading ? null : _download,
-              onLongPress: _downloading ? null : _showDownloadOptions,
+              onLongPress: _downloading ? null : _showAttachmentMenu,
               icon: _downloading
                   ? _DownloadingIndicator(progress: downloadProgress)
                   : const Icon(Symbols.download),
@@ -489,7 +641,7 @@ class _FileAttachmentViewState extends ConsumerState<FileAttachmentView> {
                     right: 4,
                     child: IconButton.filledTonal(
                       onPressed: _downloading ? null : _download,
-                      onLongPress: _downloading ? null : _showDownloadOptions,
+                      onLongPress: _downloading ? null : _showAttachmentMenu,
                       icon: _downloading
                           ? _DownloadingIndicator(progress: downloadProgress)
                           : const Icon(Symbols.download),

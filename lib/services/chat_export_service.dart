@@ -10,12 +10,25 @@ class ChatExportService {
   }
 
   static Future<bool> exportCsv(String roomId, List<ChatMessage> messages) async {
-    final buffer = StringBuffer('id,timestamp,sender,text,type\n');
+    final buffer = StringBuffer('\uFEFFid,timestamp,sender,text,type\n');
     for (final message in messages) {
-      String quote(String value) => '"${value.replaceAll('"', '""')}"';
-      buffer.writeln([quote(message.id), quote(message.timestamp.toIso8601String()), quote(message.senderName ?? ''), quote(message.text), quote(message.type.name)].join(','));
+      buffer.writeln([
+        _csvField(message.id),
+        _csvField(message.timestamp.toIso8601String()),
+        _csvField(message.senderName ?? ''),
+        _csvField(message.text),
+        _csvField(message.type.name),
+      ].join(','));
     }
     return _save('touchfish_chat_$roomId.csv', buffer.toString());
+  }
+
+  static String _csvField(String value) {
+    var safe = value;
+    if (safe.isNotEmpty && '=+-@\t\r'.contains(safe[0])) {
+      safe = "'$safe";
+    }
+    return '"${safe.replaceAll('"', '""')}"';
   }
 
   static Future<bool> _save(String name, String content) async {

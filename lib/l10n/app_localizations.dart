@@ -4978,6 +4978,36 @@ abstract class AppLocalizations {
   /// **'Download failed'**
   String get fileDownloadFailed;
 
+  /// No description provided for @fileDeletedByUploader.
+  ///
+  /// In en, this message translates to:
+  /// **'This attachment was deleted by the uploader'**
+  String get fileDeletedByUploader;
+
+  /// No description provided for @fileAdoptToMyFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Save to my files'**
+  String get fileAdoptToMyFiles;
+
+  /// No description provided for @fileAdoptSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved to my files'**
+  String get fileAdoptSuccess;
+
+  /// No description provided for @fileAdoptFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save; the file may have been removed'**
+  String get fileAdoptFailed;
+
+  /// No description provided for @fileAdoptQuotaExceeded.
+  ///
+  /// In en, this message translates to:
+  /// **'Not enough storage to save this file'**
+  String get fileAdoptQuotaExceeded;
+
   /// No description provided for @taskSheetTitle.
   ///
   /// In en, this message translates to:

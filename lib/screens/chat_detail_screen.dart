@@ -991,6 +991,10 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
     if (!mounted ||
         roomGeneration != _roomGeneration ||
         roomId != _contactUid) {
+      // 房间已切换
+      if (mounted && _isLoadingOlder) {
+        setState(() => _isLoadingOlder = false);
+      }
       return;
     }
     setState(() {

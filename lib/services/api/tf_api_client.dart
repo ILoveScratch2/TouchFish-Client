@@ -5418,6 +5418,25 @@ class TfApiClient {
     return _parseBool(result);
   }
 
+  /// 接手被上传者删除、但仍被消息引用的文件
+  Future<Map<String, dynamic>?> adoptFile(
+    int uid,
+    String password,
+    String hash, {
+    String? fileName,
+  }) async {
+    final body = <String, dynamic>{'hash': hash};
+    if (fileName != null && fileName.isNotEmpty) body['file_name'] = fileName;
+
+    final result = await secretPost(
+      '/file/adopt_file',
+      body,
+      uid: uid,
+      password: password,
+    );
+    return _parseJsonMap(result);
+  }
+
   Future<List<Map<String, dynamic>>> adminGetAllFiles(
     int uid,
     String password, {

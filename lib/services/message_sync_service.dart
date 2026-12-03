@@ -257,21 +257,46 @@ class MessageSyncService extends ChangeNotifier {
     notifyListeners();
   }
 
-  void registerRoomSeq(String roomId, int? roomSeq) {
+  /// 单次允许逐条记录的最大缺口跨度
+  static const int _maxGapSpan = 200;
+
+  /// 推进房间
+  void registerRoomSeq(String roomId, int? roomSeq, {bool recordGaps = false}) {
     if (roomSeq == null || roomSeq <= 0) return;
     final current = _latestSeq[roomId];
-    if (current == null || roomSeq > current) {
+    if (current == null) {
       _latestSeq[roomId] = roomSeq;
+      return;
     }
+    if (roomSeq <= current) return;
+
+    if (recordGaps && isFullSyncRoom(roomId) && roomSeq > current + 1) {
+      final span = roomSeq - current - 1;
+      if (span <= _maxGapSpan) {
+        final missing = _queuedMissing.putIfAbsent(roomId, () => <int>{});
+        final forgotten = _forgottenMissing[roomId];
+        for (var value = current + 1; value < roomSeq; value++) {
+          if (forgotten == null || !forgotten.contains(value)) {
+            missing.add(value);
+          }
+        }
+        unawaited(_syncMissing(roomId));
+      } else if (_syncingRooms.contains(roomId)) {
+        // 同步进行中
+        talker.warning(
+          'MessageSyncService: defer $span-sized gap in $roomId (sync in flight)',
+        );
+        return;
+      } else {
+        // 跨度超出。
+        unawaited(_syncRoomIncremental(roomId, silent: true));
+      }
+    }
+    _latestSeq[roomId] = roomSeq;
   }
 
   int? lastSeqOf(String roomId) => _latestSeq[roomId];
 
-  /// 撤回消息到达时，把被撤回消息的原位 seq 从缺口队列移除。
-  ///
-  /// 撤回会把该行挪到序列末尾成为 MICROSOFT GRAVEYARD，原位号永远补不到，留在队列里
-  /// 会无限重试（卡死wyf）。记录到 [_forgottenMissing] 以防
-  /// [observeMessage] 再次检测到同一缺口或在途批次完成后把它回队。
   void forgetMissingSeq(String roomId, int seq) {
     if (seq <= 0) return;
     _queuedMissing[roomId]?.remove(seq);
@@ -316,7 +341,14 @@ class MessageSyncService extends ChangeNotifier {
       _latestSeq[roomId] = seq;
       return;
     }
-    if (seq <= latest) return;
+    if (seq <= latest) {
+      // 迟到的消息到达
+      final queued = _queuedMissing[roomId];
+      if (queued != null && queued.remove(seq) && queued.isEmpty) {
+        _queuedMissing.remove(roomId);
+      }
+      return;
+    }
 
     // 仅浏览模式且未升级的房间：只推进游标，不排队补拉缺口
     // （不保证离线完整同步；进入房间会升级为完整同步）。
@@ -326,19 +358,13 @@ class MessageSyncService extends ChangeNotifier {
     }
 
     if (seq > latest + 1) {
-      final missing = _queuedMissing.putIfAbsent(roomId, () => {});
-      final forgotten = _forgottenMissing[roomId];
-      for (var value = latest + 1; value < seq; value++) {
-        if (forgotten == null || !forgotten.contains(value)) {
-          missing.add(value);
-        }
-      }
-      unawaited(_syncMissing(roomId));
+      registerRoomSeq(roomId, seq, recordGaps: true);
+      return;
     }
     _latestSeq[roomId] = seq;
   }
 
-  /// 按顺序恢复所有已知房间，并同时消费已记录的缺口。
+  /// 按顺序恢复所有已知房间，并同时消费已记录的缺口
   Future<void> resyncAfterReconnect([
     Iterable<String> knownRoomIds = const [],
   ]) async {
@@ -355,7 +381,7 @@ class MessageSyncService extends ChangeNotifier {
     }
   }
 
-  /// 旧数据只有 last_mid 时，从该消息之后完整分页迁移到 room_seq。
+  /// 旧数据只有 last_mid 时，从该消息之后完整分页迁移到 room_seq
   Future<void> syncRoomFromMid(String roomId, int lastMid) =>
       _syncRoomIncremental(roomId, lastMid: lastMid);
 
@@ -404,7 +430,7 @@ class MessageSyncService extends ChangeNotifier {
             for (final message in result.messages) {
               final seq = message.roomSeq;
               if (seq != null) {
-                registerRoomSeq(roomId, seq);
+                registerRoomSeq(roomId, seq, recordGaps: false);
                 madeProgress = remaining.remove(seq) || madeProgress;
               }
             }
@@ -452,9 +478,7 @@ class MessageSyncService extends ChangeNotifier {
       }
     } finally {
       _syncingRooms.remove(roomId);
-      // 本轮把缺口队列清空 = 已经补齐，重置退避计数。
-      // 不能看「重试定时器是否还活着」：上一轮遗留的定时器会让计数永远不重置，
-      // 下一次真正失败时直接吃一个很大的退避。
+      // 本轮把缺口队列清空
       final queued = _queuedMissing[roomId];
       if (queued == null || queued.isEmpty) {
         _retryAttempts.remove(roomId);
@@ -462,7 +486,6 @@ class MessageSyncService extends ChangeNotifier {
       // bulk action processing complete!
       // ——GitHub Notifications
       //
-      // 被吃了的不可能再入队，可安全清理，避免集合无界增长。
       _pruneForgotten(roomId);
       _endSync(roomId);
     }
@@ -536,7 +559,7 @@ class MessageSyncService extends ChangeNotifier {
       }
 
       if (cursor > 0) {
-        registerRoomSeq(roomId, cursor);
+        registerRoomSeq(roomId, cursor, recordGaps: false);
         await _saveSyncPoint(roomId, cursor);
       }
       ok = true;
@@ -553,15 +576,13 @@ class MessageSyncService extends ChangeNotifier {
     return ok;
   }
 
-  /// 用 /chat/list 携带的房间当前序号直接建立基线（免一次网络往返）。
-  /// 语义与 [establishBaseline] 相同：跳过历史，只接后续增量。
   Future<void> adoptServerBaseline(String roomId, int seq) async {
     if (seq <= 0 || _latestSeq.containsKey(roomId)) return;
-    registerRoomSeq(roomId, seq);
+    registerRoomSeq(roomId, seq, recordGaps: false);
     await _saveSyncPoint(roomId, seq);
   }
 
-  /// 没有任何本地同步点的新房间，以服务端当前序号建立空基线。
+  /// 没有任何本地同步点的新房间
   Future<void> establishBaseline(String roomId) async {
     if (_latestSeq.containsKey(roomId)) return;
     final uid = _uidProvider();
@@ -577,7 +598,7 @@ class MessageSyncService extends ChangeNotifier {
           limit: 1,
         ),
       );
-      registerRoomSeq(roomId, result.currentSeq);
+      registerRoomSeq(roomId, result.currentSeq, recordGaps: false);
       if (result.currentSeq > 0) {
         await _saveSyncPoint(roomId, result.currentSeq);
       }
@@ -602,7 +623,7 @@ class MessageSyncService extends ChangeNotifier {
       limit: request.limit,
       throwOnFailure: true,
     );
-    // 任何成功拉取都解除静默放弃；冷却期只由 recordEntrySync 刷新。
+    // 任何成功拉取都解除静默放弃
     _silentFailures.remove(request.roomId);
     return result;
   }
@@ -632,7 +653,7 @@ class MessageSyncService extends ChangeNotifier {
     final attempt = (_retryAttempts[roomId] ?? 0) + 1;
     _retryAttempts[roomId] = attempt;
     if (attempt > _maxRetryAttempts) {
-      // 服务端长时间不可用：别每 3 秒打一次加密请求，等下次重连/进会话再补
+      // 服务端长时间不可用
       talker.warning(
         'MessageSyncService: retry limit reached for $roomId, '
         'will retry on next reconnect or room entry',
@@ -642,7 +663,6 @@ class MessageSyncService extends ChangeNotifier {
     }
     final delayMs = _retryDelay.inMilliseconds * (1 << (attempt - 1));
     var delay = Duration(milliseconds: delayMs);
-    // 测试会用超长 base 来禁用重试；只有 base 本身小于上限时才做封顶
     if (_retryDelay < _maxRetryDelay && delay > _maxRetryDelay) {
       delay = _maxRetryDelay;
     }

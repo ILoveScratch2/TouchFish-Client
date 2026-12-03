@@ -2557,6 +2557,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String get fileDownloadFailed => '下载失败';
 
   @override
+  String get fileDeletedByUploader => '附件已被上传者删除';
+
+  @override
+  String get fileAdoptToMyFiles => '保存到我的文件';
+
+  @override
+  String get fileAdoptSuccess => '已保存到我的文件';
+
+  @override
+  String get fileAdoptFailed => '保存失败，文件可能已被清理';
+
+  @override
+  String get fileAdoptQuotaExceeded => '存储空间不足，无法保存';
+
+  @override
   String get taskSheetTitle => '传输任务';
 
   @override

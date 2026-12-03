@@ -68,10 +68,14 @@ class BrowserService {
   Future<void> openUri(BuildContext context, Uri uri) async {
     final scheme = uri.scheme.toLowerCase();
     if (scheme != 'http' && scheme != 'https') {
-      try {
-        await launchUrl(uri);
-      } catch (e) {
-        talker.error('Failed to open URI: $uri', e);
+      if (scheme == 'mailto' || scheme == 'tel') {
+        try {
+          await launchUrl(uri);
+        } catch (e) {
+          talker.error('Failed to open URI: $uri', e);
+        }
+      } else {
+        talker.warning('Blocked non-whitelisted URI scheme: $scheme ($uri)');
       }
       return;
     }

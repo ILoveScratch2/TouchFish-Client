@@ -64,6 +64,73 @@ void main() {
       service.registerRoomSeq('U2', 1);
       expect(service.lastSeqOf('U2'), 3);
     });
+
+    test('oversized gap falls back to incremental sync instead of enumerating',
+        () async {
+      final cursors = <int>[];
+      final service = MessageSyncService.forTesting(
+        fetchMessages: (request) async {
+          cursors.add(request.lastSeq);
+          return (
+            messages: <ChatMessage>[],
+            currentSeq: 520,
+            hasMore: false,
+          );
+        },
+        processMessages: (_, _) {},
+        saveSyncPoint: (_, _) async {},
+      );
+      service.registerRoomSeq('U9', 10);
+      service.registerRoomSeq('U9', 520, recordGaps: true);
+      await pumpEventQueue();
+
+      expect(service.queuedMissingForTesting('U9'), isEmpty,
+          reason: 'gap too large for enumeration');
+      expect(cursors, isNotEmpty, reason: 'fetchMessages should be called for incremental sync');
+      expect(cursors.first, 10, reason: 'incremental sync should start from the last known sequence');
+    });
+
+    test('observeMessage shares the same threshold and fallback', () async {
+      final cursors = <int>[];
+      final service = MessageSyncService.forTesting(
+        fetchMessages: (request) async {
+          cursors.add(request.lastSeq);
+          return (messages: <ChatMessage>[], currentSeq: 900, hasMore: false);
+        },
+        processMessages: (_, _) {},
+        saveSyncPoint: (_, _) async {},
+      );
+      service.registerRoomSeq('U12', 10);
+      service.observeMessage('U12', _messageWithSeq(900));
+      await pumpEventQueue();
+
+      expect(service.queuedMissingForTesting('U12'), isEmpty,
+          reason: 'even the only enumeration path online must have an upper limit');
+      expect(cursors, isNotEmpty, reason: 'a large gap should trigger incremental sync instead of enumeration');
+      expect(service.lastSeqOf('U12'), 900);
+    });
+
+    test('oversized gap does not advance cursor while a sync is in flight',
+        () async {
+      final gate = Completer<void>();
+      final service = MessageSyncService.forTesting(
+        fetchMessages: (request) async {
+          await gate.future;
+          return (messages: <ChatMessage>[], currentSeq: 10, hasMore: false);
+        },
+        processMessages: (_, _) {},
+        saveSyncPoint: (_, _) async {},
+      );
+      service.registerRoomSeq('U13', 10);
+      final inflight = service.syncRoomIncrementalForTesting('U13');
+      service.registerRoomSeq('U13', 900, recordGaps: true);
+
+      expect(service.lastSeqOf('U13'), 10,
+          reason: 'if the cursor is advanced while a sync is in flight, the gap could be permanently skipped');
+
+      gate.complete();
+      await inflight;
+    });
   });
 
   group('missing sequence range compression', () {
