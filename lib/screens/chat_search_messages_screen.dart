@@ -426,7 +426,7 @@ class _ChatSearchMessagesScreenState extends State<ChatSearchMessagesScreen> {
         style: Theme.of(context).textTheme.bodySmall,
       ),
       trailing: Text(
-        _formatTime(message.timestamp),
+        _formatTime(context, message.timestamp),
         style: Theme.of(
           context,
         ).textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
@@ -437,20 +437,21 @@ class _ChatSearchMessagesScreenState extends State<ChatSearchMessagesScreen> {
     );
   }
 
-  String _formatTime(DateTime time) {
+  String _formatTime(BuildContext context, DateTime time) {
+    final l10n = AppLocalizations.of(context)!;
     final now = DateTime.now();
     final difference = now.difference(time);
 
     if (difference.inDays > 7) {
       return '${time.month}/${time.day}';
     } else if (difference.inDays > 0) {
-      return '${difference.inDays}天前';
+      return l10n.timeAgoDays(difference.inDays);
     } else if (difference.inHours > 0) {
-      return '${difference.inHours}小时前';
+      return l10n.timeAgoHours(difference.inHours);
     } else if (difference.inMinutes > 0) {
-      return '${difference.inMinutes}分钟前';
+      return l10n.timeAgoMinutes(difference.inMinutes);
     } else {
-      return '刚刚';
+      return l10n.timeAgoJustNow;
     }
   }
 }

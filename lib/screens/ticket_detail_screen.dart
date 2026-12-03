@@ -514,7 +514,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
                     ),
                     const SizedBox(width: 4),
                     Text(
-                      '${l10n.ticketAssignee}：'
+                      '${l10n.ticketAssignee}${l10n.labelColon}'
                       '${_displayName(_ticket.assigneeUid!, _ticket.assigneeName)}',
                       style: theme.textTheme.labelSmall?.copyWith(
                         color: scheme.onSurfaceVariant,
@@ -536,7 +536,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
   String _targetLabel(AppLocalizations l10n) {
     final type = ticketTargetTypeLabel(l10n, _ticket.targetType);
     if (type == null) return l10n.ticketTarget;
-    return '${l10n.ticketTarget}：$type';
+    return '${l10n.ticketTarget}${l10n.labelColon}$type';
   }
 
   /// 运营操作
@@ -569,7 +569,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
                       ),
                       const SizedBox(width: 6),
                       Text(
-                        '${l10n.ticketAssignee}：$assigneeLabel',
+                        '${l10n.ticketAssignee}${l10n.labelColon}$assigneeLabel',
                         style: theme.textTheme.labelMedium,
                       ),
                       const Spacer(),

@@ -190,7 +190,7 @@ class _ExternalAuthSheetState extends State<ExternalAuthSheet> {
               color: theme.colorScheme.surfaceContainerHighest,
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               child: Text(
-                '已拦截非 Web 协议跳转：$_blockedNavigation',
+                l10n.externalAuthBlockedScheme('$_blockedNavigation'),
                 style: theme.textTheme.bodySmall,
               ),
             ),

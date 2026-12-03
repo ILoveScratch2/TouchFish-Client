@@ -2602,5 +2602,16 @@
   "externalAuthManualConfirm": "Continue",
   "externalAuthAutoReturnFailed": "No automatic hand-back received. Use \"Enter ticket manually\" to continue.",
   "externalAuthWaitingBrowser": "Waiting for the browser to hand the ticket back…",
-  "externalAuthCancelWait": "Cancel"
+  "externalAuthCancelWait": "Cancel",
+  "externalAuthWaitingInBrowser": "Finish signing in on the new tab, then return here to continue",
+  "externalAuthOpenFailed": "Could not open the authorization page",
+  "externalAuthBlockedScheme": "Blocked non-web navigation: {target}",
+  "@externalAuthBlockedScheme": {
+    "placeholders": {
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "labelColon": ": "
 }

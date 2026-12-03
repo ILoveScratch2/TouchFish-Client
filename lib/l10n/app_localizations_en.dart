@@ -6689,4 +6689,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get externalAuthCancelWait => 'Cancel';
+
+  @override
+  String get externalAuthWaitingInBrowser =>
+      'Finish signing in on the new tab, then return here to continue';
+
+  @override
+  String get externalAuthOpenFailed => 'Could not open the authorization page';
+
+  @override
+  String externalAuthBlockedScheme(String target) {
+    return 'Blocked non-web navigation: $target';
+  }
+
+  @override
+  String get labelColon => ': ';
 }

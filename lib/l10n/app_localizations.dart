@@ -12165,6 +12165,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Cancel'**
   String get externalAuthCancelWait;
+
+  /// No description provided for @externalAuthWaitingInBrowser.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish signing in on the new tab, then return here to continue'**
+  String get externalAuthWaitingInBrowser;
+
+  /// No description provided for @externalAuthOpenFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open the authorization page'**
+  String get externalAuthOpenFailed;
+
+  /// No description provided for @externalAuthBlockedScheme.
+  ///
+  /// In en, this message translates to:
+  /// **'Blocked non-web navigation: {target}'**
+  String externalAuthBlockedScheme(String target);
+
+  /// No description provided for @labelColon.
+  ///
+  /// In en, this message translates to:
+  /// **': '**
+  String get labelColon;
 }
 
 class _AppLocalizationsDelegate

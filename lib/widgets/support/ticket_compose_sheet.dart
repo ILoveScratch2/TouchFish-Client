@@ -224,8 +224,8 @@ class _TicketComposeSheetState extends State<_TicketComposeSheet> {
   String _targetLabel(AppLocalizations l10n) {
     final id = widget.targetId ?? '';
     final typeLabel = ticketTargetTypeLabel(l10n, widget.targetType);
-    if (typeLabel == null) return '${l10n.ticketTarget}：$id';
-    return '${l10n.ticketTarget}：$typeLabel #$id';
+    if (typeLabel == null) return '${l10n.ticketTarget}${l10n.labelColon}$id';
+    return '${l10n.ticketTarget}${l10n.labelColon}$typeLabel #$id';
   }
 
   @override

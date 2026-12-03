@@ -317,7 +317,7 @@ class _AboutScreenState extends State<AboutScreen>
 
     final levelName = _getLevelName(l10n, _currentLevel);
     final displayMessage =
-        '${l10n.aboutEasterEggLevel} $_currentLevel （$levelName）\n$message';
+        '${l10n.aboutEasterEggLevel} $_currentLevel ($levelName)\n$message';
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -1155,7 +1155,7 @@ class _AboutScreenState extends State<AboutScreen>
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                '${l10n.aboutEasterEggLevel} $_currentLevel （$currentLevelName）',
+                '${l10n.aboutEasterEggLevel} $_currentLevel ($currentLevelName)',
                 style: theme.textTheme.bodySmall?.copyWith(
                   fontWeight: FontWeight.bold,
                 ),

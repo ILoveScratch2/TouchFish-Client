@@ -2170,13 +2170,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get copySelectedEmpty => '没有可复制的消息';
 
   @override
-  String get voiceHoldToRecord => '按住录音';
+  String get voiceHoldToRecord => '长按录制语音';
 
   @override
   String get voiceHoldHint => '长按录音';
 
   @override
-  String get voiceReleaseToCancel => '松开取消';
+  String get voiceReleaseToCancel => '松手取消';
 
   @override
   String get voiceRecordingHint => '录音中 • 上滑取消';
@@ -6352,4 +6352,18 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get externalAuthCancelWait => '取消等待';
+
+  @override
+  String get externalAuthWaitingInBrowser => '请在新标签页完成授权，然后在客户端继续';
+
+  @override
+  String get externalAuthOpenFailed => '无法打开授权页面';
+
+  @override
+  String externalAuthBlockedScheme(String target) {
+    return '已拦截非 Web 协议跳转：$target';
+  }
+
+  @override
+  String get labelColon => '：';
 }

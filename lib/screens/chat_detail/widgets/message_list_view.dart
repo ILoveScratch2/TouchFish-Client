@@ -176,6 +176,7 @@ class MessageListView extends StatelessWidget {
           onRefresh: () async => onRefresh(),
           child: ErrorState(
             title: errorText!,
+            retryLabel: AppLocalizations.of(context)!.retry,
             onRetry: onRefresh,
           ),
         );

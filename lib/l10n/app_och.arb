@@ -2503,5 +2503,9 @@
   "externalAuthManualConfirm": "繼續登入",
   "externalAuthAutoReturnFailed": "未收到自動回傳，可以改用「手動輸入票據」繼續登入",
   "externalAuthWaitingBrowser": "正在等待瀏覽器送回票據…",
-  "externalAuthCancelWait": "取消等待"
+  "externalAuthCancelWait": "取消等待",
+  "externalAuthWaitingInBrowser": "請喺新分頁完成授權，然後返客戶端繼續",
+  "externalAuthOpenFailed": "開唔到授權頁",
+  "externalAuthBlockedScheme": "已攔截非 Web 協議跳轉：{target}",
+  "labelColon": "："
 }

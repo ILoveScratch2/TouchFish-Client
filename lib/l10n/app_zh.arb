@@ -843,12 +843,6 @@
   "voiceStop": "停止",
   "voicePermissionDenied": "麦克风权限被拒绝",
   "voiceRecordFailed": "录音失败",
-  "voiceHoldToRecord": "按住录音",
-  "voiceHoldHint": "长按录音",
-  "voiceReleaseToCancel": "松开取消",
-  "voiceStop": "停止",
-  "voicePermissionDenied": "麦克风权限被拒绝",
-  "voiceRecordFailed": "录音失败",
   "mergedForwardTitle": "合并转发 · {title}",
   "@mergedForwardTitle": {"placeholders": {"title": {"type": "String"}}},
   "mergedForwardGroup": "群聊",
@@ -1323,7 +1317,6 @@
   "announcementCreateEmpty": "内容不能为空",
   "announcementCreateSuccess": "公告已发布",
   "announcementCreateFailed": "发布公告失败",
-  "announcementEdit": "编辑公告",
   "announcementEditHint": "编辑公告内容...",
   "announcementEditSuccess": "公告已更新",
   "announcementEditFailed": "更新公告失败",
@@ -2500,5 +2493,9 @@
   "externalAuthManualConfirm": "继续登录",
   "externalAuthAutoReturnFailed": "没有收到自动回传，可改用「手动输入票据」继续登录",
   "externalAuthWaitingBrowser": "正在等待浏览器把票据送回…",
-  "externalAuthCancelWait": "取消等待"
+  "externalAuthCancelWait": "取消等待",
+  "externalAuthWaitingInBrowser": "请在新标签页完成授权，然后在客户端继续",
+  "externalAuthOpenFailed": "无法打开授权页面",
+  "externalAuthBlockedScheme": "已拦截非 Web 协议跳转：{target}",
+  "labelColon": "："
 }

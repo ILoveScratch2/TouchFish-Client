@@ -6338,4 +6338,18 @@ class AppLocalizationsOch extends AppLocalizations {
 
   @override
   String get externalAuthCancelWait => '取消等待';
+
+  @override
+  String get externalAuthWaitingInBrowser => '請喺新分頁完成授權，然後返客戶端繼續';
+
+  @override
+  String get externalAuthOpenFailed => '開唔到授權頁';
+
+  @override
+  String externalAuthBlockedScheme(String target) {
+    return '已攔截非 Web 協議跳轉：$target';
+  }
+
+  @override
+  String get labelColon => '：';
 }

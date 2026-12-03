@@ -42,7 +42,7 @@ class AuthState extends ChangeNotifier {
   bool _degradedToLegacy = false;
   String? _deprecationNotice;
   bool _deprecationNoticeShown = false;
-  Future<bool>? _reloginFuture;
+  Future<_AuthAttemptOutcome>? _reloginFuture;
   int? _rememberedUid;
   String? _rememberedUsername;
   String? _rememberedPassword;
@@ -52,7 +52,7 @@ class AuthState extends ChangeNotifier {
   bool _sessionExpiredNotice = false;
   int _avatarVersion = 0;
   final _sessionNotifier = _AuthSessionNotifier();
-  Future<bool>? _refreshFuture;
+  Future<_AuthAttemptOutcome>? _refreshOutcomeFuture;
 
   UserProfile? get currentUser => _currentUser;
   int? get uid => _uid;
@@ -615,13 +615,17 @@ class AuthState extends ChangeNotifier {
     if (_uid == null) return false;
     if (_authMode != TfAuthMode.jwt) return false;
     final pending = _reloginFuture;
-    if (pending != null) return pending;
+    if (pending != null) {
+      return await pending == _AuthAttemptOutcome.success;
+    }
     final future = _doRelogin();
     _reloginFuture = future;
     try {
-      final ok = await future;
-      if (!ok) unawaited(_handleSessionExpired());
-      return ok;
+      final outcome = await future;
+      if (outcome == _AuthAttemptOutcome.authFailed) {
+        unawaited(_handleSessionExpired());
+      }
+      return outcome == _AuthAttemptOutcome.success;
     } finally {
       _reloginFuture = null;
     }
@@ -634,70 +638,98 @@ class AuthState extends ChangeNotifier {
     await logout();
   }
 
-  Future<bool> _doRelogin() async {
+  Future<_AuthAttemptOutcome> _doRelogin() async {
     try {
       // 优先用 refresh token 轮换
-      if (await refreshAccessToken()) {
+      final refresh = await _refreshAccessTokenOutcome();
+      if (refresh == _AuthAttemptOutcome.success) {
         TokenRefreshManager.instance.startAutoRefresh(_tokenExpiresAt);
-        return true;
+        return _AuthAttemptOutcome.success;
+      }
+      if (refresh == _AuthAttemptOutcome.networkError) {
+        return _AuthAttemptOutcome.networkError;
       }
 
-      // 回退：用内存密码重新登录
-      if (_password == null) return false;
+      // refresh token 被拒：回退到用内存密码重新登录
+      if (_password == null) return _AuthAttemptOutcome.authFailed;
       final result = await TfApiClient.instance.login(
         _uid!,
         _password!,
         legacyMode: false,
       );
       if (result.error != null || result.token == null) {
-        return false;
+        return result.error == 'networkError'
+            ? _AuthAttemptOutcome.networkError
+            : _AuthAttemptOutcome.authFailed;
       }
-      if (!await _applyTokenResult(result)) return false;
+      if (!await _applyTokenResult(result)) {
+        return _AuthAttemptOutcome.authFailed;
+      }
       // 重新启动 token 自动刷新
       TokenRefreshManager.instance.startAutoRefresh(_tokenExpiresAt);
-      return true;
+      return _AuthAttemptOutcome.success;
     } catch (e) {
       talker.error('AuthState.relogin failed', e);
-      return false;
+      return _AuthAttemptOutcome.networkError;
     }
   }
 
   /// 用当前 refresh token 换
-  Future<bool> refreshAccessToken({int? uid}) {
+  Future<bool> refreshAccessToken({int? uid}) async {
+    final outcome = await _refreshAccessTokenOutcome(uid: uid);
+    return outcome == _AuthAttemptOutcome.success;
+  }
+
+  Future<_AuthAttemptOutcome> _refreshAccessTokenOutcome({int? uid}) {
     final targetUid = uid ?? _uid;
     if (targetUid == null || _authMode != TfAuthMode.jwt) {
-      return Future.value(false);
+      return Future.value(_AuthAttemptOutcome.authFailed);
     }
-    final pending = _refreshFuture;
+    final pending = _refreshOutcomeFuture;
     if (pending != null) return pending;
-    late final Future<bool> future;
+    late final Future<_AuthAttemptOutcome> future;
     future = _refreshAccessTokenOnce(targetUid).whenComplete(() {
-      if (identical(_refreshFuture, future)) _refreshFuture = null;
+      if (identical(_refreshOutcomeFuture, future)) {
+        _refreshOutcomeFuture = null;
+      }
     });
-    _refreshFuture = future;
+    _refreshOutcomeFuture = future;
     return future;
   }
 
-  Future<bool> _refreshAccessTokenOnce(int uid) async {
+  Future<_AuthAttemptOutcome> _refreshAccessTokenOnce(int uid) async {
     final refreshToken = _refreshToken;
-    if (refreshToken == null || refreshToken.isEmpty) return false;
+    if (refreshToken == null || refreshToken.isEmpty) {
+      return _AuthAttemptOutcome.authFailed;
+    }
     final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    if (_refreshExpiresAt != null && _refreshExpiresAt! <= now) return false;
+    if (_refreshExpiresAt != null && _refreshExpiresAt! <= now) {
+      return _AuthAttemptOutcome.authFailed;
+    }
     final epoch = _sessionEpoch;
     try {
-      final result = await TfApiClient.instance.refreshToken(refreshToken);
+      final refresh = await TfApiClient.instance.refreshSession(refreshToken);
       if (epoch != _sessionEpoch) {
         // 刷新期间已登出/换账号：不要把新 token 写回旧会话。
         talker.info('AuthState.refreshAccessToken: session changed, dropped.');
-        return false;
+        return _AuthAttemptOutcome.authFailed;
       }
-      if (result == null || result.error != null || result.token == null) {
-        return false;
+      if (refresh.isNetworkFailure) {
+        talker.warning('AuthState.refreshAccessToken: network unavailable');
+        return _AuthAttemptOutcome.networkError;
       }
-      return await _applyTokenResult(result, uid: uid);
+      if (refresh.isRejected) return _AuthAttemptOutcome.authFailed;
+      final result = refresh.result;
+      if (result == null || result.token == null) {
+        return _AuthAttemptOutcome.authFailed;
+      }
+      final applied = await _applyTokenResult(result, uid: uid);
+      return applied
+          ? _AuthAttemptOutcome.success
+          : _AuthAttemptOutcome.authFailed;
     } catch (e) {
       talker.error('AuthState.refreshAccessToken failed', e);
-      return false;
+      return _AuthAttemptOutcome.networkError;
     }
   }
 
@@ -895,3 +927,5 @@ class AuthState extends ChangeNotifier {
     await prefs.remove(key);
   }
 }
+
+enum _AuthAttemptOutcome { success, authFailed, networkError }

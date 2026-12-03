@@ -15,7 +15,8 @@ class ErrorState extends StatelessWidget {
     required this.title,
     this.description,
     this.onRetry,
-    this.retryLabel = '重试',
+    // 必填
+    required this.retryLabel,
     this.icon = Icons.cloud_off_rounded,
   });
 

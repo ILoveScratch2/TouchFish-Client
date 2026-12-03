@@ -76,6 +76,20 @@ class TfLoginResult {
       degraded = false;
 }
 
+/// refresh token
+enum TfRefreshStatus { success, rejected, network }
+
+class TfRefreshResult {
+  final TfRefreshStatus status;
+  final TfLoginResult? result;
+
+  const TfRefreshResult(this.status, [this.result]);
+
+  bool get isSuccess => status == TfRefreshStatus.success && result != null;
+  bool get isRejected => status == TfRefreshStatus.rejected;
+  bool get isNetworkFailure => status == TfRefreshStatus.network;
+}
+
 typedef MessageSyncResult = ({
   List<ChatMessage> messages,
   int currentSeq,
@@ -2166,35 +2180,46 @@ class TfApiClient {
 
   /// 用 refresh token 轮换会话
   Future<TfLoginResult?> refreshToken(String refreshToken) async {
+    final outcome = await refreshSession(refreshToken);
+    return outcome.result;
+  }
+
+  Future<TfRefreshResult> refreshSession(String refreshToken) async {
     try {
-      final result = await _secretPostInternal(
+      final raw = await _secretPostInternal(
         '/auth/refresh',
         {'refresh_token': refreshToken},
         skipToken: true,
       );
-      final data = _parseJsonMap(result);
-      if (data == null) return null;
+      final data = _parseJsonMap(raw);
+      if (data == null) {
+        return const TfRefreshResult(TfRefreshStatus.network);
+      }
       final token = data['token'];
       if (token is String && token.isNotEmpty) {
         final newRefreshToken = data['refresh_token'];
         final refreshExpiresIn = (data['refresh_expires_in'] as num?)?.toInt();
         final expiresAt = (data['expires_at'] as num?)?.toInt();
-        return TfLoginResult.jwt(
-          token: token,
-          expiresAt: expiresAt,
-          refreshToken:
-              newRefreshToken is String && newRefreshToken.isNotEmpty
-                  ? newRefreshToken
-                  : null,
-          refreshExpiresAt: (expiresAt != null && refreshExpiresIn != null)
-              ? expiresAt + refreshExpiresIn
-              : null,
+        return TfRefreshResult(
+          TfRefreshStatus.success,
+          TfLoginResult.jwt(
+            token: token,
+            expiresAt: expiresAt,
+            refreshToken:
+                newRefreshToken is String && newRefreshToken.isNotEmpty
+                    ? newRefreshToken
+                    : null,
+            refreshExpiresAt: (expiresAt != null && refreshExpiresIn != null)
+                ? expiresAt + refreshExpiresIn
+                : null,
+          ),
         );
       }
-      return null;
+      // 服务端给出了明确响应但没有 token：refresh token 被拒绝
+      return const TfRefreshResult(TfRefreshStatus.rejected);
     } catch (e) {
-      talker.error('refreshToken failed', e);
-      return null;
+      talker.error('refreshSession failed', e);
+      return const TfRefreshResult(TfRefreshStatus.network);
     }
   }
 

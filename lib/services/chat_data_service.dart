@@ -134,6 +134,12 @@ class ChatDataService extends ChangeNotifier {
   String? _roomPreferencesEncoded;
   // clientMid 房间
   final Map<String, String> _pendingClientMidRooms = {};
+  /// clientMid -> 发送时刻
+  final Map<String, DateTime> _pendingSentAt = {};
+  Timer? _pendingSweepTimer;
+  /// 超过该时长仍未收到 ack 的本地消息会被置为 failed
+  static const Duration _pendingSendTimeout = Duration(seconds: 60);
+  static const Duration _pendingSweepInterval = Duration(seconds: 20);
   final Set<String> _fetchingGroups = {};
   final Set<String> _fetchingUsers = {};
 
@@ -884,6 +890,7 @@ class ChatDataService extends ChangeNotifier {
     _cacheSelfProfile();
     _wsSubscription = ChatWsService.instance.eventStream.listen(_onWsEvent);
     ChatWsService.instance.addListener(_onWsStateChanged);
+    _startPendingSweep();
     await loadContactsAndRooms();
     await _restoreSyncBaselines();
   }
@@ -952,6 +959,8 @@ class ChatDataService extends ChangeNotifier {
 
   Future<void> reset() async {
     final generation = ++_generation;
+    _pendingSweepTimer?.cancel();
+    _pendingSweepTimer = null;
     _roomPreferenceWrites.clear();
     await _wsSubscription?.cancel();
     if (_generation != generation) return;
@@ -963,6 +972,7 @@ class ChatDataService extends ChangeNotifier {
     _roomPreferencesScope = null;
     _roomPreferencesEncoded = null;
     _pendingClientMidRooms.clear();
+    _pendingSentAt.clear();
     _activeHistoryReads.clear();
     _messageCache.clear();
     _cacheAccessOrder.clear();
@@ -1322,6 +1332,7 @@ class ChatDataService extends ChangeNotifier {
             : (List<ChatMessage>.from(msgs, growable: true)..[idx] = changed);
         _messageCache[roomId] = RoomMessageHistory(updated);
         _pendingClientMidRooms.remove(clientMid);
+        _pendingSentAt.remove(clientMid);
         _indexMessages(roomId, [changed]);
         unawaited(_localStore.saveMessage(roomId, changed));
         if (updated.isNotEmpty &&
@@ -1344,6 +1355,86 @@ class ChatDataService extends ChangeNotifier {
     }
     // 索引失效
     _pendingClientMidRooms.remove(clientMid);
+    _pendingSentAt.remove(clientMid);
+  }
+
+  /// 启动待发消息的周期清扫
+  void _startPendingSweep() {
+    if (_pendingSweepTimer?.isActive ?? false) return;
+    _pendingSweepTimer = Timer.periodic(
+      _pendingSweepInterval,
+      (_) => _sweepStalePendingMessages(),
+    );
+  }
+
+  /// 把超时仍未确认的本地消息置为失败
+  void _sweepStalePendingMessages() {
+    final now = DateTime.now();
+    final expired = <String>[];
+    _pendingSentAt.forEach((clientMid, sentAt) {
+      if (now.difference(sentAt) >= _pendingSendTimeout) {
+        expired.add(clientMid);
+      }
+    });
+    for (final clientMid in expired) {
+      final roomId = _pendingClientMidRooms.remove(clientMid);
+      _pendingSentAt.remove(clientMid);
+      if (roomId == null) continue;
+      _failStalePending(roomId, clientMid);
+    }
+
+    // 先收集
+    final staleByRoom = <String, List<String>>{};
+    for (final entry in _messageCache.entries) {
+      final snapshot = entry.value.snapshot;
+      if (snapshot.isEmpty) continue;
+      // 只回溯尾部若干
+      var index = snapshot.length - 1;
+      var scanned = 0;
+      while (index >= 0 && scanned < 50) {
+        final message = snapshot[index];
+        if (message.isMe &&
+            message.status == MessageStatus.pending &&
+            now.difference(message.timestamp) >= _pendingSendTimeout) {
+          final clientMid = message.clientMid;
+          if (clientMid != null && clientMid.isNotEmpty) {
+            _pendingClientMidRooms.remove(clientMid);
+            _pendingSentAt.remove(clientMid);
+            (staleByRoom[entry.key] ??= <String>[]).add(clientMid);
+          }
+        }
+        index--;
+        scanned++;
+      }
+    }
+
+    staleByRoom.forEach((roomId, clientMids) {
+      for (final clientMid in clientMids) {
+        _failStalePending(roomId, clientMid);
+      }
+    });
+  }
+
+  void _failStalePending(String roomId, String clientMid) {
+    final messages = _messageCache[roomId];
+    if (messages == null) return;
+    final index = messages.indexWhere(
+      (m) => m.isMe && m.clientMid == clientMid,
+    );
+    if (index == -1) return;
+    final existing = messages[index];
+    if (existing.status != MessageStatus.pending) return;
+    final changed = existing.copyWith(
+      status: MessageStatus.failed,
+      ackError: 'timeout',
+    );
+    final updated = List<ChatMessage>.from(messages, growable: true)
+      ..[index] = changed;
+    _messageCache[roomId] = RoomMessageHistory(updated);
+    _indexMessages(roomId, [changed]);
+    unawaited(_localStore.saveMessage(roomId, changed));
+    _notifyRoom(roomId);
+    notifyListeners();
   }
 
   List<ChatMessage> _mergeMessages(
@@ -2162,6 +2253,8 @@ class ChatDataService extends ChangeNotifier {
     final clientMid = msg.clientMid;
     if (clientMid != null && clientMid.isNotEmpty) {
       _pendingClientMidRooms[clientMid] = roomId;
+      _pendingSentAt[clientMid] = DateTime.now();
+      _startPendingSweep();
     }
     final cached = _messageCache[roomId] ?? RoomMessageHistory();
     if (cached.indexOfMessage(msg) == null) {

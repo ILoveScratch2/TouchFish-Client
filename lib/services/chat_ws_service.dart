@@ -110,6 +110,23 @@ class ChatWsService extends ChangeNotifier {
   }
 
   Future<bool> _connectInternal(int generation) async {
+    var connected = false;
+    try {
+      connected = await _connectUnchecked(generation);
+    } finally {
+      if (!connected &&
+          generation == _connectionGeneration &&
+          _state == ChatWsState.connecting) {
+        talker.warning(
+          'ChatWsService: connect() exited without settling state, resetting',
+        );
+        _disconnectCleanup();
+      }
+    }
+    return connected;
+  }
+
+  Future<bool> _connectUnchecked(int generation) async {
     if (generation != _connectionGeneration) return false;
     final uid = AuthState.instance.uid;
     final password = AuthState.instance.password;
@@ -365,7 +382,12 @@ class ChatWsService extends ChangeNotifier {
 
   void _onError(Object error) {
     talker.error('ChatWsService stream error', error);
+    final wasAuthenticated = _state == ChatWsState.authenticated;
     _completeAuthentication(false);
+    if (wasAuthenticated) {
+      _teardownForReconnect();
+      _scheduleReconnect();
+    }
   }
 
   void _onDone() {
