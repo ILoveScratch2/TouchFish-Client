@@ -2557,7 +2557,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get fileDownloadFailed => '下载失败';
 
   @override
-  String get fileDeletedByUploader => '附件已被上传者删除';
+  String get fileExpiredOrDeleted => '附件已过期或被删除';
 
   @override
   String get fileAdoptToMyFiles => '保存到我的文件';

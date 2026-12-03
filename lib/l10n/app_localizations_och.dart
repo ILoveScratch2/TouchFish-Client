@@ -2554,7 +2554,7 @@ class AppLocalizationsOch extends AppLocalizations {
   String get fileDownloadFailed => '下載未成';
 
   @override
-  String get fileDeletedByUploader => '附件已為上傳者所刪';
+  String get fileExpiredOrDeleted => '附件已過期或已刪';
 
   @override
   String get fileAdoptToMyFiles => '存入吾之檔案';

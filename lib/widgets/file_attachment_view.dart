@@ -100,10 +100,6 @@ class _FileAttachmentViewState extends ConsumerState<FileAttachmentView> {
     _checkLocalCache();
   }
 
-  /// 基础信息（大小/mime/文件名）或图片媒体元数据缺失时补
-  ///
-  /// 省流量模式blurhash底图预览需要 hasThumb 与宽高，
-  /// 向服务端,补齐!
   bool get _needsMetadata {
     if (_attachment.fileSize == null ||
         _attachment.mimeType == null ||
@@ -158,7 +154,7 @@ class _FileAttachmentViewState extends ConsumerState<FileAttachmentView> {
     });
   }
 
-  /// 本地已有内容展示不产生流量，显然要展示
+  /// 本地已有内容
   bool get _hasLocalContent =>
       (widget.bytes?.isNotEmpty ?? false) || _cachedLocally;
 
@@ -423,7 +419,7 @@ class _FileAttachmentViewState extends ConsumerState<FileAttachmentView> {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    l10n.fileDeletedByUploader,
+                    l10n.fileExpiredOrDeleted,
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
@@ -660,7 +656,7 @@ class _FileAttachmentViewState extends ConsumerState<FileAttachmentView> {
   }
 }
 
-/// 下载行尾图标：有确定进度时显示带整数百分比的小圆环，否则转圈。
+/// 下载行尾图标
 class _DownloadingIndicator extends StatelessWidget {
   final double? progress;
 
@@ -734,18 +730,17 @@ class _AttachmentPreviewState extends State<_AttachmentPreview> {
   String? _fileUrl;
 
   /// 磁盘缓存命中的文件
-  /// 只读缓存，不触发下载。
+  /// 只读缓存
   ///
   File? _cachedFile;
 
   /// 视频已开始播放
   bool _playbackStarted = false;
 
-  /// 缩略图预览加载失败（如缩略图被清理），本次展示回退原图
+  /// 缩略图预览加载失败
   bool _thumbUnavailable = false;
 
-  /// 本实例已按原图渲染过（新图缩略图未生成等场景）；
-  /// 后续元数据补齐（MEDIA_READY）时不再降级为缩略图，避免清晰度突然变差
+  /// 本实例已按原图渲染过
   bool _renderedOriginal = false;
 
   @override
@@ -763,7 +758,7 @@ class _AttachmentPreviewState extends State<_AttachmentPreview> {
     }
   }
 
-  /// 缩略图加载失败后回退原图；不能在 build 期间 setState，延后一帧。
+  /// 缩略图加载失败后回退原图；不能在 build 期间 setState，延后一帧
   void _scheduleThumbFallback() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && !_thumbUnavailable) {
@@ -793,7 +788,7 @@ class _AttachmentPreviewState extends State<_AttachmentPreview> {
           return const Center(child: CircularProgressIndicator());
         }
         final url = snapshot.data!;
-        // 已有字节内容时直接展示，否则先看磁盘缓存是否命中
+        // 已有字节内容时直接展示
         if (widget.bytes != null) {
           return _buildPreview(context, url, file: null);
         }
@@ -828,7 +823,7 @@ class _AttachmentPreviewState extends State<_AttachmentPreview> {
       final thumbUrl = isNetworkDisplay && attachment.hasThumb
           ? TfApiClient.thumbnailUrlFromFileUrl(url)
           : null;
-      // 缩略图预览：气泡最终态用服务端缩略图，原图只在点开后加载（省流量）
+      // 缩略图预览
       final autoOriginalLimitMb = _autoOriginalImageLimitMb();
       final fileSize = attachment.fileSize ?? 0;
       final smallEnoughForOriginal =
@@ -873,9 +868,9 @@ class _AttachmentPreviewState extends State<_AttachmentPreview> {
             child: OptimizedImage(
             provider: provider,
             fit: BoxFit.contain,
-            // 网络加载时：blurhash 占位 + 服务端缩略图渐进展示
+            // 网络加载
             blurhash: isNetworkDisplay ? attachment.blurhash : null,
-            // 主图已是缩略图时不再重复加载缩略图层
+            // 主图已是缩略图
             thumbnailUrl: isNetworkDisplay && !preferThumb ? thumbUrl : null,
             errorBuilder: isNetworkDisplay
                 ? (context, error, stack) {
@@ -891,7 +886,7 @@ class _AttachmentPreviewState extends State<_AttachmentPreview> {
         ),
       );
       final ratio = attachment.aspectRatio;
-      // 用元数据宽高提前占位，避免加载完成前后气泡尺寸跳动
+      // 元数据宽高占位
       if (ratio != null) {
         image = AspectRatio(aspectRatio: ratio, child: image);
       }

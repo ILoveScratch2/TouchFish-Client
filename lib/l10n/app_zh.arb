@@ -965,7 +965,7 @@
   "fileDownloadStarted": "已开始下载",
   "fileDownloadSaved": "已保存到 {path}",
   "fileDownloadFailed": "下载失败",
-  "fileDeletedByUploader": "附件已被上传者删除",
+  "fileExpiredOrDeleted": "附件已过期或被删除",
   "fileAdoptToMyFiles": "保存到我的文件",
   "fileAdoptSuccess": "已保存到我的文件",
   "fileAdoptFailed": "保存失败，文件可能已被清理",

@@ -2685,8 +2685,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get fileDownloadFailed => 'Download failed';
 
   @override
-  String get fileDeletedByUploader =>
-      'This attachment was deleted by the uploader';
+  String get fileExpiredOrDeleted =>
+      'This attachment has expired or been removed';
 
   @override
   String get fileAdoptToMyFiles => 'Save to my files';

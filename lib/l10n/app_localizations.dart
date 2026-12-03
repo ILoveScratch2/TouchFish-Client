@@ -4978,11 +4978,11 @@ abstract class AppLocalizations {
   /// **'Download failed'**
   String get fileDownloadFailed;
 
-  /// No description provided for @fileDeletedByUploader.
+  /// No description provided for @fileExpiredOrDeleted.
   ///
   /// In en, this message translates to:
-  /// **'This attachment was deleted by the uploader'**
-  String get fileDeletedByUploader;
+  /// **'This attachment has expired or been removed'**
+  String get fileExpiredOrDeleted;
 
   /// No description provided for @fileAdoptToMyFiles.
   ///

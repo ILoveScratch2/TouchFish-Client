@@ -971,7 +971,7 @@
   "fileDownloadSaved": "Saved to {path}",
   "@fileDownloadSaved": {"placeholders": {"path": {"type": "String"}}},
   "fileDownloadFailed": "Download failed",
-  "fileDeletedByUploader": "This attachment was deleted by the uploader",
+  "fileExpiredOrDeleted": "This attachment has expired or been removed",
   "fileAdoptToMyFiles": "Save to my files",
   "fileAdoptSuccess": "Saved to my files",
   "fileAdoptFailed": "Could not save; the file may have been removed",

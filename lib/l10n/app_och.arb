@@ -954,7 +954,7 @@
     }
   },
   "fileDownloadFailed": "下載未成",
-  "fileDeletedByUploader": "附件已為上傳者所刪",
+  "fileExpiredOrDeleted": "附件已過期或已刪",
   "fileAdoptToMyFiles": "存入吾之檔案",
   "fileAdoptSuccess": "已存入吾之檔案",
   "fileAdoptFailed": "存入不成，檔案或已被清除",
