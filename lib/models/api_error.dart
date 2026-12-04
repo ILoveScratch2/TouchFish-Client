@@ -20,6 +20,24 @@ class ApiError {
   bool get isTokenExpired =>
       code == 'AUTH_TOKEN_EXPIRED' || code == 'token_expired';
 
+  /// 会话被登录设备数上限登出
+  bool get isSessionReplaced =>
+      code == 'AUTH_SESSION_REPLACED' || code == 'session_replaced';
+
+  /// 会话被其他设备（设备管理）登出
+  bool get isSessionRevoked =>
+      code == 'AUTH_SESSION_REVOKED' || code == 'session_revoked';
+
+  /// 会话被管理员强制登出
+  bool get isSessionTerminated =>
+      code == 'AUTH_SESSION_TERMINATED' || code == 'session_terminated';
+
+  bool get isSessionEnded =>
+      isTokenExpired ||
+      isSessionReplaced ||
+      isSessionRevoked ||
+      isSessionTerminated;
+
   @override
   String toString() => '$code: $message';
 }

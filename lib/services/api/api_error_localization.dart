@@ -8,6 +8,9 @@ String localizeApiError(BuildContext context, ApiError error) {
   if (l10n == null) return error.message;
   final localized = switch (error.code) {
     'AUTH_TOKEN_EXPIRED' => l10n.errorCodeAuthTokenExpired,
+    'AUTH_SESSION_REVOKED' => l10n.sessionEndedRevokedMessage,
+    'AUTH_SESSION_REPLACED' => l10n.sessionEndedReplacedMessage,
+    'AUTH_SESSION_TERMINATED' => l10n.sessionEndedTerminatedMessage,
     'AUTH_FAILED' => l10n.errorCodeAuthFailed,
     'AUTH_TOKEN_LIMIT_REACHED' => l10n.errorCodeAuthTokenLimitReached,
     'AUTH_NOT_AUTHENTICATED' => l10n.errorCodeAuthNotAuthenticated,

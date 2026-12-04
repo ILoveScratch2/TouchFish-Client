@@ -83,11 +83,23 @@ class TfRefreshResult {
   final TfRefreshStatus status;
   final TfLoginResult? result;
 
-  const TfRefreshResult(this.status, [this.result]);
+  final String? errorCode;
+
+  const TfRefreshResult(this.status, [this.result, this.errorCode]);
 
   bool get isSuccess => status == TfRefreshStatus.success && result != null;
   bool get isRejected => status == TfRefreshStatus.rejected;
   bool get isNetworkFailure => status == TfRefreshStatus.network;
+
+  bool get isSessionReplaced =>
+      errorCode == 'AUTH_SESSION_REPLACED' || errorCode == 'session_replaced';
+
+  bool get isSessionRevoked =>
+      errorCode == 'AUTH_SESSION_REVOKED' || errorCode == 'session_revoked';
+
+  bool get isSessionTerminated =>
+      errorCode == 'AUTH_SESSION_TERMINATED' ||
+      errorCode == 'session_terminated';
 }
 
 typedef MessageSyncResult = ({
@@ -1091,7 +1103,7 @@ class TfApiClient {
 
   String? _authToken;
   bool _legacyAuthMode = false;
-  Future<bool> Function()? _tokenExpiredHandler;
+  Future<bool> Function(String? errorCode)? _tokenExpiredHandler;
   void Function(String note)? _authNoteHandler;
 
   void setAuthContext({String? token, required bool legacyMode}) {
@@ -1099,7 +1111,7 @@ class TfApiClient {
     _legacyAuthMode = legacyMode;
   }
 
-  void setTokenExpiredHandler(Future<bool> Function()? handler) {
+  void setTokenExpiredHandler(Future<bool> Function(String? errorCode)? handler) {
     _tokenExpiredHandler = handler;
   }
 
@@ -1512,21 +1524,26 @@ class TfApiClient {
     void Function(int statusCode)? onStatus,
   }) async {
     try {
-      // 记录本次请求使用的 token：如果 401 返回时 token 已经被别的请求换过，
-      // 说明是"错峰返回"的旧 401，直接重试即可，不必再轮换一次 refresh token
-      // （refresh token 一次一换，重复轮换会触发风控/踢下线）。
+      // 记录本次请求使用的 token
       final tokenAtRequest = _authToken;
       var expired = false;
+      String? endedCode;
       var result = await _secretPostInternal(
         path,
         body,
         uid: uid,
         password: password,
         onStatus: onStatus,
-        onDecoded: (data) => expired = data != null && ApiError.fromResponse(data).isTokenExpired,
+        onDecoded: (data) {
+          if (data == null) return;
+          final error = ApiError.fromResponse(data);
+          if (!error.isSessionEnded) return;
+          expired = true;
+          endedCode = error.code;
+        },
       );
       if (expired) {
-        if (await _retryExpiredToken(tokenAtRequest)) {
+        if (await _retryExpiredToken(tokenAtRequest, endedCode)) {
           result = await _secretPostInternal(
             path,
             body,
@@ -1543,11 +1560,14 @@ class TfApiClient {
     }
   }
 
-  Future<bool> _retryExpiredToken(String? tokenAtRequest) async {
+  Future<bool> _retryExpiredToken(
+    String? tokenAtRequest,
+    String? errorCode,
+  ) async {
     if (tokenAtRequest != null && _authToken != tokenAtRequest) {
       return _authToken != null;
     }
-    return await _tokenExpiredHandler?.call() ?? false;
+    return await _tokenExpiredHandler?.call(errorCode) ?? false;
   }
 
   /// 发送加密请求但不捕获异常
@@ -2216,7 +2236,11 @@ class TfApiClient {
         );
       }
       // 服务端给出了明确响应但没有 token：refresh token 被拒绝
-      return const TfRefreshResult(TfRefreshStatus.rejected);
+      return TfRefreshResult(
+        TfRefreshStatus.rejected,
+        null,
+        data['error']?.toString(),
+      );
     } catch (e) {
       talker.error('refreshSession failed', e);
       return const TfRefreshResult(TfRefreshStatus.network);
@@ -5343,9 +5367,12 @@ class TfApiClient {
     try {
       final tokenAtRequest = _authToken;
       final data = await sendChunk();
-      if (data != null && ApiError.fromResponse(data).isTokenExpired &&
-          await _retryExpiredToken(tokenAtRequest)) {
-        return await sendChunk();
+      if (data != null) {
+        final error = ApiError.fromResponse(data);
+        if (error.isSessionEnded &&
+            await _retryExpiredToken(tokenAtRequest, error.code)) {
+          return await sendChunk();
+        }
       }
       return data;
     } on DioException catch (e) {

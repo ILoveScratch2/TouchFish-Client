@@ -450,6 +450,7 @@ class _TouchFishAppState extends State<TouchFishApp>
   bool _didShowStartupResetNotice = false;
   bool _didStartSavedSessionRestore = false;
   bool _didShowDeprecationNotice = false;
+  bool _sessionEndDialogScheduled = false;
   late bool _wasLoggedIn;
   RsaKeyCheckResult? _pendingRestoreKeyCheck;
 
@@ -614,17 +615,22 @@ class _TouchFishAppState extends State<TouchFishApp>
   }
 
   void _onAuthStateChanged() {
-    if (AuthState.instance.sessionExpiredNotice) {
-      AuthState.instance.clearSessionExpiredNotice();
-      final navigatorContext =
-          _router.routerDelegate.navigatorKey.currentContext;
-      if (navigatorContext != null && navigatorContext.mounted) {
-        final l10n = AppLocalizations.of(navigatorContext);
-        if (l10n != null) {
-          TouchFishSnackbarService.instance.show(l10n.sessionExpiredMessage);
-        }
-      }
+    // 会话已结束
+    if (AuthState.instance.sessionEndedNotice && !_sessionEndDialogScheduled) {
+      _sessionEndDialogScheduled = true;
+      final reason = AuthState.instance.sessionEndReason;
       _router.go(AppRoutes.login);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _sessionEndDialogScheduled = false;
+        if (!mounted) return;
+        final navigatorContext =
+            _router.routerDelegate.navigatorKey.currentContext;
+        if (navigatorContext == null || !navigatorContext.mounted) return;
+        final l10n = AppLocalizations.of(navigatorContext);
+        if (l10n == null) return;
+        AuthState.instance.clearSessionEndedNotice();
+        unawaited(_showSessionEndedDialog(navigatorContext, l10n, reason));
+      });
     }
 
     final isLoggedIn = AuthState.instance.isLoggedIn;
@@ -632,6 +638,7 @@ class _TouchFishAppState extends State<TouchFishApp>
     _wasLoggedIn = isLoggedIn;
 
     if (isLoggedIn) {
+      _sessionEndDialogScheduled = false;
       _startNotificationPollingIfLoggedIn();
     } else {
       NotificationService.instance.stopPolling();
@@ -642,6 +649,33 @@ class _TouchFishAppState extends State<TouchFishApp>
       unawaited(ChatDataService.instance.reset());
       unawaited(_stopAndroidBackgroundService());
     }
+  }
+
+  Future<void> _showSessionEndedDialog(
+    BuildContext context,
+    AppLocalizations l10n,
+    SessionEndReason reason,
+  ) {
+    final message = switch (reason) {
+      SessionEndReason.revokedByDevice => l10n.sessionEndedRevokedMessage,
+      SessionEndReason.replacedByLimit => l10n.sessionEndedReplacedMessage,
+      SessionEndReason.terminatedByAdmin => l10n.sessionEndedTerminatedMessage,
+      _ => l10n.sessionExpiredMessage,
+    };
+    return showTouchFishInfoDialog<void>(
+      context,
+      title: l10n.sessionEndedTitle,
+      message: message,
+      icon: reason == SessionEndReason.expired
+          ? Icons.schedule_rounded
+          : Icons.logout_rounded,
+      actions: [
+        TouchFishDialogAction<void>(
+          label: MaterialLocalizations.of(context).okButtonLabel,
+          isPrimary: true,
+        ),
+      ],
+    );
   }
 
   Future<void> _stopAndroidBackgroundService() async {
@@ -832,13 +866,32 @@ class _TouchFishAppState extends State<TouchFishApp>
         false,
       ),
       RestoreFailureReason.network => (l10n.sessionRestoreNetworkError, true),
+      // 被登出 / 被登录上限替换
+      RestoreFailureReason.sessionRevoked => (
+        l10n.sessionEndedRevokedMessage,
+        false,
+      ),
+      RestoreFailureReason.sessionReplaced => (
+        l10n.sessionEndedReplacedMessage,
+        false,
+      ),
+      RestoreFailureReason.sessionTerminated => (
+        l10n.sessionEndedTerminatedMessage,
+        false,
+      ),
       _ => (l10n.savedSessionRestoreFailedMessage, true),
     };
+    final isSessionEnded =
+        reason == RestoreFailureReason.sessionRevoked ||
+        reason == RestoreFailureReason.sessionReplaced ||
+        reason == RestoreFailureReason.sessionTerminated;
     return buildTouchFishErrorDialog(
       context,
-      title: l10n.savedSessionRestoreFailedTitle,
+      title: isSessionEnded
+          ? l10n.sessionEndedTitle
+          : l10n.savedSessionRestoreFailedTitle,
       message: message,
-      icon: Icons.cloud_off_rounded,
+      icon: isSessionEnded ? Icons.logout_rounded : Icons.cloud_off_rounded,
       selectableMessage: false,
       addDefaultActionWhenEmpty: false,
       actionWidgets: [

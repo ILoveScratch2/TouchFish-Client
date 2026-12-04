@@ -13,7 +13,30 @@ import 'token_refresh_manager.dart';
 enum SavedSessionRestoreStatus { idle, restoring, succeeded, failed, skipped }
 
 /// 已保存会话恢复失败的原因，用于 UI 区分提示。
-enum RestoreFailureReason { none, tokenExpired, credentials, network, duplicateSession }
+enum RestoreFailureReason {
+  none,
+  tokenExpired,
+  credentials,
+  network,
+  duplicateSession,
+
+  /// 会话被其他设备（设备管理）登出
+  sessionRevoked,
+
+  /// 会话被登录设备数上限登出
+  sessionReplaced,
+
+  /// 会话被管理员强制登出
+  sessionTerminated,
+}
+
+enum SessionEndReason {
+  none,
+  expired,
+  revokedByDevice,
+  replacedByLimit,
+  terminatedByAdmin,
+}
 
 class _AuthSessionNotifier extends ChangeNotifier {
   void changed() => notifyListeners();
@@ -49,7 +72,11 @@ class AuthState extends ChangeNotifier {
   SavedSessionRestoreStatus _savedSessionRestoreStatus =
       SavedSessionRestoreStatus.idle;
   RestoreFailureReason _restoreFailureReason = RestoreFailureReason.none;
-  bool _sessionExpiredNotice = false;
+  bool _sessionEndedNotice = false;
+  SessionEndReason _sessionEndReason = SessionEndReason.none;
+  SessionEndReason _pendingSessionEndReason = SessionEndReason.none;
+  String? _deferredTriggerErrorCode;
+  bool _lastRefreshWasNetworkError = false;
   int _avatarVersion = 0;
   final _sessionNotifier = _AuthSessionNotifier();
   Future<_AuthAttemptOutcome>? _refreshOutcomeFuture;
@@ -87,8 +114,18 @@ class AuthState extends ChangeNotifier {
   /// 已保存会话恢复失败的原因
   RestoreFailureReason get restoreFailureReason => _restoreFailureReason;
 
-  /// 运行时 token 失效且无法 mastur**** 的一次性提示标志
-  bool get sessionExpiredNotice => _sessionExpiredNotice;
+  /// 运行时会话失效的一次性提示标志
+  bool get sessionEndedNotice => _sessionEndedNotice;
+
+  /// 会话结束原因
+  SessionEndReason get sessionEndReason => _sessionEndReason;
+  bool get sessionEndedByServer =>
+      _pendingSessionEndReason == SessionEndReason.revokedByDevice ||
+      _pendingSessionEndReason == SessionEndReason.replacedByLimit ||
+      _pendingSessionEndReason == SessionEndReason.terminatedByAdmin;
+
+  /// 最近一次刷新是否因网络原因失败
+  bool get lastRefreshWasNetworkError => _lastRefreshWasNetworkError;
   bool get isLoggedIn => _currentUser != null && _uid != null;
   bool get isBanned => _currentUser?.stat == 'banned';
 
@@ -198,6 +235,7 @@ class AuthState extends ChangeNotifier {
     final epoch = _sessionEpoch;
 
     _savedSessionRestoreStatus = SavedSessionRestoreStatus.restoring;
+    _pendingSessionEndReason = SessionEndReason.none;
     _notifySessionChanged();
 
     if (!hasStoredCredentials) {
@@ -244,6 +282,14 @@ class AuthState extends ChangeNotifier {
           _rememberedUsername ??= profile?.username;
           if (await refreshAccessToken(uid: savedUid)) {
             valid = true;
+          } else if (lastRefreshWasNetworkError) {
+            talker.warning(
+              'AuthState.restoreSavedSession: refresh failed due to network.',
+            );
+            _restoreFailureReason = RestoreFailureReason.network;
+            _savedSessionRestoreStatus = SavedSessionRestoreStatus.failed;
+            _notifySessionChanged();
+            return false;
           }
         }
 
@@ -287,9 +333,23 @@ class AuthState extends ChangeNotifier {
           return true;
         }
         // token 被服务器明确拒绝
-        _restoreFailureReason = RestoreFailureReason.tokenExpired;
+        final endedReason = _takePendingSessionEndReason();
+        _restoreFailureReason = switch (endedReason) {
+          SessionEndReason.revokedByDevice =>
+            RestoreFailureReason.sessionRevoked,
+          SessionEndReason.replacedByLimit =>
+            RestoreFailureReason.sessionReplaced,
+          SessionEndReason.terminatedByAdmin =>
+            RestoreFailureReason.sessionTerminated,
+          _ => RestoreFailureReason.tokenExpired,
+        };
+        if (endedReason != SessionEndReason.none &&
+            endedReason != SessionEndReason.expired) {
+          await _forgetSavedSession();
+        }
         talker.warning(
-          'AuthState.restoreSavedSession: saved JWT was rejected by the server.',
+          'AuthState.restoreSavedSession: saved JWT was rejected by the server '
+          '(${_restoreFailureReason.name}).',
         );
       } else if (_rememberedPassword != null) {
         // 旧版（兼容）模式
@@ -398,11 +458,9 @@ class AuthState extends ChangeNotifier {
     _notifySessionChanged();
   }
 
-  /// 消费会话过期提示（UI 展示后调用）。
-  void clearSessionExpiredNotice() {
-    if (!_sessionExpiredNotice) return;
-    _sessionExpiredNotice = false;
-    _notifySessionChanged();
+  void clearSessionEndedNotice() {
+    if (!_sessionEndedNotice) return;
+    _sessionEndedNotice = false;
   }
 
   Future<String?> login(String username, String password) async {
@@ -482,6 +540,9 @@ class AuthState extends ChangeNotifier {
           _authMode == TfAuthMode.legacy ? password : null;
       _savedSessionRestoreStatus = SavedSessionRestoreStatus.idle;
       _restoreFailureReason = RestoreFailureReason.none;
+      _sessionEndedNotice = false;
+      _sessionEndReason = SessionEndReason.none;
+      _pendingSessionEndReason = SessionEndReason.none;
 
       final prefs = await SharedPreferences.getInstance();
       await _persistCredentials(
@@ -589,6 +650,9 @@ class AuthState extends ChangeNotifier {
       _rememberedPassword = null;
       _savedSessionRestoreStatus = SavedSessionRestoreStatus.idle;
       _restoreFailureReason = RestoreFailureReason.none;
+      _sessionEndedNotice = false;
+      _sessionEndReason = SessionEndReason.none;
+      _pendingSessionEndReason = SessionEndReason.none;
 
       final prefs = await SharedPreferences.getInstance();
       await _persistCredentials(
@@ -611,19 +675,38 @@ class AuthState extends ChangeNotifier {
   }
 
   /// 静默重登
-  Future<bool> relogin() async {
+  Future<bool> relogin([String? triggerErrorCode]) async {
     if (_uid == null) return false;
     if (_authMode != TfAuthMode.jwt) return false;
     final pending = _reloginFuture;
     if (pending != null) {
+      final later = _reasonFromErrorCode(triggerErrorCode);
+      if (later != SessionEndReason.none) {
+        _escalatePendingReason(later);
+        _deferredTriggerErrorCode = triggerErrorCode;
+      }
       return await pending == _AuthAttemptOutcome.success;
     }
-    final future = _doRelogin();
+    final epoch = _sessionEpoch;
+    final future = _doRelogin(triggerErrorCode: triggerErrorCode);
     _reloginFuture = future;
     try {
       final outcome = await future;
+      if (epoch != _sessionEpoch) {
+        _deferredTriggerErrorCode = null;
+        talker.info('AuthState.relogin: session changed during relogin, dropped.');
+        return false;
+      }
       if (outcome == _AuthAttemptOutcome.authFailed) {
-        unawaited(_handleSessionExpired());
+        final deferred = _reasonFromErrorCode(_deferredTriggerErrorCode);
+        if (deferred != SessionEndReason.none) {
+          _escalatePendingReason(deferred);
+        }
+        _deferredTriggerErrorCode = null;
+        unawaited(_handleSessionEnded(_takePendingSessionEndReason()));
+      } else if (outcome == _AuthAttemptOutcome.success) {
+        _pendingSessionEndReason = SessionEndReason.none;
+        _deferredTriggerErrorCode = null;
       }
       return outcome == _AuthAttemptOutcome.success;
     } finally {
@@ -631,14 +714,48 @@ class AuthState extends ChangeNotifier {
     }
   }
 
-  /// 会话失效强制登出
-  Future<void> _handleSessionExpired() async {
-    if (_sessionExpiredNotice) return;
-    _sessionExpiredNotice = true;
-    await logout();
+  void _escalatePendingReason(SessionEndReason reason) {
+    if (reason == SessionEndReason.none) return;
+    if (_pendingSessionEndReason == SessionEndReason.none ||
+        _pendingSessionEndReason == SessionEndReason.expired) {
+      _pendingSessionEndReason = reason;
+    }
   }
 
-  Future<_AuthAttemptOutcome> _doRelogin() async {
+  SessionEndReason _takePendingSessionEndReason() {
+    final reason = _pendingSessionEndReason;
+    _pendingSessionEndReason = SessionEndReason.none;
+    return reason;
+  }
+
+  static SessionEndReason _reasonFromErrorCode(String? code) {
+    return switch (code) {
+      'AUTH_SESSION_REPLACED' || 'session_replaced' =>
+        SessionEndReason.replacedByLimit,
+      'AUTH_SESSION_REVOKED' || 'session_revoked' =>
+        SessionEndReason.revokedByDevice,
+      'AUTH_SESSION_TERMINATED' || 'session_terminated' =>
+        SessionEndReason.terminatedByAdmin,
+      _ => SessionEndReason.none,
+    };
+  }
+
+  /// 会话失效强制登出
+  Future<void> _handleSessionEnded(SessionEndReason reason) async {
+    if (_sessionEndedNotice) return;
+    _sessionEndReason = reason == SessionEndReason.none
+        ? SessionEndReason.expired
+        : reason;
+    _sessionEndedNotice = true;
+    await logout();
+  }
+  Future<void> acknowledgeSessionEndedByServer() async {
+    if (!sessionEndedByServer) return;
+    await _handleSessionEnded(_takePendingSessionEndReason());
+  }
+
+  Future<_AuthAttemptOutcome> _doRelogin({String? triggerErrorCode}) async {
+    _pendingSessionEndReason = _reasonFromErrorCode(triggerErrorCode);
     try {
       // 优先用 refresh token 轮换
       final refresh = await _refreshAccessTokenOutcome();
@@ -647,10 +764,15 @@ class AuthState extends ChangeNotifier {
         return _AuthAttemptOutcome.success;
       }
       if (refresh == _AuthAttemptOutcome.networkError) {
+        _pendingSessionEndReason = SessionEndReason.none;
         return _AuthAttemptOutcome.networkError;
       }
+      if (_pendingSessionEndReason != SessionEndReason.none &&
+          _pendingSessionEndReason != SessionEndReason.expired) {
+        return _AuthAttemptOutcome.authFailed;
+      }
 
-      // refresh token 被拒：回退到用内存密码重新登录
+      // refresh token 被拒
       if (_password == null) return _AuthAttemptOutcome.authFailed;
       final result = await TfApiClient.instance.login(
         _uid!,
@@ -683,10 +805,12 @@ class AuthState extends ChangeNotifier {
   Future<_AuthAttemptOutcome> _refreshAccessTokenOutcome({int? uid}) {
     final targetUid = uid ?? _uid;
     if (targetUid == null || _authMode != TfAuthMode.jwt) {
+      _lastRefreshWasNetworkError = false;
       return Future.value(_AuthAttemptOutcome.authFailed);
     }
     final pending = _refreshOutcomeFuture;
     if (pending != null) return pending;
+    _lastRefreshWasNetworkError = false;
     late final Future<_AuthAttemptOutcome> future;
     future = _refreshAccessTokenOnce(targetUid).whenComplete(() {
       if (identical(_refreshOutcomeFuture, future)) {
@@ -698,6 +822,7 @@ class AuthState extends ChangeNotifier {
   }
 
   Future<_AuthAttemptOutcome> _refreshAccessTokenOnce(int uid) async {
+    _lastRefreshWasNetworkError = false;
     final refreshToken = _refreshToken;
     if (refreshToken == null || refreshToken.isEmpty) {
       return _AuthAttemptOutcome.authFailed;
@@ -715,19 +840,40 @@ class AuthState extends ChangeNotifier {
         return _AuthAttemptOutcome.authFailed;
       }
       if (refresh.isNetworkFailure) {
+        _lastRefreshWasNetworkError = true;
+        _pendingSessionEndReason = SessionEndReason.none;
         talker.warning('AuthState.refreshAccessToken: network unavailable');
         return _AuthAttemptOutcome.networkError;
       }
-      if (refresh.isRejected) return _AuthAttemptOutcome.authFailed;
+      if (refresh.isRejected) {
+        final rejectedReason = refresh.isSessionReplaced
+            ? SessionEndReason.replacedByLimit
+            : refresh.isSessionRevoked
+            ? SessionEndReason.revokedByDevice
+            : refresh.isSessionTerminated
+            ? SessionEndReason.terminatedByAdmin
+            : SessionEndReason.expired;
+        if (rejectedReason == SessionEndReason.expired) {
+          if (_pendingSessionEndReason == SessionEndReason.none) {
+            _pendingSessionEndReason = SessionEndReason.expired;
+          }
+        } else {
+          _pendingSessionEndReason = rejectedReason;
+        }
+        return _AuthAttemptOutcome.authFailed;
+      }
       final result = refresh.result;
       if (result == null || result.token == null) {
         return _AuthAttemptOutcome.authFailed;
       }
       final applied = await _applyTokenResult(result, uid: uid);
+      if (applied) _pendingSessionEndReason = SessionEndReason.none;
       return applied
           ? _AuthAttemptOutcome.success
           : _AuthAttemptOutcome.authFailed;
     } catch (e) {
+      _lastRefreshWasNetworkError = true;
+      _pendingSessionEndReason = SessionEndReason.none;
       talker.error('AuthState.refreshAccessToken failed', e);
       return _AuthAttemptOutcome.networkError;
     }
@@ -822,6 +968,14 @@ class AuthState extends ChangeNotifier {
       _deprecationNoticeShown = true;
       _notifySessionChanged();
     }
+  }
+
+  Future<void> _forgetSavedSession() async {
+    _rememberedUid = null;
+    _rememberedUsername = null;
+    _rememberedPassword = null;
+    final prefs = await SharedPreferences.getInstance();
+    await _clearStorage(prefs);
   }
 
   Future<void> _clearStorage(SharedPreferences prefs) async {

@@ -67,6 +67,10 @@ class ChatWsService extends ChangeNotifier {
   bool _intentionalClose = false;
   int _connectionGeneration = 0;
 
+  /// 最近一次 WS 鉴权被拒的原因码（服务端 AUTH.FAILED.error）。
+  /// 与 HTTP 侧的 AUTH_SESSION_* 对齐，交给 AuthState 判定是否被踢下线。
+  String? _lastAuthFailureCode;
+
   // 曼巴精神！永不言弃！
   static const int _maxReconnectsPerMinute = 5;
   static const Duration _baseReconnectDelay = Duration(milliseconds: 500);
@@ -172,7 +176,7 @@ class ChatWsService extends ChangeNotifier {
             AuthState.instance.isJwtMode &&
             !reloginAttempted) {
           reloginAttempted = true;
-          if (await AuthState.instance.relogin() &&
+          if (await AuthState.instance.relogin(_lastAuthFailureCode) &&
               generation == _connectionGeneration &&
               uid == AuthState.instance.uid) {
             result = await _connectToCandidate(uri, uid, password, generation);
@@ -229,6 +233,7 @@ class ChatWsService extends ChangeNotifier {
   ) async {
     WebSocketChannel? candidateChannel;
     bool isCurrent() => generation == _connectionGeneration;
+    _lastAuthFailureCode = null;
     try {
       _setState(ChatWsState.connecting);
       if (!isCurrent()) return _CandidateConnectionResult.connectionFailed;
@@ -401,6 +406,18 @@ class ChatWsService extends ChangeNotifier {
   void _processPacket(Map<String, dynamic> data) {
     final type = data['type'] as String?;
     if (type == null) return;
+
+    if (type == 'AUTH.FAILED') {
+      // 服务端在关闭连接前给出的吊销原因（session_revoked / session_replaced /
+      // session_terminated）。要和 HTTP 侧一样带上原因，否则重登会退化成
+      // "密码静默重登"，用户既看不到提示、也会立刻占回被踢掉的配额。
+      final error = data['error'];
+      if (error is String && error.isNotEmpty) {
+        _lastAuthFailureCode = error;
+      }
+      _completeAuthentication(false);
+      return;
+    }
 
     if (type == 'AUTH.LOGIN_SUCCEEDED') {
       _completeAuthentication(true);

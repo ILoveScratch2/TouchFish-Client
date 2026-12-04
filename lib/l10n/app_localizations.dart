@@ -382,6 +382,30 @@ abstract class AppLocalizations {
   /// **'Login session expired, please sign in again'**
   String get sessionExpiredMessage;
 
+  /// No description provided for @sessionEndedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed out'**
+  String get sessionEndedTitle;
+
+  /// No description provided for @sessionEndedRevokedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'This device was signed out from another device. Please sign in again.'**
+  String get sessionEndedRevokedMessage;
+
+  /// No description provided for @sessionEndedReplacedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'The logged-in device limit was reached, so this session was replaced by a newer sign-in. Please sign in again.'**
+  String get sessionEndedReplacedMessage;
+
+  /// No description provided for @sessionEndedTerminatedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'This device was signed out by an administrator. Please sign in again.'**
+  String get sessionEndedTerminatedMessage;
+
   /// No description provided for @savedSessionRestoreConnectingTitle.
   ///
   /// In en, this message translates to:

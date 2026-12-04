@@ -152,6 +152,18 @@ class AppLocalizationsOch extends AppLocalizations {
   String get sessionExpiredMessage => '登錄已過期，請重新登錄';
 
   @override
+  String get sessionEndedTitle => '登錄已終';
+
+  @override
+  String get sessionEndedRevokedMessage => '此機之登錄已為他機所退，請復登。';
+
+  @override
+  String get sessionEndedReplacedMessage => '登錄之數已滿，此機之會話為新登錄所代，請復登。';
+
+  @override
+  String get sessionEndedTerminatedMessage => '此機之登錄已為有司所黜，請復登。';
+
+  @override
   String get savedSessionRestoreConnectingTitle => '連中';
 
   @override

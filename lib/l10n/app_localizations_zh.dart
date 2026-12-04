@@ -152,6 +152,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get sessionExpiredMessage => '登录已过期，请重新登录';
 
   @override
+  String get sessionEndedTitle => '登录已结束';
+
+  @override
+  String get sessionEndedRevokedMessage => '本设备的登录已在其他设备上退出，请重新登录。';
+
+  @override
+  String get sessionEndedReplacedMessage =>
+      '登录设备数量已达上限，本设备的会话已被最新一次登录替换，请重新登录。';
+
+  @override
+  String get sessionEndedTerminatedMessage => '本设备的登录已被管理员强制下线，请重新登录。';
+
+  @override
   String get savedSessionRestoreConnectingTitle => '正在连接';
 
   @override

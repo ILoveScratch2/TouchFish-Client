@@ -160,6 +160,21 @@ class AppLocalizationsEn extends AppLocalizations {
       'Login session expired, please sign in again';
 
   @override
+  String get sessionEndedTitle => 'Signed out';
+
+  @override
+  String get sessionEndedRevokedMessage =>
+      'This device was signed out from another device. Please sign in again.';
+
+  @override
+  String get sessionEndedReplacedMessage =>
+      'The logged-in device limit was reached, so this session was replaced by a newer sign-in. Please sign in again.';
+
+  @override
+  String get sessionEndedTerminatedMessage =>
+      'This device was signed out by an administrator. Please sign in again.';
+
+  @override
   String get savedSessionRestoreConnectingTitle => 'Connecting';
 
   @override

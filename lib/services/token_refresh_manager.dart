@@ -63,7 +63,7 @@ class TokenRefreshManager {
     }
   }
 
-  /// 停止自动刷新（登出时调用）
+  /// 停止自动刷新
   void stop() {
     _preRefreshTimer?.cancel();
     _preRefreshTimer = null;
@@ -95,14 +95,14 @@ class TokenRefreshManager {
       talker.info('TokenRefreshManager: skipped, manager stopped');
       return false;
     }
-    // 刷新互斥：如果已有刷新在进行中，等待其完成
+    // 刷新互斥
     final inProgress = _refreshInProgress;
     if (inProgress != null) {
       talker.info('TokenRefreshManager: refresh already in progress, waiting');
       return await inProgress.future;
     }
 
-    // 频率限制：避免短时间内重复刷新
+    // 频率限制
     if (_lastRefreshAttempt != null) {
       final timeSinceLastAttempt = DateTime.now().difference(_lastRefreshAttempt!);
       if (timeSinceLastAttempt < const Duration(seconds: 10)) {
@@ -128,11 +128,18 @@ class TokenRefreshManager {
       }
 
       talker.info('TokenRefreshManager: refreshing token (attempt ${_consecutiveFailures + 1})');
-      // 统一走 AuthState 的单飞刷新：refresh token 用一次即轮换，
-      // 这里不能再单独调 TfApiClient.refreshToken，否则会二次轮换必然失败。
       final refreshed = await authState.refreshAccessToken();
 
       if (!refreshed) {
+        if (authState.sessionEndedByServer) {
+          talker.warning(
+            'TokenRefreshManager: session revoked by server, ending session',
+          );
+          await authState.acknowledgeSessionEndedByServer();
+          _completeSafely(completer, false);
+          return false;
+        }
+
         _consecutiveFailures++;
         talker.warning(
           'TokenRefreshManager: refresh failed (${_consecutiveFailures}/$_maxConsecutiveFailures)',
@@ -153,7 +160,7 @@ class TokenRefreshManager {
         return false;
       }
 
-      // 刷新成功：重置失败计数。AuthState 已经写入新 token / refresh token。
+      // 刷新成功
       _consecutiveFailures = 0;
       talker.info('TokenRefreshManager: refresh succeeded, scheduling next refresh');
 
@@ -189,7 +196,6 @@ class TokenRefreshManager {
 
   /// 计算指数退避延迟
   Duration _calculateBackoffDelay(int failures) {
-    // 基础延迟：30秒 * (2 ^ failures)，加随机抖动 ±20%
     final baseSeconds = _minRetryInterval.inSeconds * pow(2, failures - 1);
     final jitter = baseSeconds * (0.8 + Random().nextDouble() * 0.4);
     final delaySeconds = jitter.clamp(
@@ -199,7 +205,7 @@ class TokenRefreshManager {
     return Duration(seconds: delaySeconds.toInt());
   }
 
-  /// 手动触发刷新（供外部调用，例如用户手动"刷新"操作）
+  /// 手动触发刷新
   Future<bool> manualRefresh() async {
     talker.info('TokenRefreshManager: manual refresh triggered');
     _consecutiveFailures = 0; // 重置失败计数
