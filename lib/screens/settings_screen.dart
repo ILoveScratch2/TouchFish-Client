@@ -10,6 +10,7 @@ import 'package:window_manager/window_manager.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:image/image.dart' as img;
 import '../l10n/app_localizations.dart';
+import '../models/app_state.dart';
 import '../models/settings_model.dart';
 import '../models/settings_service.dart';
 import '../services/font_loader_service.dart';
@@ -259,9 +260,13 @@ class _SettingsScreenState extends State<SettingsScreen>
     required bool isWideLayout,
   }) {
     final l10n = AppLocalizations.of(context)!;
+    final colorScheme = Theme.of(context).colorScheme;
 
+    // 有背景图时侧栏保持半透明，避免整条纯色与其余透明层次割裂
     return Material(
-      color: Theme.of(context).colorScheme.surfaceContainerLow,
+      color: AppState.instance.hasBackgroundImage
+          ? colorScheme.surfaceContainerLow.withValues(alpha: 0.55)
+          : colorScheme.surfaceContainerLow,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
         children: SettingsData.categories.map((category) {
@@ -866,7 +871,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                       children: [
                         Text(
                           _getSettingTitle(l10n, item.titleKey),
-                          style: Theme.of(context).textTheme.titleMedium,
+                          style: Theme.of(context).textTheme.bodyLarge,
                         ),
                         if (item.descriptionKey != null)
                           Padding(
@@ -967,7 +972,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                         children: [
                           Text(
                             _getSettingTitle(l10n, item.titleKey),
-                            style: Theme.of(context).textTheme.titleMedium,
+                            style: Theme.of(context).textTheme.bodyLarge,
                           ),
                           if (item.descriptionKey != null)
                             Padding(
@@ -1050,7 +1055,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                                   _getSettingTitle(l10n, item.titleKey),
                                   style: Theme.of(
                                     context,
-                                  ).textTheme.titleMedium,
+                                  ).textTheme.bodyLarge,
                                 ),
                                 if (item.descriptionKey != null)
                                   Padding(
@@ -1185,7 +1190,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                           children: [
                             Text(
                               l10n.settingsCustomFontTitle,
-                              style: Theme.of(context).textTheme.titleMedium,
+                              style: Theme.of(context).textTheme.bodyLarge,
                             ),
                             const SizedBox(height: 8),
                             Text(
@@ -1254,7 +1259,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                       children: [
                         Text(
                           _getSettingTitle(l10n, item.titleKey),
-                          style: Theme.of(context).textTheme.titleMedium,
+                          style: Theme.of(context).textTheme.bodyLarge,
                         ),
                         if (item.descriptionKey != null)
                           Padding(
@@ -1507,7 +1512,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                                   _getSettingTitle(l10n, item.titleKey),
                                   style: Theme.of(
                                     context,
-                                  ).textTheme.titleMedium,
+                                  ).textTheme.bodyLarge,
                                 ),
                                 if (item.descriptionKey != null)
                                   Padding(
@@ -1624,7 +1629,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                           children: [
                             Text(
                               l10n.maxCachedRooms,
-                              style: Theme.of(context).textTheme.titleMedium,
+                              style: Theme.of(context).textTheme.bodyLarge,
                             ),
                             Padding(
                               padding: const EdgeInsets.only(top: 4.0),
@@ -1638,7 +1643,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                       ),
                       Text(
                         l10n.maxCachedRoomsCount(currentVal.round()),
-                        style: Theme.of(context).textTheme.titleMedium,
+                        style: Theme.of(context).textTheme.bodyLarge,
                       ),
                     ],
                   ),
@@ -1702,7 +1707,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                           children: [
                             Text(
                               _getSettingTitle(l10n, item.titleKey),
-                              style: Theme.of(context).textTheme.titleMedium,
+                              style: Theme.of(context).textTheme.bodyLarge,
                             ),
                             Padding(
                               padding: const EdgeInsets.only(top: 4.0),
@@ -1716,7 +1721,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                       ),
                       Text(
                         l10n.settingsWideThresholdValue(currentVal.round()),
-                        style: Theme.of(context).textTheme.titleMedium,
+                        style: Theme.of(context).textTheme.bodyLarge,
                       ),
                     ],
                   ),
@@ -2736,7 +2741,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                           children: [
                             Text(
                               _getSettingTitle(l10n, item.titleKey),
-                              style: Theme.of(context).textTheme.titleMedium,
+                              style: Theme.of(context).textTheme.bodyLarge,
                             ),
                             if (item.descriptionKey != null)
                               Padding(
@@ -2751,7 +2756,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                       ),
                       Text(
                         '${(value * 100).round()}%',
-                        style: Theme.of(context).textTheme.titleMedium,
+                        style: Theme.of(context).textTheme.bodyLarge,
                       ),
                     ],
                   ),
@@ -2837,6 +2842,19 @@ class _SettingsScreenState extends State<SettingsScreen>
                 );
                 if (imagePath.isEmpty) return const SizedBox.shrink();
 
+                final blur = _settingsService.getValue<double>(
+                  'backgroundImageBlur',
+                  10.0,
+                );
+                final scale = _settingsService.getValue<double>(
+                  'backgroundImageScale',
+                  1.12,
+                );
+                final dim = _settingsService.getValue<double>(
+                  'backgroundImageDim',
+                  0.6,
+                );
+
                 return Column(
                   children: [
                     ListTile(
@@ -2861,12 +2879,91 @@ class _SettingsScreenState extends State<SettingsScreen>
                         await _generateThemeFromImage(context, imagePath);
                       },
                     ),
+                    const Divider(height: 1),
+                    const SizedBox(height: 8),
+                    _buildBackgroundImageSlider(
+                      title: l10n.settingsBackgroundBlurTitle,
+                      valueLabel: '${blur.round()}',
+                      value: blur,
+                      min: 0,
+                      max: 30,
+                      divisions: 30,
+                      onChanged: (value) => _settingsService.setValue(
+                        'backgroundImageBlur',
+                        value,
+                      ),
+                    ),
+                    _buildBackgroundImageSlider(
+                      title: l10n.settingsBackgroundScaleTitle,
+                      valueLabel: '${(scale * 100).round()}%',
+                      value: scale,
+                      min: 1.0,
+                      max: 1.3,
+                      divisions: 15,
+                      onChanged: (value) => _settingsService.setValue(
+                        'backgroundImageScale',
+                        value,
+                      ),
+                    ),
+                    _buildBackgroundImageSlider(
+                      title: l10n.settingsBackgroundDimTitle,
+                      valueLabel: '${(dim * 100).round()}%',
+                      value: dim,
+                      min: 0.0,
+                      max: 0.9,
+                      divisions: 18,
+                      onChanged: (value) => _settingsService.setValue(
+                        'backgroundImageDim',
+                        value,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
                   ],
                 );
               },
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildBackgroundImageSlider({
+    required String title,
+    required String valueLabel,
+    required double value,
+    required double min,
+    required double max,
+    required int divisions,
+    required ValueChanged<double> onChanged,
+  }) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(title, style: theme.textTheme.bodyLarge),
+              ),
+              Text(
+                valueLabel,
+                style: theme.textTheme.bodyLarge?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+          Slider(
+            value: value.clamp(min, max).toDouble(),
+            min: min,
+            max: max,
+            divisions: divisions,
+            onChanged: onChanged,
+          ),
+        ],
       ),
     );
   }

@@ -932,6 +932,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsBackgroundImageGenColorError => '无法从这张图片中提取配色，换一张试试';
 
   @override
+  String get settingsBackgroundBlurTitle => '模糊强度';
+
+  @override
+  String get settingsBackgroundScaleTitle => '外扩比例';
+
+  @override
+  String get settingsBackgroundDimTitle => '遮罩浓度';
+
+  @override
   String get settingsCustomThemeTitle => '自定义主题颜色';
 
   @override

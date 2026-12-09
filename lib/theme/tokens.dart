@@ -50,6 +50,9 @@ abstract final class TFRadius {
   static const double xxl = 28;
   static const double pill = 999;
 
+  /// 胶囊输入栏
+  static const double capsule = 32;
+
   /// 语义别名
   static const double chip = sm;
   static const double control = lg;
@@ -83,6 +86,9 @@ abstract final class TFRadius {
   );
   static const BorderRadius pillRadius = BorderRadius.all(
     Radius.circular(pill),
+  );
+  static const BorderRadius capsuleRadius = BorderRadius.all(
+    Radius.circular(capsule),
   );
 }
 
@@ -139,7 +145,8 @@ abstract final class TFInsets {
 }
 
 /// 尺寸常量。
-abstract final class TFSize {  const TFSize._();
+abstract final class TFSize {
+  const TFSize._();
 
   static const double iconXs = 14;
   static const double iconSm = 18;

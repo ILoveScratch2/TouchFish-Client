@@ -102,7 +102,6 @@ dependencies:
   flutter_webrtc: ^1.6.1
   dio: ^5.7.0
   crypto: ^3.0.6
-  super_context_menu: ^0.8.0
   record: ^6.2.1
   waveform_flutter: ^1.2.0
 

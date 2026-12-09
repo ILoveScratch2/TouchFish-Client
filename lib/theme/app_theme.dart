@@ -19,9 +19,13 @@ abstract final class TFTheme {
 
     // 表面层级
     final cardBase = scheme.surfaceContainerLow;
-    final cardColor = cardOpacity >= 1
+    // 有背景图时给卡片设不透明度上限
+    final effectiveCardOpacity = transparentSurfaces && cardOpacity > 0.75
+        ? 0.75
+        : cardOpacity;
+    final cardColor = effectiveCardOpacity >= 1
         ? cardBase
-        : cardBase.withValues(alpha: cardOpacity);
+        : cardBase.withValues(alpha: effectiveCardOpacity);
     // 浮层方向相反
     final overlayColor = isDark
         ? scheme.surfaceContainerHigh
@@ -34,17 +38,19 @@ abstract final class TFTheme {
       scaffoldBackgroundColor: transparentSurfaces ? Colors.transparent : null,
     );
 
-    // 注意：这里不覆写 textTheme / primaryTextTheme
-    //
-    // 否则会导致大量插值问题！！
+    // 只覆写几何属性
+    final textTheme = _tunedTextTheme(theme.textTheme);
 
     // AppBar 标题从 M3 默认 22sp/w400 改成 16sp/w600，似乎实测比较统一
-    final titleSource = theme.textTheme.titleLarge;
+    final titleSource = textTheme.titleLarge;
 
     theme = theme.copyWith(
+      textTheme: textTheme,
       // ----------  AppBar 的默认观感 ----------
       appBarTheme: AppBarThemeData(
-        backgroundColor: transparentSurfaces ? Colors.transparent : scheme.surface,
+        backgroundColor: transparentSurfaces
+            ? Colors.transparent
+            : scheme.surface,
         foregroundColor: scheme.onSurface,
         surfaceTintColor: Colors.transparent,
         shadowColor: Colors.transparent,
@@ -80,7 +86,9 @@ abstract final class TFTheme {
           final active =
               states.contains(WidgetState.hovered) ||
               states.contains(WidgetState.dragged);
-          return scheme.onSurfaceVariant.withValues(alpha: active ? 0.55 : 0.32);
+          return scheme.onSurfaceVariant.withValues(
+            alpha: active ? 0.55 : 0.32,
+          );
         }),
         trackColor: const WidgetStatePropertyAll(Colors.transparent),
         trackVisibility: const WidgetStatePropertyAll(false),
@@ -100,10 +108,7 @@ abstract final class TFTheme {
         backgroundColor: overlayColor,
         surfaceTintColor: Colors.transparent,
         elevation: 3,
-        insetPadding: const EdgeInsets.symmetric(
-          horizontal: 40,
-          vertical: 24,
-        ),
+        insetPadding: const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
         shape: const RoundedRectangleBorder(
           borderRadius: TFRadius.dialogRadius,
         ),
@@ -118,9 +123,7 @@ abstract final class TFTheme {
         modalBarrierColor: Colors.black.withValues(alpha: TFAlpha.scrim),
         // 拖拽指示条交给 SheetScaffold
         showDragHandle: false,
-        shape: const RoundedRectangleBorder(
-          borderRadius: TFRadius.sheetRadius,
-        ),
+        shape: const RoundedRectangleBorder(borderRadius: TFRadius.sheetRadius),
       ),
 
       // ----------  SnackBar 的默认观感 ----------
@@ -136,9 +139,9 @@ abstract final class TFTheme {
       ),
 
       // ---------- 输入框 ----------
-      // 这里不配置 `inputDecorationTheme`。
+      // 没有 `inputDecorationTheme`
       //
-      // 各个框所需的样式不同，没有全局的。
+      // 各个框所需的样式不同，没有全局的
 
       // ---------- 列表项 ----------
       // 只统一颜色，不覆盖 contentPadding / minVerticalPadding
@@ -148,7 +151,7 @@ abstract final class TFTheme {
         shape: const RoundedRectangleBorder(borderRadius: TFRadius.smRadius),
       ),
 
-      // 分隔线保持 M3 默认的 `outlineVariant` 不透明度
+      // 分隔线保持 M3 默认 `outlineVariant`
       dividerTheme: DividerThemeData(
         color: scheme.outlineVariant,
         thickness: TFSize.divider,
@@ -190,16 +193,68 @@ abstract final class TFTheme {
 
       pageTransitionsTheme: PageTransitionsTheme(
         builders: {
-          TargetPlatform.android: const ZoomPageTransitionsBuilder(),
+          // 有背景图时转场不实色衬底
+          TargetPlatform.android: ZoomPageTransitionsBuilder(
+            backgroundColor: transparentSurfaces ? Colors.transparent : null,
+          ),
           TargetPlatform.iOS: const CupertinoPageTransitionsBuilder(),
-          TargetPlatform.macOS: const FadeForwardsPageTransitionsBuilder(),
-          TargetPlatform.windows: const FadeForwardsPageTransitionsBuilder(),
-          TargetPlatform.linux: const FadeForwardsPageTransitionsBuilder(),
-          TargetPlatform.fuchsia: const FadeForwardsPageTransitionsBuilder(),
+          TargetPlatform.macOS: FadeForwardsPageTransitionsBuilder(
+            backgroundColor: transparentSurfaces ? Colors.transparent : null,
+          ),
+          TargetPlatform.windows: FadeForwardsPageTransitionsBuilder(
+            backgroundColor: transparentSurfaces ? Colors.transparent : null,
+          ),
+          TargetPlatform.linux: FadeForwardsPageTransitionsBuilder(
+            backgroundColor: transparentSurfaces ? Colors.transparent : null,
+          ),
+          TargetPlatform.fuchsia: FadeForwardsPageTransitionsBuilder(
+            backgroundColor: transparentSurfaces ? Colors.transparent : null,
+          ),
         },
       ),
     );
 
     return theme;
+  }
+
+  /// 排版层级
+  /// 标题加粗收紧
+  /// 正文放宽行高
+  /// 标签收敛字距。
+  static TextTheme _tunedTextTheme(TextTheme base) {
+    return base.copyWith(
+      displayLarge: base.displayLarge?.copyWith(
+        fontWeight: FontWeight.w600,
+        letterSpacing: -0.5,
+      ),
+      displayMedium: base.displayMedium?.copyWith(
+        fontWeight: FontWeight.w600,
+        letterSpacing: -0.25,
+      ),
+      displaySmall: base.displaySmall?.copyWith(fontWeight: FontWeight.w600),
+      headlineLarge: base.headlineLarge?.copyWith(fontWeight: FontWeight.w600),
+      headlineMedium: base.headlineMedium?.copyWith(
+        fontWeight: FontWeight.w600,
+      ),
+      headlineSmall: base.headlineSmall?.copyWith(fontWeight: FontWeight.w600),
+      titleLarge: base.titleLarge?.copyWith(
+        fontWeight: FontWeight.w600,
+        height: 1.3,
+      ),
+      titleMedium: base.titleMedium?.copyWith(
+        fontWeight: FontWeight.w600,
+        height: 1.4,
+      ),
+      titleSmall: base.titleSmall?.copyWith(
+        fontWeight: FontWeight.w600,
+        height: 1.4,
+      ),
+      bodyLarge: base.bodyLarge?.copyWith(height: 1.5),
+      bodyMedium: base.bodyMedium?.copyWith(height: 1.45),
+      bodySmall: base.bodySmall?.copyWith(height: 1.4),
+      labelLarge: base.labelLarge?.copyWith(height: 1.3),
+      labelMedium: base.labelMedium?.copyWith(height: 1.3, letterSpacing: 0.2),
+      labelSmall: base.labelSmall?.copyWith(height: 1.3, letterSpacing: 0.3),
+    );
   }
 }

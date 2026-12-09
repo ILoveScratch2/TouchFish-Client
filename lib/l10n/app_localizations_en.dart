@@ -983,6 +983,15 @@ class AppLocalizationsEn extends AppLocalizations {
       'Failed to extract colors from this image. Try another picture.';
 
   @override
+  String get settingsBackgroundBlurTitle => 'Image blur';
+
+  @override
+  String get settingsBackgroundScaleTitle => 'Edge scale';
+
+  @override
+  String get settingsBackgroundDimTitle => 'Overlay dimming';
+
+  @override
   String get settingsCustomThemeTitle => 'Custom Theme Colors';
 
   @override

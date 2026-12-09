@@ -333,7 +333,10 @@
   "settingsBackgroundImageClearSuccess": "Background image cleared",
   "settingsBackgroundImageGenColorSuccess": "Theme colors extracted from background",
   "settingsBackgroundImageGenColorError": "Failed to extract colors from this image. Try another picture.",
-  
+  "settingsBackgroundBlurTitle": "Image blur",
+  "settingsBackgroundScaleTitle": "Edge scale",
+  "settingsBackgroundDimTitle": "Overlay dimming",
+
   "settingsCustomThemeTitle": "Custom Theme Colors",
   "settingsCustomThemeDesc": "Customize various theme colors of the application",
   "settingsCustomThemeSeedColor": "Seed Color",

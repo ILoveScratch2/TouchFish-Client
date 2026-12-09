@@ -304,6 +304,7 @@ class _TicketsScreenState extends State<TicketsScreen> {
       floatingActionButton: widget.adminMode
           ? null
           : FloatingActionButton(
+              heroTag: 'tickets-fab',
               tooltip: l10n.ticketFeedback,
               onPressed: _openCompose,
               child: const Icon(Icons.add_comment_outlined),

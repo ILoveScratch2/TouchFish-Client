@@ -493,6 +493,7 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
       ),
       floatingActionButton: AuthState.instance.isLoggedIn
           ? FloatingActionButton(
+              heroTag: 'forum-detail-compose-fab',
               onPressed: () => _openComposePost(context),
               child: const Icon(Icons.edit),
             )

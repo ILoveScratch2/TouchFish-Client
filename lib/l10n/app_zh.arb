@@ -321,7 +321,10 @@
   "settingsBackgroundImageClearSuccess": "已清除背景图片",
   "settingsBackgroundImageGenColorSuccess": "已从背景图片提取主题色",
   "settingsBackgroundImageGenColorError": "无法从这张图片中提取配色，换一张试试",
-  
+  "settingsBackgroundBlurTitle": "模糊强度",
+  "settingsBackgroundScaleTitle": "外扩比例",
+  "settingsBackgroundDimTitle": "遮罩浓度",
+
   "settingsCustomThemeTitle": "自定义主题颜色",
   "settingsCustomThemeDesc": "自定义应用的各种主题颜色",
   "settingsCustomThemeSeedColor": "种子颜色",

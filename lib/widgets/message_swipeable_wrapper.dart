@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import '../l10n/app_localizations.dart';
+import '../utils/haptics.dart';
 
 class MessageSwipeableWrapper extends StatefulWidget {
   final String messageId;
@@ -95,6 +96,7 @@ class _MessageSwipeableWrapperState extends State<MessageSwipeableWrapper> {
         label: quickActionLabel,
       ),
       confirmDismiss: (direction) async {
+        Haptics.light();
         if (direction == DismissDirection.startToEnd) {
           // 左滑显示菜单
           widget.onShowMenu?.call();

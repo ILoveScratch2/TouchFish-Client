@@ -12,8 +12,8 @@ import '../services/chat_ws_service.dart';
 import '../services/feature_flags.dart';
 import '../services/auth_state.dart';
 import '../widgets/chat_list_widget.dart';
+import '../widgets/chat/chat_list_header.dart';
 import '../widgets/contact_list_widget.dart';
-import '../widgets/invite_sheet.dart';
 import '../widgets/text_entry_dialog.dart';
 import '../widgets/optimized_image.dart';
 import '../widgets/ui/refreshable.dart';
@@ -211,10 +211,10 @@ class _ChatShellScreenState extends State<ChatShellScreen>
                 ),
                 Expanded(
                   child: Padding(
-                    padding: const EdgeInsets.only(top: 16),
+                    padding: const EdgeInsets.only(top: TFSpace.lg),
                     child: ClipRRect(
                       borderRadius: const BorderRadius.only(
-                        topLeft: Radius.circular(8),
+                        topLeft: Radius.circular(TFRadius.xs),
                       ),
                       child: widget.child,
                     ),
@@ -371,7 +371,7 @@ class _ChatListScreenState extends State<ChatListScreen>
       return Card(
         margin: EdgeInsets.zero,
         child: ClipRRect(
-          borderRadius: const BorderRadius.all(Radius.circular(8)),
+          borderRadius: const BorderRadius.all(Radius.circular(TFRadius.xs)),
           child: Stack(
             children: [
               Column(children: [Expanded(child: _buildCollapsedView(context))]),
@@ -417,11 +417,11 @@ class _ChatListScreenState extends State<ChatListScreen>
                             context,
                           ).colorScheme.surfaceContainerHighest,
                           borderRadius: const BorderRadius.horizontal(
-                            left: Radius.circular(10),
+                            left: Radius.circular(TFRadius.sm),
                           ),
                           child: InkWell(
                             borderRadius: const BorderRadius.horizontal(
-                              left: Radius.circular(10),
+                              left: Radius.circular(TFRadius.sm),
                             ),
                             onTap: widget.onToggleCollapse,
                             child: Tooltip(
@@ -455,41 +455,14 @@ class _ChatListScreenState extends State<ChatListScreen>
     return Card(
       margin: EdgeInsets.zero,
       child: ClipRRect(
-        borderRadius: const BorderRadius.all(Radius.circular(8)),
+        borderRadius: const BorderRadius.all(Radius.circular(TFRadius.xs)),
         child: Stack(
           children: [
             Column(
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: TabBar(
-                        dividerColor: Colors.transparent,
-                        controller: _tabController,
-                        tabAlignment: TabAlignment.start,
-                        isScrollable: true,
-                        tabs: [
-                          Tab(icon: Icon(Icons.chat)),
-                          Tab(icon: Icon(Icons.contacts)),
-                        ],
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          IconButton(
-                            icon: const Icon(Icons.search),
-                            tooltip: l10n.searchTitle,
-                            onPressed: () =>
-                                context.push(AppRoutes.universalSearch),
-                          ),
-                          _buildInviteButton(context, l10n),
-                        ],
-                      ),
-                    ),
-                  ],
+                SizedBox(
+                  height: TFSpace.giant,
+                  child: ChatListHeader(controller: _tabController),
                 ),
                 const Divider(height: 1),
                 if (_chatData.isLoading)
@@ -508,9 +481,7 @@ class _ChatListScreenState extends State<ChatListScreen>
                           children: [
                             _buildFriendRequestsEntry(context, l10n),
                             const Divider(height: 1),
-                            Expanded(
-                              child: const ContactListWidget(),
-                            ),
+                            Expanded(child: const ContactListWidget()),
                           ],
                         ),
                       ),
@@ -571,11 +542,11 @@ class _ChatListScreenState extends State<ChatListScreen>
                           context,
                         ).colorScheme.surfaceContainerHighest,
                         borderRadius: const BorderRadius.horizontal(
-                          left: Radius.circular(10),
+                          left: Radius.circular(TFRadius.sm),
                         ),
                         child: InkWell(
                           borderRadius: const BorderRadius.horizontal(
-                            left: Radius.circular(10),
+                            left: Radius.circular(TFRadius.sm),
                           ),
                           onTap: widget.onToggleCollapse,
                           child: Tooltip(
@@ -656,67 +627,12 @@ class _ChatListScreenState extends State<ChatListScreen>
 
   Widget _buildFullScreenView(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final colorScheme = Theme.of(context).colorScheme;
-    final appbarFeColor = colorScheme.onSurface;
 
     return Scaffold(
       appBar: AppBar(
-        flexibleSpace: Container(
-          height: 48,
-          margin: EdgeInsets.only(
-            left: 8,
-            right: 8,
-            top: 4 + MediaQuery.of(context).padding.top,
-            bottom: 4,
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Row(
-                    children: [
-                      IconButton(
-                        icon: Icon(
-                          Icons.chat,
-                          fill: _tabController.index == 0 ? 1 : 0,
-                        ),
-                        color: appbarFeColor,
-                        onPressed: () => _tabController.animateTo(0),
-                        tooltip: l10n.chatTabMessages,
-                      ),
-                      const SizedBox(width: 8),
-                      IconButton(
-                        icon: Icon(
-                          Icons.contacts,
-                          fill: _tabController.index == 1 ? 1 : 0,
-                        ),
-                        color: appbarFeColor,
-                        onPressed: () => _tabController.animateTo(1),
-                        tooltip: l10n.chatTabContacts,
-                      ),
-                    ],
-                  ),
-                ),
-                IconTheme(
-                  data: IconThemeData(color: appbarFeColor),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton(
-                        icon: const Icon(Icons.search),
-                        tooltip: l10n.searchTitle,
-                        onPressed: () =>
-                            context.push(AppRoutes.universalSearch),
-                      ),
-                      _buildInviteButton(context, l10n),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
+        automaticallyImplyLeading: false,
+        titleSpacing: TFSpace.sm,
+        title: ChatListHeader(controller: _tabController),
       ),
       floatingActionButton:
           (FeatureFlags.instance.friendRequest ||
@@ -744,9 +660,7 @@ class _ChatListScreenState extends State<ChatListScreen>
                     children: [
                       _buildFriendRequestsEntry(context, l10n),
                       const Divider(height: 1),
-                      Expanded(
-                        child: const ContactListWidget(),
-                      ),
+                      Expanded(child: const ContactListWidget()),
                     ],
                   ),
                 ),
@@ -755,31 +669,6 @@ class _ChatListScreenState extends State<ChatListScreen>
           ),
         ],
       ),
-    );
-  }
-
-  void _showInviteSheet(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      builder: (context) => const InviteSheet(),
-    );
-  }
-
-  Widget _buildInviteButton(BuildContext context, AppLocalizations l10n) {
-    final unread = _notificationService.inviteUnreadCount;
-    return IconButton(
-      icon: unread > 0
-          ? Badge(
-              label: Text(unread > 99 ? '99+' : '$unread'),
-              child: const Icon(Icons.mail_outline),
-            )
-          : const Icon(Icons.mail_outline),
-      onPressed: () => _showInviteSheet(context),
-      tooltip: l10n.chatInvites,
     );
   }
 
@@ -821,14 +710,11 @@ class _ChatListScreenState extends State<ChatListScreen>
     if (!showAddFriend && !showCreateGroup) return;
     showModalBottomSheet(
       context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
       builder: (ctx) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const SizedBox(height: 8),
+            const SizedBox(height: TFSpace.sm),
             if (showAddFriend)
               ListTile(
                 leading: const Icon(Icons.person_add),
@@ -847,7 +733,7 @@ class _ChatListScreenState extends State<ChatListScreen>
                   _createGroup();
                 },
               ),
-            const SizedBox(height: 8),
+            const SizedBox(height: TFSpace.sm),
           ],
         ),
       ),
@@ -917,9 +803,7 @@ class _CollapsedRoomButton extends StatelessWidget {
                   : null,
               child: room.avatar == null
                   ? Icon(
-                      room.type == ChatType.direct
-                          ? Icons.person
-                          : Icons.group,
+                      room.type == ChatType.direct ? Icons.person : Icons.group,
                       color: colorScheme.onPrimaryContainer,
                       size: 18,
                     )

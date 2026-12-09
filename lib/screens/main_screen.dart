@@ -14,10 +14,12 @@ import '../services/feature_flags.dart';
 import '../services/notification_service.dart';
 import '../services/ticket_inbox_service.dart';
 import '../models/settings_service.dart';
+import '../theme/tokens.dart';
 import '../utils/haptics.dart';
 import '../utils/wide_screen_helper.dart';
 import '../widgets/app_alert_dialog.dart' show isDesktopWindowed;
 import '../widgets/command_palette.dart';
+import '../widgets/ui/glass_surface.dart';
 
 class MainScreen extends StatefulWidget {
   final Widget child;
@@ -172,10 +174,7 @@ class _MainScreenState extends State<MainScreen> {
           final l10n = AppLocalizations.of(context)!;
           final destinations = _buildDestinations(l10n);
           final selectedIndex = _getCurrentIndex(context, destinations);
-          final appState = AppState.instance;
-          final backgroundImagePath = appState.backgroundImagePath;
-          final hasBackgroundImage =
-              backgroundImagePath != null && backgroundImagePath.isNotEmpty;
+          final hasBackgroundImage = AppState.instance.hasBackgroundImage;
 
           // 宽度用 MediaQuery（构建）
           // not LayoutBuilder（布局）
@@ -195,7 +194,7 @@ class _MainScreenState extends State<MainScreen> {
                         Container(
                           color: hasBackgroundImage
                               ? Theme.of(context).colorScheme.surfaceContainer
-                                    .withValues(alpha: 0.7)
+                                    .withValues(alpha: 0.55)
                               : Colors.transparent,
                           child: _buildNavRail(
                             destinations,
@@ -209,8 +208,8 @@ class _MainScreenState extends State<MainScreen> {
                               if (AuthState.instance.isBanned)
                                 MaterialBanner(
                                   padding: const EdgeInsets.symmetric(
-                                    horizontal: 16,
-                                    vertical: 8,
+                                    horizontal: TFSpace.lg,
+                                    vertical: TFSpace.sm,
                                   ),
                                   backgroundColor: Theme.of(
                                     context,
@@ -247,11 +246,15 @@ class _MainScreenState extends State<MainScreen> {
                               Expanded(
                                 child: ClipRRect(
                                   borderRadius: const BorderRadius.only(
-                                    topLeft: Radius.circular(16),
+                                    topLeft: Radius.circular(TFRadius.md),
                                   ),
-                                  child: KeyedSubtree(
-                                    key: _childKey,
-                                    child: widget.child,
+                                  child: _TabBlurResolve(
+                                    index: selectedIndex,
+                                    hasBackgroundImage: hasBackgroundImage,
+                                    child: KeyedSubtree(
+                                      key: _childKey,
+                                      child: widget.child,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -271,8 +274,8 @@ class _MainScreenState extends State<MainScreen> {
                     if (isBanned)
                       MaterialBanner(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 8,
+                          horizontal: TFSpace.lg,
+                          vertical: TFSpace.sm,
                         ),
                         backgroundColor: Theme.of(
                           context,
@@ -304,7 +307,14 @@ class _MainScreenState extends State<MainScreen> {
                         ],
                       ),
                     Expanded(
-                      child: KeyedSubtree(key: _childKey, child: widget.child),
+                      child: _TabBlurResolve(
+                        index: selectedIndex,
+                        hasBackgroundImage: hasBackgroundImage,
+                        child: KeyedSubtree(
+                          key: _childKey,
+                          child: widget.child,
+                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -398,37 +408,107 @@ class _MainScreenState extends State<MainScreen> {
     int selectedIndex,
     BuildContext context,
   ) {
-    return ClipRRect(
-      borderRadius: const BorderRadius.only(
-        topLeft: Radius.circular(16),
-        topRight: Radius.circular(16),
+    return TFGlassSurface(
+      borderRadius: const BorderRadius.vertical(
+        top: Radius.circular(TFRadius.md),
       ),
-      // little influence
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-        child: Container(
-          decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.8),
-          ),
-          child: NavigationBar(
-            backgroundColor: Colors.transparent,
-            selectedIndex: selectedIndex,
-            onDestinationSelected: (index) =>
-                _onItemTapped(context, destinations, index),
-            destinations: [
-              for (final destination in destinations)
-                NavigationDestination(
-                  icon: _buildBadgedIcon(destination.icon, destination),
-                  selectedIcon: _buildBadgedIcon(
-                    destination.selectedIcon,
-                    destination,
-                  ),
-                  label: destination.label,
-                ),
-            ],
-          ),
-        ),
+      blurSigma: 12,
+      // 有背景图时降低色调浓度，保持底栏的玻璃透明感
+      tintAlpha: AppState.instance.hasBackgroundImage ? 0.55 : 0.8,
+      child: NavigationBar(
+        backgroundColor: Colors.transparent,
+        selectedIndex: selectedIndex,
+        onDestinationSelected: (index) =>
+            _onItemTapped(context, destinations, index),
+        destinations: [
+          for (final destination in destinations)
+            NavigationDestination(
+              icon: _buildBadgedIcon(destination.icon, destination),
+              selectedIcon: _buildBadgedIcon(
+                destination.selectedIcon,
+                destination,
+              ),
+              label: destination.label,
+            ),
+        ],
       ),
+    );
+  }
+}
+
+/// 主 Tab 切换时，新页面从模糊中出现
+class _TabBlurResolve extends StatefulWidget {
+  final int index;
+  final bool hasBackgroundImage;
+  final Widget child;
+
+  const _TabBlurResolve({
+    required this.index,
+    required this.hasBackgroundImage,
+    required this.child,
+  });
+
+  @override
+  State<_TabBlurResolve> createState() => _TabBlurResolveState();
+}
+
+class _TabBlurResolveState extends State<_TabBlurResolve>
+    with SingleTickerProviderStateMixin {
+  static const double _blurSigma = 14;
+
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: TFMotion.emphasized,
+    value: 1,
+  );
+  late final Animation<double> _curve = CurvedAnimation(
+    parent: _controller,
+    curve: TFMotion.standard,
+  );
+
+  @override
+  void didUpdateWidget(_TabBlurResolve oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.index == widget.index) return;
+    if (TFMotion.respecting(context, TFMotion.emphasized) == Duration.zero) {
+      _controller.value = 1;
+      return;
+    }
+    _controller.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _curve,
+      builder: (context, child) {
+        final t = _curve.value;
+        // 动画结束后直接返回子树
+        if (t >= 1) return child!;
+        final blurred = Opacity(
+          opacity: t,
+          child: ImageFiltered(
+            imageFilter: ImageFilter.blur(
+              sigmaX: _blurSigma * (1 - t),
+              sigmaY: _blurSigma * (1 - t),
+            ),
+            child: child,
+          ),
+        );
+        // 有背景图时不实色底
+        if (widget.hasBackgroundImage) return blurred;
+        return ColoredBox(
+          color: Theme.of(context).colorScheme.surface,
+          child: blurred,
+        );
+      },
+      child: widget.child,
     );
   }
 }

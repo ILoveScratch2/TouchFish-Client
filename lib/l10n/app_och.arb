@@ -321,6 +321,9 @@
   "settingsBackgroundImageClearSuccess": "已清背景圖",
   "settingsBackgroundImageGenColorSuccess": "已自背景圖提取主題色",
   "settingsBackgroundImageGenColorError": "呢張圖取唔到色，試下換一張",
+  "settingsBackgroundBlurTitle": "糊之強度",
+  "settingsBackgroundScaleTitle": "外擴之比例",
+  "settingsBackgroundDimTitle": "遮罩之濃淡",
 
   "settingsCustomThemeTitle": "自定主題之色",
   "settingsCustomThemeDesc": "自定應用之諸般主題色",

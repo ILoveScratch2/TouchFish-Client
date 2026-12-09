@@ -29,8 +29,8 @@ void _noopMessage(ChatMessage message) {}
 
 String chatMessageStableKey(ChatMessage message) =>
     message.clientMid?.isNotEmpty == true
-        ? message.localIdentityKey
-        : message.mid?.toString() ?? message.localIdentityKey;
+    ? message.localIdentityKey
+    : message.mid?.toString() ?? message.localIdentityKey;
 
 /// 尾部新追加消息的稳定键
 Set<String> newlyAppendedMessageKeys(
@@ -40,8 +40,10 @@ Set<String> newlyAppendedMessageKeys(
 }) {
   final added = next.length - previous.length;
   if (added <= 0 || added > batchLimit || previous.isEmpty) return const {};
-  final sharedPrefix = previous is RoomMessageSnapshot &&
-      next is RoomMessageSnapshot && next.extendsSnapshot(previous);
+  final sharedPrefix =
+      previous is RoomMessageSnapshot &&
+      next is RoomMessageSnapshot &&
+      next.extendsSnapshot(previous);
   if (!sharedPrefix) {
     for (var i = 0; i < previous.length; i++) {
       if (identical(previous[i], next[i])) continue;
@@ -228,8 +230,10 @@ class MessageListView extends StatelessWidget {
         ? groupReadCounts.isNotEmpty
         : peerReadSeq != null;
     final history = messages;
-    if (readReceiptEnabled && hasReadReceipts &&
-        history is RoomMessageSnapshot && !history.hasDuplicateMids) {
+    if (readReceiptEnabled &&
+        hasReadReceipts &&
+        history is RoomMessageSnapshot &&
+        !history.hasDuplicateMids) {
       readMarkerIndex = currentRoom?.type == ChatType.group
           ? history.groupReadMarker(groupReadCounts)
           : history.peerReadMarker(peerReadSeq!);
@@ -256,139 +260,144 @@ class MessageListView extends StatelessWidget {
             itemCount: messages.length,
             findChildIndexCallback: findChildIndex,
             itemBuilder: (context, index) {
-        final messageIndex = messages.length - 1 - index;
-        final message = messages[messageIndex];
-        final previous = messageIndex > 0 ? messages[messageIndex - 1] : null;
-        final showAvatar =
-            previous == null ||
-            previous.senderUid != message.senderUid ||
-            message.timestamp.difference(previous.timestamp).inMinutes >= 5;
-        // 优先用 clientMid
-        // TCP.ACK WAITING TRANSMISSTION((()))
-        // ack id from clientMid -> mid
-        // 不然会 sb reload
-        final stableKey = chatMessageStableKey(message);
-        final rowKey = _MessageRowKey(stableKey, messageIndex, index);
+              final messageIndex = messages.length - 1 - index;
+              final message = messages[messageIndex];
+              final previous = messageIndex > 0
+                  ? messages[messageIndex - 1]
+                  : null;
+              final showAvatar =
+                  previous == null ||
+                  previous.senderUid != message.senderUid ||
+                  message.timestamp.difference(previous.timestamp).inMinutes >=
+                      5;
+              // 优先用 clientMid
+              // TCP.ACK WAITING TRANSMISSTION((()))
+              // ack id from clientMid -> mid
+              // 不然会 sb reload
+              final stableKey = chatMessageStableKey(message);
+              final rowKey = _MessageRowKey(stableKey, messageIndex, index);
 
-        // 占位消息（对方上传中）
-        if (message.isPlaceholder) {
-          return KeyedSubtree(
-            key: rowKey,
-            child: MessageBubble(
-              key: ValueKey('bubble-$stableKey'),
-              message: message,
-              animateEntrance: false,
-              onReply: onReply,
-              onForward: onForward,
-              onRecall: onRecall,
-              onQuoteTap: onQuoteTap,
-              showAvatar: true,
-              canRecall: false,
-              canPin: false,
-              canEssence: false,
-              essenceEnabled: essenceEnabled,
-              displayStyle: displayStyle,
-            ),
-          );
-        }
+              // 占位消息（对方上传中）
+              if (message.isPlaceholder) {
+                return KeyedSubtree(
+                  key: rowKey,
+                  child: MessageBubble(
+                    key: ValueKey('bubble-$stableKey'),
+                    message: message,
+                    animateEntrance: false,
+                    onReply: onReply,
+                    onForward: onForward,
+                    onRecall: onRecall,
+                    onQuoteTap: onQuoteTap,
+                    showAvatar: true,
+                    canRecall: false,
+                    canPin: false,
+                    canEssence: false,
+                    essenceEnabled: essenceEnabled,
+                    displayStyle: displayStyle,
+                  ),
+                );
+              }
 
-        final canModerateMessage =
-            currentRoom?.type == ChatType.group &&
-            canModerateGroup &&
-            message.mid != null;
-        final isEssenceMessage =
-            message.mid != null &&
-            essenceEnabled &&
-            essenceMidSet.contains(message.mid);
+              final canModerateMessage =
+                  currentRoom?.type == ChatType.group &&
+                  canModerateGroup &&
+                  message.mid != null;
+              final isEssenceMessage =
+                  message.mid != null &&
+                  essenceEnabled &&
+                  essenceMidSet.contains(message.mid);
 
-        final bubble = MessageBubble(
-          key: ValueKey('bubble-$stableKey'),
-          message: message,
-          animateEntrance: entranceKeys.contains(stableKey),
-          onReply: onReply,
-          onForward: onForward,
-          onRecall: onRecall,
-          onDelete: canDeleteLocally(message)
-              ? (_) => onDelete?.call(message)
-              : null,
-          onRetry: () => onRetry(message),
-          onQuoteTap: onQuoteTap,
-          showAvatar: showAvatar,
-          galleryItems: message.media == null || galleryItems.isEmpty
-              ? null
-              : galleryItems,
-          galleryIndex: message.media == null
-              ? 0
-              : imageIndexById[imageGalleryKey(message)] ?? 0,
-          canRecall: canRecall(message),
-          isEssence: isEssenceMessage,
-          isPinned: message.mid != null && pinnedMidSet.contains(message.mid),
-          canPin: canModerateMessage && !message.isDeleted,
-          // 已撤回/已删除的消息不能再设为精华，但已设为精华的必须还能取消。
-          canEssence:
-              canModerateMessage &&
-              essenceEnabled &&
-              (isEssenceMessage || !message.isDeleted),
-          essenceEnabled: essenceEnabled,
-          onPinToggle: message.mid != null ? () => onPinToggle(message) : null,
-          onEssenceToggle: message.mid != null && essenceEnabled
-              ? () => onEssenceToggle(message)
-              : null,
-          isSelectionMode: isSelectionMode,
-          onEnterSelectionMode: isSelectionMode
-              ? null
-              : () => onEnterSelectionMode(message),
-          readReceiptLabel: _readReceiptLabelFor(
-            context,
-            messageIndex,
-            message,
-            readMarkerIndex,
-          ),
-          displayStyle: displayStyle,
-        );
+              final bubble = MessageBubble(
+                key: ValueKey('bubble-$stableKey'),
+                message: message,
+                animateEntrance: entranceKeys.contains(stableKey),
+                onReply: onReply,
+                onForward: onForward,
+                onRecall: onRecall,
+                onDelete: canDeleteLocally(message)
+                    ? (_) => onDelete?.call(message)
+                    : null,
+                onRetry: () => onRetry(message),
+                onQuoteTap: onQuoteTap,
+                showAvatar: showAvatar,
+                galleryItems: message.media == null || galleryItems.isEmpty
+                    ? null
+                    : galleryItems,
+                galleryIndex: message.media == null
+                    ? 0
+                    : imageIndexById[imageGalleryKey(message)] ?? 0,
+                canRecall: canRecall(message),
+                isEssence: isEssenceMessage,
+                isPinned:
+                    message.mid != null && pinnedMidSet.contains(message.mid),
+                canPin: canModerateMessage && !message.isDeleted,
+                // 已撤回/已删除的消息不能再设为精华，但已设为精华的必须还能取消。
+                canEssence:
+                    canModerateMessage &&
+                    essenceEnabled &&
+                    (isEssenceMessage || !message.isDeleted),
+                essenceEnabled: essenceEnabled,
+                onPinToggle: message.mid != null
+                    ? () => onPinToggle(message)
+                    : null,
+                onEssenceToggle: message.mid != null && essenceEnabled
+                    ? () => onEssenceToggle(message)
+                    : null,
+                isSelectionMode: isSelectionMode,
+                onEnterSelectionMode: isSelectionMode
+                    ? null
+                    : () => onEnterSelectionMode(message),
+                readReceiptLabel: _readReceiptLabelFor(
+                  context,
+                  messageIndex,
+                  message,
+                  readMarkerIndex,
+                ),
+                readReceiptAvatarUrl: _readReceiptAvatarUrlFor(message),
+                displayStyle: displayStyle,
+              );
 
-        // 落点闪烁
-        final highlighted = message.mid != null && message.mid == highlightedMid
-            ? FlashHighlight(active: true, child: bubble)
-            : bubble;
+              // 落点闪烁
+              final highlighted =
+                  message.mid != null && message.mid == highlightedMid
+                  ? FlashHighlight(active: true, child: bubble)
+                  : bubble;
 
-        final selectionWrapped = _SelectionWrapper(
-          isSelectionMode: isSelectionMode,
-          isSelected:
-              isSelectionMode && selectedMessageKeys.contains(stableKey),
-          onTap: () => onToggleSelection(message),
-          child: highlighted,
-        );
+              final selectionWrapped = _SelectionWrapper(
+                isSelectionMode: isSelectionMode,
+                isSelected:
+                    isSelectionMode && selectedMessageKeys.contains(stableKey),
+                onTap: () => onToggleSelection(message),
+                child: highlighted,
+              );
 
-        // 外层键始终存在
-        final keyed = KeyedSubtree(
-          key: rowKey,
-          child: selectionWrapped,
-        );
+              // 外层键始终存在
+              final keyed = KeyedSubtree(key: rowKey, child: selectionWrapped);
 
-        if (bubbleHandlesSwipe) return keyed;
+              if (bubbleHandlesSwipe) return keyed;
 
-        return Dismissible(
-          key: rowKey,
-          direction: message.isDeleted || isSelectionMode
-              ? DismissDirection.none
-              : DismissDirection.endToStart,
-          dismissThresholds: const {DismissDirection.endToStart: 0.22},
-          resizeDuration: null,
-          movementDuration: TFMotion.fast,
-          confirmDismiss: (_) async {
-            onReply(message);
-            return false;
-          },
-          background: Align(
-            alignment: Alignment.centerRight,
-            child: Padding(
-              padding: const EdgeInsets.only(right: TFSpace.xxl),
-              child: Icon(Icons.reply, color: colorScheme.primary),
-            ),
-          ),
-          child: keyed,
-        );
+              return Dismissible(
+                key: rowKey,
+                direction: message.isDeleted || isSelectionMode
+                    ? DismissDirection.none
+                    : DismissDirection.endToStart,
+                dismissThresholds: const {DismissDirection.endToStart: 0.22},
+                resizeDuration: null,
+                movementDuration: TFMotion.fast,
+                confirmDismiss: (_) async {
+                  onReply(message);
+                  return false;
+                },
+                background: Align(
+                  alignment: Alignment.centerRight,
+                  child: Padding(
+                    padding: const EdgeInsets.only(right: TFSpace.xxl),
+                    child: Icon(Icons.reply, color: colorScheme.primary),
+                  ),
+                ),
+                child: keyed,
+              );
             },
           ),
         ),
@@ -420,6 +429,14 @@ class MessageListView extends StatelessWidget {
       return l10n.chatReadReceiptCount(count);
     }
     return l10n.chatReadReceiptRead;
+  }
+
+  /// 私聊已读回执附上对方头像
+  String? _readReceiptAvatarUrlFor(ChatMessage message) {
+    if (currentRoom?.type != ChatType.direct) return null;
+    if (!message.isMe || message.isDeleted || message.mid == null) return null;
+    final avatar = currentRoom?.avatar;
+    return avatar == null || avatar.isEmpty ? null : avatar;
   }
 }
 

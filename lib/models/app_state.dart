@@ -84,6 +84,23 @@ class AppState extends ChangeNotifier {
     return _settingsService.getValue<String>('backgroundImagePath', '');
   }
 
+  bool get hasBackgroundImage {
+    final path = backgroundImagePath;
+    return path != null && path.isNotEmpty;
+  }
+
+  double get backgroundImageBlur {
+    return _settingsService.getValue<double>('backgroundImageBlur', 10.0);
+  }
+
+  double get backgroundImageScale {
+    return _settingsService.getValue<double>('backgroundImageScale', 1.12);
+  }
+
+  double get backgroundImageDim {
+    return _settingsService.getValue<double>('backgroundImageDim', 0.6);
+  }
+
   String? get fontFamily {
     final font = _settingsService.getValue<String>(
       'fontFamily',

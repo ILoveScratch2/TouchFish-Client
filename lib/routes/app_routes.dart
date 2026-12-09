@@ -14,6 +14,7 @@ import '../screens/register_step3_screen.dart';
 import '../screens/register_success_screen.dart';
 import '../screens/forgot_password_screen.dart';
 import '../services/playback_coordinator.dart';
+import '../theme/tokens.dart';
 import '../screens/change_password_screen.dart';
 import '../screens/chat_screen.dart';
 import '../screens/chat_detail_screen.dart';
@@ -193,12 +194,10 @@ class AppRoutes {
     }
     return CustomTransitionPage<void>(
       key: state.pageKey,
-      transitionDuration: reduceMotion
-          ? Duration.zero
-          : const Duration(milliseconds: 500),
+      transitionDuration: reduceMotion ? Duration.zero : TFMotion.emphasized,
       reverseTransitionDuration: reduceMotion
           ? Duration.zero
-          : const Duration(milliseconds: 500),
+          : TFMotion.emphasized,
       child: child,
       transitionsBuilder: (context, animation, secondaryAnimation, child) {
         if (reduceMotion) return child;
@@ -214,18 +213,23 @@ class AppRoutes {
         final offset = isWide
             ? Offset(0, isForward ? 0.06 : -0.06)
             : Offset(isForward ? 0.08 : -0.08, 0);
+        final content = FadeTransition(
+          opacity: curved,
+          child: SlideTransition(
+            position: Tween<Offset>(
+              begin: offset,
+              end: Offset.zero,
+            ).animate(curved),
+            child: child,
+          ),
+        );
+        // 背景图模式下不铺实色底
+        if (Theme.of(context).scaffoldBackgroundColor == Colors.transparent) {
+          return content;
+        }
         return ColoredBox(
           color: Theme.of(context).colorScheme.surface,
-          child: FadeTransition(
-            opacity: curved,
-            child: SlideTransition(
-              position: Tween<Offset>(
-                begin: offset,
-                end: Offset.zero,
-              ).animate(curved),
-              child: child,
-            ),
-          ),
+          child: content,
         );
       },
     );
@@ -317,6 +321,7 @@ class AppRoutes {
     }
     return (redirect: null, pendingLocation: pendingLocation);
   }
+
   static bool isGuestOnlyPath(String path) => path == login || path == welcome;
 
   @visibleForTesting
@@ -643,118 +648,117 @@ class AppRoutes {
                 StatefulShellBranch(
                   routes: [
                     ShellRoute(
-                  builder: (context, state, child) {
-                    return ChatShellScreen(child: child);
-                  },
-                  routes: [
-                    // CHAT NB!
-                    GoRoute(path: main, redirect: (context, state) => chat),
-                    GoRoute(
-                      path: chat,
-                      pageBuilder: (context, state) =>
-                          _chatIndexPage(context, state),
+                      builder: (context, state, child) {
+                        return ChatShellScreen(child: child);
+                      },
                       routes: [
+                        // CHAT NB!
+                        GoRoute(path: main, redirect: (context, state) => chat),
                         GoRoute(
-                          path: ':roomId',
-                          pageBuilder: (context, state) {
-                            final roomId = state.pathParameters['roomId']!;
-                            final reduceMotion = MediaQuery.disableAnimationsOf(
-                              context,
-                            );
-                            final detail = ChatDetailScreen(
-                              key: ValueKey(roomId),
-                              roomId: roomId,
-                              initialMessageMid: int.tryParse(
-                                state.uri.queryParameters['mid'] ?? '',
-                              ),
-                              initialMessageId:
-                                  state.uri.queryParameters['messageId'],
-                              initialMessageClientMid:
-                                  state.uri.queryParameters['clientMid'],
-                            );
-                            if (reduceMotion) {
-                              return NoTransitionPage<void>(
-                                key: state.pageKey,
-                                child: detail,
-                              );
-                            }
-                            // 统一使用 opaque:false 的自定义转场
-                            // 不会被 opaque 路由覆盖
-                            if (!WideScreenHelper.isExpanded(context)) {
-                              // 单栏（窄屏或 medium）：整屏从右滑入
-                              return CustomTransitionPage<void>(
-                                key: state.pageKey,
-                                opaque: false,
-                                transitionDuration: const Duration(
-                                  milliseconds: 300,
-                                ),
-                                reverseTransitionDuration: const Duration(
-                                  milliseconds: 260,
-                                ),
-                                child: detail,
-                                transitionsBuilder:
-                                    (
-                                      context,
-                                      animation,
-                                      secondaryAnimation,
-                                      child,
-                                    ) {
-                                      final curved = CurvedAnimation(
-                                        parent: animation,
-                                        curve: Curves.easeOutCubic,
-                                        reverseCurve: Curves.easeInCubic,
-                                      );
-                                      return SlideTransition(
-                                        position: Tween<Offset>(
-                                          begin: const Offset(1, 0),
-                                          end: Offset.zero,
-                                        ).animate(curved),
-                                        child: child,
-                                      );
-                                    },
-                              );
-                            }
-                            // 宽屏
-                            return CustomTransitionPage<void>(
-                              key: state.pageKey,
-                              opaque: false,
-                              transitionDuration: const Duration(
-                                milliseconds: 260,
-                              ),
-                              reverseTransitionDuration: const Duration(
-                                milliseconds: 240,
-                              ),
-                              child: detail,
-                              transitionsBuilder:
-                                  (
-                                    context,
-                                    animation,
-                                    secondaryAnimation,
-                                    child,
-                                  ) {
-                                    final curved = CurvedAnimation(
-                                      parent: animation,
-                                      curve: Curves.easeOutCubic,
-                                      reverseCurve: Curves.easeInCubic,
-                                    );
-                                    return FadeTransition(
-                                      opacity: curved,
-                                      child: SlideTransition(
-                                        position: Tween<Offset>(
-                                          begin: const Offset(0.05, 0),
-                                          end: Offset.zero,
-                                        ).animate(curved),
-                                        child: child,
-                                      ),
-                                    );
-                                  },
-                            );
-                          },
+                          path: chat,
+                          pageBuilder: (context, state) =>
+                              _chatIndexPage(context, state),
+                          routes: [
+                            GoRoute(
+                              path: ':roomId',
+                              pageBuilder: (context, state) {
+                                final roomId = state.pathParameters['roomId']!;
+                                final reduceMotion =
+                                    MediaQuery.disableAnimationsOf(context);
+                                final detail = ChatDetailScreen(
+                                  key: ValueKey(roomId),
+                                  roomId: roomId,
+                                  initialMessageMid: int.tryParse(
+                                    state.uri.queryParameters['mid'] ?? '',
+                                  ),
+                                  initialMessageId:
+                                      state.uri.queryParameters['messageId'],
+                                  initialMessageClientMid:
+                                      state.uri.queryParameters['clientMid'],
+                                );
+                                if (reduceMotion) {
+                                  return NoTransitionPage<void>(
+                                    key: state.pageKey,
+                                    child: detail,
+                                  );
+                                }
+                                // 自定义转场使用 opaque 路由
+                                // 转场结束后下层索引页不再绘制
+                                if (!WideScreenHelper.isExpanded(context)) {
+                                  // 单栏（窄屏或 medium）：整屏从右滑入
+                                  return CustomTransitionPage<void>(
+                                    key: state.pageKey,
+                                    opaque: true,
+                                    transitionDuration: const Duration(
+                                      milliseconds: 300,
+                                    ),
+                                    reverseTransitionDuration: const Duration(
+                                      milliseconds: 260,
+                                    ),
+                                    child: detail,
+                                    transitionsBuilder:
+                                        (
+                                          context,
+                                          animation,
+                                          secondaryAnimation,
+                                          child,
+                                        ) {
+                                          final curved = CurvedAnimation(
+                                            parent: animation,
+                                            curve: Curves.easeOutCubic,
+                                            reverseCurve: Curves.easeInCubic,
+                                          );
+                                          return SlideTransition(
+                                            position: Tween<Offset>(
+                                              begin: const Offset(1, 0),
+                                              end: Offset.zero,
+                                            ).animate(curved),
+                                            child: child,
+                                          );
+                                        },
+                                  );
+                                }
+                                // 宽屏
+                                return CustomTransitionPage<void>(
+                                  key: state.pageKey,
+                                  opaque: true,
+                                  transitionDuration: const Duration(
+                                    milliseconds: 260,
+                                  ),
+                                  reverseTransitionDuration: const Duration(
+                                    milliseconds: 240,
+                                  ),
+                                  child: detail,
+                                  transitionsBuilder:
+                                      (
+                                        context,
+                                        animation,
+                                        secondaryAnimation,
+                                        child,
+                                      ) {
+                                        final curved = CurvedAnimation(
+                                          parent: animation,
+                                          curve: Curves.easeOutCubic,
+                                          reverseCurve: Curves.easeInCubic,
+                                        );
+                                        return FadeTransition(
+                                          opacity: curved,
+                                          child: SlideTransition(
+                                            position: Tween<Offset>(
+                                              begin: const Offset(0.05, 0),
+                                              end: Offset.zero,
+                                            ).animate(curved),
+                                            child: child,
+                                          ),
+                                        );
+                                      },
+                                );
+                              },
+                            ),
+                          ],
                         ),
                       ],
                     ),
-                  ],
-                ),
                   ],
                 ),
                 // 公告
@@ -803,84 +807,84 @@ class AppRoutes {
                   routes: [
                     GoRoute(
                       path: admin,
-                  redirect: (context, state) {
-                    return AuthState.instance.currentUser?.hasAdminAccess ==
-                            true
-                        ? null
-                        : AppRoutes.account;
-                  },
-                  pageBuilder: (context, state) =>
-                      _mainSectionPage(context, state, const AdminScreen()),
-                ),
-                GoRoute(
-                  path: adminTickets,
-                  redirect: (context, state) {
-                    return AuthState.instance.currentUser?.hasAdminAccess ==
-                            true
-                        ? null
-                        : AppRoutes.account;
-                  },
-                  pageBuilder: (context, state) => _mainSectionPage(
-                    context,
-                    state,
-                    const TicketsScreen(adminMode: true),
-                  ),
-                ),
-                GoRoute(
-                  path: adminPendingForums,
-                  redirect: (context, state) {
-                    return AuthState.instance.currentUser?.hasAdminAccess ==
-                            true
-                        ? null
-                        : AppRoutes.account;
-                  },
-                  pageBuilder: (context, state) => _mainSectionPage(
-                    context,
-                    state,
-                    const PendingForumsScreen(),
-                  ),
-                ),
-                GoRoute(
-                  path: adminDefaultAssets,
-                  redirect: (context, state) {
-                    return AuthState.instance.currentUser?.hasAdminAccess ==
-                            true
-                        ? null
-                        : AppRoutes.account;
-                  },
-                  pageBuilder: (context, state) => _mainSectionPage(
-                    context,
-                    state,
-                    const DefaultAssetsScreen(),
-                  ),
-                ),
-                GoRoute(
-                  path: adminServerSettings,
-                  redirect: (context, state) {
-                    return AuthState.instance.currentUser?.isRoot == true
-                        ? null
-                        : AppRoutes.admin;
-                  },
-                  pageBuilder: (context, state) => _mainSectionPage(
-                    context,
-                    state,
-                    const ServerSettingsScreen(),
-                  ),
-                ),
-                GoRoute(
-                  path: adminAccountManagement,
-                  redirect: (context, state) {
-                    return AuthState.instance.currentUser?.hasAdminAccess ==
-                            true
-                        ? null
-                        : AppRoutes.account;
-                  },
-                  pageBuilder: (context, state) => _mainSectionPage(
-                    context,
-                    state,
-                    const AccountManagementScreen(),
-                  ),
-                ),
+                      redirect: (context, state) {
+                        return AuthState.instance.currentUser?.hasAdminAccess ==
+                                true
+                            ? null
+                            : AppRoutes.account;
+                      },
+                      pageBuilder: (context, state) =>
+                          _mainSectionPage(context, state, const AdminScreen()),
+                    ),
+                    GoRoute(
+                      path: adminTickets,
+                      redirect: (context, state) {
+                        return AuthState.instance.currentUser?.hasAdminAccess ==
+                                true
+                            ? null
+                            : AppRoutes.account;
+                      },
+                      pageBuilder: (context, state) => _mainSectionPage(
+                        context,
+                        state,
+                        const TicketsScreen(adminMode: true),
+                      ),
+                    ),
+                    GoRoute(
+                      path: adminPendingForums,
+                      redirect: (context, state) {
+                        return AuthState.instance.currentUser?.hasAdminAccess ==
+                                true
+                            ? null
+                            : AppRoutes.account;
+                      },
+                      pageBuilder: (context, state) => _mainSectionPage(
+                        context,
+                        state,
+                        const PendingForumsScreen(),
+                      ),
+                    ),
+                    GoRoute(
+                      path: adminDefaultAssets,
+                      redirect: (context, state) {
+                        return AuthState.instance.currentUser?.hasAdminAccess ==
+                                true
+                            ? null
+                            : AppRoutes.account;
+                      },
+                      pageBuilder: (context, state) => _mainSectionPage(
+                        context,
+                        state,
+                        const DefaultAssetsScreen(),
+                      ),
+                    ),
+                    GoRoute(
+                      path: adminServerSettings,
+                      redirect: (context, state) {
+                        return AuthState.instance.currentUser?.isRoot == true
+                            ? null
+                            : AppRoutes.admin;
+                      },
+                      pageBuilder: (context, state) => _mainSectionPage(
+                        context,
+                        state,
+                        const ServerSettingsScreen(),
+                      ),
+                    ),
+                    GoRoute(
+                      path: adminAccountManagement,
+                      redirect: (context, state) {
+                        return AuthState.instance.currentUser?.hasAdminAccess ==
+                                true
+                            ? null
+                            : AppRoutes.account;
+                      },
+                      pageBuilder: (context, state) => _mainSectionPage(
+                        context,
+                        state,
+                        const AccountManagementScreen(),
+                      ),
+                    ),
                   ],
                 ),
               ],

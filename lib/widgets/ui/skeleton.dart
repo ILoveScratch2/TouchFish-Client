@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../models/app_state.dart';
 import '../../theme/tokens.dart';
 
 /// 骨架屏
@@ -37,7 +38,12 @@ class _SkeletonBoxState extends State<SkeletonBox>
     final colorScheme = Theme.of(context).colorScheme;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
-    final base = colorScheme.surfaceContainerHighest;
+    // 有背景图时半透明
+    final translucent = AppState.instance.hasBackgroundImage;
+    Color tone(Color color) =>
+        translucent ? color.withValues(alpha: 0.5) : color;
+    final base = tone(colorScheme.surfaceContainerHighest);
+    final highlight = tone(colorScheme.surfaceContainerHigh);
     return AnimatedBuilder(
       animation: _controller,
       builder: (context, _) {
@@ -46,11 +52,7 @@ class _SkeletonBoxState extends State<SkeletonBox>
           width: widget.width,
           height: widget.height,
           decoration: BoxDecoration(
-            color: Color.lerp(
-              base,
-              colorScheme.surfaceContainerHigh,
-              0.35 + 0.35 * t,
-            ),
+            color: Color.lerp(base, highlight, 0.35 + 0.35 * t),
             borderRadius: widget.borderRadius,
           ),
         );

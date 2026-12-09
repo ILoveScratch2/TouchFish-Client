@@ -47,6 +47,7 @@ import 'chat_room_settings_screen.dart';
 import 'group_essence_screen.dart';
 import '../widgets/pinned_messages_sheet.dart';
 import '../widgets/ui/loading_indicator.dart';
+import '../widgets/ui/glass_surface.dart';
 import '../widgets/room_selection_mode.dart';
 import '../widgets/optimized_image.dart';
 import '../widgets/account/online_avatar_badge.dart';
@@ -158,7 +159,8 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
   }
 
   // Riverpod
-  List<ChatMessage> get _messages => ref.read(roomMessagesProvider(_contactUid));
+  List<ChatMessage> get _messages =>
+      ref.read(roomMessagesProvider(_contactUid));
 
   ChatRoomUiState get _uiState => ref.read(chatRoomStateProvider(_contactUid));
 
@@ -180,14 +182,11 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
   ChatRoomState get _chatRoomStateNotifier =>
       ref.read(chatRoomStateProvider(_contactUid).notifier);
 
-  String _stableKey(ChatMessage m) =>
-      m.clientMid ?? m.mid?.toString() ?? m.id;
+  String _stableKey(ChatMessage m) => m.clientMid ?? m.mid?.toString() ?? m.id;
 
   List<ChatMessage> get _selectedMessages {
     final keys = _selectedMessageKeys;
-    return _messages
-        .where((m) => keys.contains(_stableKey(m)))
-        .toList()
+    return _messages.where((m) => keys.contains(_stableKey(m))).toList()
       ..sort((a, b) => a.timestamp.compareTo(b.timestamp));
   }
 
@@ -228,11 +227,13 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
     );
   }
 
-  void _setReplyingTo(ChatMessage? message) =>
-      ref.read(chatRoomStateProvider(_contactUid).notifier).setReplyingTo(message);
+  void _setReplyingTo(ChatMessage? message) => ref
+      .read(chatRoomStateProvider(_contactUid).notifier)
+      .setReplyingTo(message);
 
-  void _setForwardingTo(ChatMessage? message) =>
-      ref.read(chatRoomStateProvider(_contactUid).notifier).setForwardingTo(message);
+  void _setForwardingTo(ChatMessage? message) => ref
+      .read(chatRoomStateProvider(_contactUid).notifier)
+      .setForwardingTo(message);
 
   void _clearReplyAction() {
     final notifier = ref.read(chatRoomStateProvider(_contactUid).notifier);
@@ -243,9 +244,9 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
   void _setPinCurrentPage(int page) =>
       ref.read(chatRoomStateProvider(_contactUid).notifier).setPinnedPage(page);
 
-  void _setJumpingToMessage(bool jumping) =>
-      ref.read(chatRoomStateProvider(_contactUid).notifier)
-          .setJumpingToMessage(jumping);
+  void _setJumpingToMessage(bool jumping) => ref
+      .read(chatRoomStateProvider(_contactUid).notifier)
+      .setJumpingToMessage(jumping);
 
   void _attachScrollListener() {
     final controller = _scrollController;
@@ -318,7 +319,9 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
     if (!_isInitialized) return;
     _attachRealtimeListeners();
     if (AuthState.instance.isLoggedIn && _ackErrorSub == null) {
-      _ackErrorSub = ChatDataService.instance.ackErrorStream.listen(_onAckError);
+      _ackErrorSub = ChatDataService.instance.ackErrorStream.listen(
+        _onAckError,
+      );
     }
     _wsConnected = ChatWsService.instance.isAuthenticated;
   }
@@ -382,6 +385,7 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
     unawaited(MessageSyncService.instance.markRoomFullySynced(roomId));
     unawaited(_syncRoomIfNeeded(roomId));
   }
+
   Future<void> _syncRoomIfNeeded(String roomId) async {
     final syncService = MessageSyncService.instance;
     if (syncService.lastSeqOf(roomId) != null) {
@@ -505,9 +509,7 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
     }
 
     final l10n = AppLocalizations.of(context)!;
-    TouchFishSnackbarService.instance.show(
-      _sendFailureText(l10n, info.error),
-    );
+    TouchFishSnackbarService.instance.show(_sendFailureText(l10n, info.error));
   }
 
   /// 发送失败
@@ -617,13 +619,11 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
     _activityRevision.value++;
   }
 
-  List<TypingStatus> get _typingStatuses => _activityStatuses.values
-      .where((s) => s.scope == 'typing')
-      .toList();
+  List<TypingStatus> get _typingStatuses =>
+      _activityStatuses.values.where((s) => s.scope == 'typing').toList();
 
-  List<TypingStatus> get _uploadingStatuses => _activityStatuses.values
-      .where((s) => s.scope == 'uploading')
-      .toList();
+  List<TypingStatus> get _uploadingStatuses =>
+      _activityStatuses.values.where((s) => s.scope == 'uploading').toList();
 
   List<ChatMessage> _buildUploadPlaceholderMessages() {
     final chatData = ChatDataService.instance;
@@ -832,6 +832,7 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
       });
     }
   }
+
   void _scheduleViewportFill() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -1096,7 +1097,9 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
 
     if (_isJumpingToMessage) return;
 
-    final previousLastId = prev != null && prev.isNotEmpty ? prev.last.id : null;
+    final previousLastId = prev != null && prev.isNotEmpty
+        ? prev.last.id
+        : null;
     final countChanged = next.length != (prev?.length ?? 0);
     final lastIdChanged = next.isNotEmpty && next.last.id != previousLastId;
     final wasNearBottom = _isNearBottom;
@@ -1333,10 +1336,7 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
       TouchFishSnackbarService.instance.show(l10n.mergeForwardTextOnly);
       return false;
     }
-    final mids = selected
-        .map((m) => m.mid)
-        .whereType<int>()
-        .toList();
+    final mids = selected.map((m) => m.mid).whereType<int>().toList();
     if (mids.isEmpty) return false;
 
     final confirmed = await showDialog<bool>(
@@ -1386,9 +1386,7 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
     final data = ChatDataService.instance;
     final targets = <_MergeForwardTarget>[];
     for (final contact in data.contacts) {
-      targets.add(
-        _MergeForwardTarget(roomId: contact.id, name: contact.name),
-      );
+      targets.add(_MergeForwardTarget(roomId: contact.id, name: contact.name));
     }
     for (final room in data.rooms) {
       if (room.id.startsWith('G')) {
@@ -1455,9 +1453,9 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
 
   Future<void> _startVideoCall() async {
     if (_currentRoom?.type != ChatType.direct) return;
-    final uid = int.tryParse(_contactUid.startsWith('U')
-        ? _contactUid.substring(1)
-        : '');
+    final uid = int.tryParse(
+      _contactUid.startsWith('U') ? _contactUid.substring(1) : '',
+    );
     if (uid == null) return;
     final ok = await CallService.instance.startCall(uid);
     if (ok && mounted) {
@@ -1751,9 +1749,7 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
       type: outgoingType,
       media: forwardTarget?.media,
       quoteMid: quoteMid >= 0 ? quoteMid : null,
-      quotePreview: replyTarget == null
-          ? null
-          : _quotePreviewFor(replyTarget),
+      quotePreview: replyTarget == null ? null : _quotePreviewFor(replyTarget),
       forwardedMid: forwardedMid >= 0 ? forwardedMid : null,
       forwardPreview: forwardTarget == null
           ? null
@@ -1854,9 +1850,7 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
 
   /// 重发失败的消息
   List<ChatMessage> get _failedMessages => _messages
-      .where(
-        (m) => m.status == MessageStatus.failed && m.clientMid != null,
-      )
+      .where((m) => m.status == MessageStatus.failed && m.clientMid != null)
       .toList(growable: false);
 
   /// 逐条重发
@@ -2095,8 +2089,7 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
         status: status ?? updated[cIdx].status,
         ackError: ackError,
         clearAckError:
-            clearAckError ||
-            (status == MessageStatus.sent && ackError == null),
+            clearAckError || (status == MessageStatus.sent && ackError == null),
       );
       ChatDataService.instance.setMessages(_contactUid, updated);
     }
@@ -2132,8 +2125,10 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
     if (!await file.exists()) return;
     final ext = path.extension(filePath).replaceFirst('.', '').toLowerCase();
     final resolvedExt = ext.isEmpty ? 'm4a' : ext;
-    final fileName = 'voice_${DateTime.now().millisecondsSinceEpoch}.$resolvedExt';
-    final mimeType = lookupMimeType(fileName) ??
+    final fileName =
+        'voice_${DateTime.now().millisecondsSinceEpoch}.$resolvedExt';
+    final mimeType =
+        lookupMimeType(fileName) ??
         (resolvedExt == 'wav' ? 'audio/wav' : 'audio/mp4');
     final bytes = await file.readAsBytes();
     if (bytes.isEmpty) return;
@@ -2169,9 +2164,7 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
       media: media,
       status: MessageStatus.pending,
       quoteMid: quoteMid >= 0 ? quoteMid : null,
-      quotePreview: replyTarget == null
-          ? null
-          : _quotePreviewFor(replyTarget),
+      quotePreview: replyTarget == null ? null : _quotePreviewFor(replyTarget),
     );
 
     if (!mounted) return;
@@ -2310,9 +2303,7 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
       media: media,
       status: MessageStatus.pending,
       quoteMid: quoteMid >= 0 ? quoteMid : null,
-      quotePreview: replyTarget == null
-          ? null
-          : _quotePreviewFor(replyTarget),
+      quotePreview: replyTarget == null ? null : _quotePreviewFor(replyTarget),
     );
 
     _setReplyingTo(null);
@@ -2510,9 +2501,7 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
       ),
       status: MessageStatus.pending,
       quoteMid: quoteMid >= 0 ? quoteMid : null,
-      quotePreview: replyTarget == null
-          ? null
-          : _quotePreviewFor(replyTarget),
+      quotePreview: replyTarget == null ? null : _quotePreviewFor(replyTarget),
     );
 
     if (!mounted) return;
@@ -2565,6 +2554,7 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
     _jumpGuard = null;
     _setJumpingToMessage(false);
   }
+
   void _cancelJump(int token) {
     if (token != _jumpToken) return;
     _jumpGuard?.cancel();
@@ -2574,7 +2564,12 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
   }
 
   /// 定位到列表下标
-  void _jumpToIndex(int index, {required int token, int wait = 0, int refine = 0}) {
+  void _jumpToIndex(
+    int index, {
+    required int token,
+    int wait = 0,
+    int refine = 0,
+  }) {
     if (!mounted || token != _jumpToken) return;
     if (index < 0 || index >= _messages.length) {
       _finishJump(token);
@@ -2596,8 +2591,7 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
         return;
       }
       final placeholderCount = _uploadingStatuses.length;
-      final reverseIndex =
-          _messages.length + placeholderCount - 1 - index;
+      final reverseIndex = _messages.length + placeholderCount - 1 - index;
 
       final range = _messageListController.visibleRange;
       if (range != null) {
@@ -2746,6 +2740,7 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
     }
     _showJumpMessageNotFound();
   }
+
   void _scrollToQuotedMessage(int mid) {
     unawaited(_jumpToMessageMid(mid));
   }
@@ -2950,68 +2945,74 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
         key: _pinnedBarKey,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Card(
-            margin: EdgeInsets.zero,
-            color: colorScheme.surfaceContainerLow,
-            child: InkWell(
-            onTap: () {
-              ChatMessage? cachedMsg =
-                  _pinnedMessageContents[currentPin.messageId];
-              cachedMsg ??= _messages.cast<ChatMessage?>().firstWhere(
-                (m) => m?.mid == currentPin.messageId,
-                orElse: () => null,
-              );
-              _scrollToQuotedMessage(cachedMsg?.mid ?? currentPin.messageId);
-            },
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  // Telegram-style left accent bar
-                  Container(
-                    width: 3,
-                    height: 38,
-                    margin: const EdgeInsets.only(left: 12, right: 10),
-                    decoration: BoxDecoration(
-                      color: colorScheme.primary,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                  // Content area with animated pin switch
-                  Expanded(
-                    child: AnimatedSwitcher(
-                      duration: TFMotion.respecting(context, TFMotion.base),
-                      child: _buildCurrentPinContent(
-                        key: ValueKey(currentPin.messageId),
-                        pin: currentPin,
-                        pageLabel: pins.length > 1
-                            ? ' · ${currentIndex + 1}/${pins.length}'
-                            : null,
-                        l10n: l10n,
-                        colorScheme: colorScheme,
+          TFGlassSurface(
+            borderRadius: TFRadius.cardRadius,
+            blurSigma: 16,
+            tintAlpha: 0.7,
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                onTap: () {
+                  ChatMessage? cachedMsg =
+                      _pinnedMessageContents[currentPin.messageId];
+                  cachedMsg ??= _messages.cast<ChatMessage?>().firstWhere(
+                    (m) => m?.mid == currentPin.messageId,
+                    orElse: () => null,
+                  );
+                  _scrollToQuotedMessage(
+                    cachedMsg?.mid ?? currentPin.messageId,
+                  );
+                },
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      // Telegram-style left accent bar
+                      Container(
+                        width: 3,
+                        height: 38,
+                        margin: const EdgeInsets.only(left: 12, right: 10),
+                        decoration: BoxDecoration(
+                          color: colorScheme.primary,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
                       ),
-                    ),
-                  ),
-                  // View-all button (only when multiple pins)
-                  if (pins.length > 1)
-                    IconButton(
-                      icon: const Icon(Symbols.list, size: 18),
-                      onPressed: _showPinnedMessagesSheet,
-                      tooltip: l10n.viewAllPinned,
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(
-                        minWidth: 36,
-                        minHeight: 36,
+                      // Content area with animated pin switch
+                      Expanded(
+                        child: AnimatedSwitcher(
+                          duration: TFMotion.respecting(context, TFMotion.base),
+                          child: _buildCurrentPinContent(
+                            key: ValueKey(currentPin.messageId),
+                            pin: currentPin,
+                            pageLabel: pins.length > 1
+                                ? ' · ${currentIndex + 1}/${pins.length}'
+                                : null,
+                            l10n: l10n,
+                            colorScheme: colorScheme,
+                          ),
+                        ),
                       ),
-                      visualDensity: VisualDensity.compact,
-                    ),
-                  const SizedBox(width: 4),
-                ],
+                      // View-all button (only when multiple pins)
+                      if (pins.length > 1)
+                        IconButton(
+                          icon: const Icon(Symbols.list, size: 18),
+                          onPressed: _showPinnedMessagesSheet,
+                          tooltip: l10n.viewAllPinned,
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(
+                            minWidth: 36,
+                            minHeight: 36,
+                          ),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                      const SizedBox(width: 4),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),
-        ),
         ],
       ),
     );
@@ -3043,9 +3044,7 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
               .getUser('U${cachedMsg?.senderUid ?? ''}')
               ?.username;
 
-    final content = cachedMsg == null
-        ? ''
-        : messagePlainText(cachedMsg, l10n);
+    final content = cachedMsg == null ? '' : messagePlainText(cachedMsg, l10n);
     final hasAttachment = cachedMsg?.media != null;
 
     return Column(
@@ -3261,6 +3260,9 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
 
     final colorScheme = Theme.of(context).colorScheme;
     final isWide = WideScreenHelper.isExpanded(context);
+    // 有背景图时顶栏也保持半透明，与整体玻璃层次一致
+    final translucentBar =
+        Theme.of(context).scaffoldBackgroundColor == Colors.transparent;
     final essenceButton = IconButton(
       icon: const Icon(Icons.auto_awesome),
       onPressed: _openEssenceScreen,
@@ -3323,7 +3325,9 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
                 onPressed: () => context.go(AppRoutes.chat),
               ),
         automaticallyImplyLeading: false,
-        backgroundColor: colorScheme.surfaceContainerHighest,
+        backgroundColor: translucentBar
+            ? colorScheme.surfaceContainerHighest.withValues(alpha: 0.7)
+            : colorScheme.surfaceContainerHighest,
         surfaceTintColor: Colors.transparent,
         title: isSelectionMode
             ? Text(
@@ -3355,9 +3359,7 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
                           Text(
                             l10n.chatDetailGroupChat,
                             style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(
-                                  color: colorScheme.onSurfaceVariant,
-                                ),
+                                ?.copyWith(color: colorScheme.onSurfaceVariant),
                           ),
                       ],
                     ),
@@ -3439,52 +3441,58 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
                                       // 对方上传中的占位消息
                                       final displayMessages =
                                           ChatMessage.dedupeByMid(
-                                        _uploadingStatuses.isEmpty
-                                            ? messages
-                                            : [
-                                                ...messages,
-                                                ..._buildUploadPlaceholderMessages(),
-                                              ],
-                                      );
+                                            _uploadingStatuses.isEmpty
+                                                ? messages
+                                                : [
+                                                    ...messages,
+                                                    ..._buildUploadPlaceholderMessages(),
+                                                  ],
+                                          );
                                       return MessageListView(
-                                    messages: displayMessages,
-                                    entranceKeys: entranceKeys,
-                                    scrollController: scrollController,
-                                    listController: _messageListController,
-                                    galleryItems: gallery.items,
-                                    imageIndexById: gallery.indexById,
-                                    essenceMids: _essenceMids,
-                                    pinnedMessages: _pinnedMessages,
-                                    essenceEnabled: _essenceEnabled,
-                                    currentRoom: room,
-                                    canModerateGroup: _canModerateGroup,
-                                    onRefresh: _onRefresh,
-                                    onReply: _startReply,
-                                    onForward: _startForward,
-                                    onRecall: _recallMessage,
-                                    onDelete: _deleteLocalMessage,
-                                    onRetry: _resendMessage,
-                                    onQuoteTap: _scrollToQuotedMessage,
-                                    onPinToggle: _togglePin,
-                                    onEssenceToggle: _toggleEssence,
-                                    canRecall: _canRecall,
-                                    canDeleteLocally: _canDeleteLocally,
-                                    noMessagesText: l10n.chatDetailNoMessages,
-                                    colorScheme: colorScheme,
-                                    isLoading: _isLoadingMessages,
-                                    errorText: _messagesError,
-                                    highlightedMid: _flashMid,
-                                    isSelectionMode: isSelectionMode,
-                                    selectedMessageKeys: selectedMessageIds,
-                                    onEnterSelectionMode: _enterSelection,
-                                    onToggleSelection: _toggleSelection,
-                                    readReceiptEnabled: FeatureFlags.instance.readReceipt,
-                                    peerReadSeq: room.type == ChatType.group
-                                        ? null
-                                        : ChatDataService.instance.peerReadSeq(_contactUid),
-                                    groupReadCounts: room.type == ChatType.group
-                                        ? ChatDataService.instance.groupReadCounts
-                                        : const {},
+                                        messages: displayMessages,
+                                        entranceKeys: entranceKeys,
+                                        scrollController: scrollController,
+                                        listController: _messageListController,
+                                        galleryItems: gallery.items,
+                                        imageIndexById: gallery.indexById,
+                                        essenceMids: _essenceMids,
+                                        pinnedMessages: _pinnedMessages,
+                                        essenceEnabled: _essenceEnabled,
+                                        currentRoom: room,
+                                        canModerateGroup: _canModerateGroup,
+                                        onRefresh: _onRefresh,
+                                        onReply: _startReply,
+                                        onForward: _startForward,
+                                        onRecall: _recallMessage,
+                                        onDelete: _deleteLocalMessage,
+                                        onRetry: _resendMessage,
+                                        onQuoteTap: _scrollToQuotedMessage,
+                                        onPinToggle: _togglePin,
+                                        onEssenceToggle: _toggleEssence,
+                                        canRecall: _canRecall,
+                                        canDeleteLocally: _canDeleteLocally,
+                                        noMessagesText:
+                                            l10n.chatDetailNoMessages,
+                                        colorScheme: colorScheme,
+                                        isLoading: _isLoadingMessages,
+                                        errorText: _messagesError,
+                                        highlightedMid: _flashMid,
+                                        isSelectionMode: isSelectionMode,
+                                        selectedMessageKeys: selectedMessageIds,
+                                        onEnterSelectionMode: _enterSelection,
+                                        onToggleSelection: _toggleSelection,
+                                        readReceiptEnabled:
+                                            FeatureFlags.instance.readReceipt,
+                                        peerReadSeq: room.type == ChatType.group
+                                            ? null
+                                            : ChatDataService.instance
+                                                  .peerReadSeq(_contactUid),
+                                        groupReadCounts:
+                                            room.type == ChatType.group
+                                            ? ChatDataService
+                                                  .instance
+                                                  .groupReadCounts
+                                            : const {},
                                       );
                                     },
                                   );
@@ -3526,22 +3534,20 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
               switchOutCurve: TFMotion.standard,
               transitionBuilder: (Widget child, Animation<double> animation) {
                 return SlideTransition(
-                  position: Tween<Offset>(
-                    begin: const Offset(0, -0.3),
-                    end: Offset.zero,
-                  ).animate(
-                    CurvedAnimation(
-                      parent: animation,
-                      curve: TFMotion.standard,
-                    ),
-                  ),
+                  position:
+                      Tween<Offset>(
+                        begin: const Offset(0, -0.3),
+                        end: Offset.zero,
+                      ).animate(
+                        CurvedAnimation(
+                          parent: animation,
+                          curve: TFMotion.standard,
+                        ),
+                      ),
                   child: SizeTransition(
                     sizeFactor: animation,
                     axisAlignment: -1.0,
-                    child: FadeTransition(
-                      opacity: animation,
-                      child: child,
-                    ),
+                    child: FadeTransition(opacity: animation, child: child),
                   ),
                 );
               },

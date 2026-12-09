@@ -928,6 +928,15 @@ class AppLocalizationsOch extends AppLocalizations {
   String get settingsBackgroundImageGenColorError => '呢張圖取唔到色，試下換一張';
 
   @override
+  String get settingsBackgroundBlurTitle => '糊之強度';
+
+  @override
+  String get settingsBackgroundScaleTitle => '外擴之比例';
+
+  @override
+  String get settingsBackgroundDimTitle => '遮罩之濃淡';
+
+  @override
   String get settingsCustomThemeTitle => '自定主題之色';
 
   @override

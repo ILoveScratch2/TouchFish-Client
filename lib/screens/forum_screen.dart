@@ -310,6 +310,7 @@ class _ForumScreenState extends State<ForumScreen> {
         ),
         floatingActionButton: isLoggedIn
             ? FloatingActionButton(
+                heroTag: 'forum-fab',
                 onPressed: () => _showCreateForumDialog(context, l10n),
                 child: const Icon(Icons.add),
               )

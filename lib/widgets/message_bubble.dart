@@ -16,6 +16,7 @@ import '../l10n/app_localizations.dart';
 import '../theme/tokens.dart';
 import '../utils/failure_reason.dart';
 import 'app_alert_dialog.dart';
+import 'app_context_menu.dart';
 import '../widgets/media/image_lightbox.dart';
 import '../widgets/media/video_viewer.dart';
 import '../widgets/media/audio_player.dart';
@@ -45,7 +46,7 @@ import 'chat/message_bubble_shape.dart';
 final _stickerTestPattern = RegExp(r':[A-Za-z0-9_]+\+[A-Za-z0-9_-]+:');
 
 /// 仅 root
-/// 查看已撤回消息的服务端原始记录。
+/// 查看已撤回消息的服务端原始记录
 Future<void> _showRecalledOriginalDialog(
   BuildContext context,
   ChatMessage message,
@@ -100,16 +101,14 @@ Future<void> _showRecalledOriginalDialog(
       actions: [
         TextButton(
           onPressed: () => pop(),
-          child: Text(
-            MaterialLocalizations.of(dialogContext).closeButtonLabel,
-          ),
+          child: Text(MaterialLocalizations.of(dialogContext).closeButtonLabel),
         ),
       ],
     ),
   );
 }
 
-/// 消息动作类别。作为 [MessageAction] 与各呈现层筛选的规范标识。
+/// 消息动作类别
 enum MessageActionKind {
   copy,
   saveAs,
@@ -123,11 +122,7 @@ enum MessageActionKind {
   viewOriginal,
 }
 
-/// 单条消息动作的规范定义：图标、文案、颜色与回调。
-///
-/// 桌面 hover 菜单、右键菜单、移动端长按 sheet 都由
-/// [buildMessageActions] 产出的同一份列表（按各自的 [MessageActionKind]
-/// 集合筛选后）渲染，避免三处动作表漂移。
+/// 单条消息动作
 class MessageAction {
   final MessageActionKind kind;
   final IconData icon;
@@ -230,10 +225,7 @@ Future<void> _saveMessageAsFile(
     // 本地已有字节
     final cached = media.bytes;
     if (cached != null) {
-      final saved = await saveTextFile(
-        fileName,
-        Uint8List.fromList(cached),
-      );
+      final saved = await saveTextFile(fileName, Uint8List.fromList(cached));
       if (!context.mounted) return;
       if (saved == null) return; // 用户取消
       TouchFishSnackbarService.instance.show(
@@ -397,7 +389,7 @@ const Set<MessageActionKind> _desktopMenuKinds = {
 
 /// 桌面 hover 菜单的按钮尺寸与分隔线占位
 const double _hoverMenuButtonSize = 32;
-const double _hoverMenuSeparatorWidth = 9; // 1px 竖线 + 左右各 4px 外边距
+const double _hoverMenuSeparatorWidth = 9;
 
 double _hoverMenuWidth(List<MessageAction> actions) {
   var width = 0.0;
@@ -423,30 +415,32 @@ class MessageBubble extends HookWidget {
   final bool isEssence;
   final bool canPin;
 
-  /// 是否允许精华操作（群类型 + 管理权限由调用方判断）。
-  /// 与 [canPin] 分开：撤回的消息不能再设为精华，但已设为精华的仍要能取消。
+  /// 是否允许精华操作
   final bool canEssence;
   final bool essenceEnabled;
   final VoidCallback? onPinToggle;
   final VoidCallback? onEssenceToggle;
 
-  /// 发送失败的消息，点击状态图标重发。
+  /// 发送失败的消息
   final VoidCallback? onRetry;
 
-  /// 已读回执文案（私聊「已读」/群聊「N 人已读」），仅自己的消息展示。
+  /// 已读回执
   final String? readReceiptLabel;
 
-  /// 当前聊天的图片画廊条目（按时间序）；为 null 时灯箱单图模式。
+  /// 私聊已读回执对方头像
+  final String? readReceiptAvatarUrl;
+
+  /// 当前聊天的图片条目
   final List<LightboxImageItem>? galleryItems;
 
-  /// 本条消息在画廊中的下标。
+  /// 本条消息画廊下标
   final int galleryIndex;
   final bool animateEntrance;
 
   final bool isSelectionMode;
   final VoidCallback? onEnterSelectionMode;
 
-  /// 由列表统一下发的展示样式
+  /// 列表统一展示样式
   final String? displayStyle;
 
   const MessageBubble({
@@ -468,6 +462,7 @@ class MessageBubble extends HookWidget {
     this.onEssenceToggle,
     this.onRetry,
     this.readReceiptLabel,
+    this.readReceiptAvatarUrl,
     this.galleryItems,
     this.galleryIndex = 0,
     this.animateEntrance = false,
@@ -519,6 +514,7 @@ class MessageBubble extends HookWidget {
             : () => latest.value.onEssenceToggle?.call(),
         onRetry: onRetry == null ? null : () => latest.value.onRetry?.call(),
         readReceiptLabel: readReceiptLabel,
+        readReceiptAvatarUrl: readReceiptAvatarUrl,
         galleryItems: galleryItems,
         galleryIndex: galleryIndex,
         isSelectionMode: isSelectionMode,
@@ -639,6 +635,7 @@ class _MessageBubbleContent extends StatefulWidget {
   final VoidCallback? onEssenceToggle;
   final VoidCallback? onRetry;
   final String? readReceiptLabel;
+  final String? readReceiptAvatarUrl;
   final List<LightboxImageItem>? galleryItems;
   final int galleryIndex;
   final bool animateEntrance;
@@ -668,6 +665,7 @@ class _MessageBubbleContent extends StatefulWidget {
     this.onEssenceToggle,
     this.onRetry,
     this.readReceiptLabel,
+    this.readReceiptAvatarUrl,
     this.galleryItems,
     this.galleryIndex = 0,
     this.isSelectionMode = false,
@@ -759,7 +757,7 @@ class _MessageBubbleState extends State<_MessageBubbleContent>
     Overlay.of(context).insert(_hoverOverlay!);
   }
 
-  /// 桌面 hover 菜单的动作子集（来自 [buildMessageActions] 单一事实源）。
+  /// 桌面 hover 菜单的动作子集（来自 [buildMessageActions]）
   List<MessageAction> _hoverActions(BuildContext context) {
     return buildMessageActions(
       context,
@@ -842,7 +840,7 @@ class _MessageBubbleState extends State<_MessageBubbleContent>
       onEssenceToggle: widget.onEssenceToggle,
       onEnterSelectionMode: widget.onEnterSelectionMode,
     );
-    // 已撤回且本人无权处理的旧消息可能一个动作都不剩，别弹出空 sheet。
+    // 已撤回且本人无权处理
     if (actions.isEmpty) return;
     showModalBottomSheet(
       context: context,
@@ -854,7 +852,7 @@ class _MessageBubbleState extends State<_MessageBubbleContent>
   Future<void> _showDesktopMenu() async {
     final position = _secondaryTapPosition;
     if (position == null) return;
-    final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
+    final colorScheme = Theme.of(context).colorScheme;
     final actions = buildMessageActions(
       context,
       message: widget.message,
@@ -872,38 +870,19 @@ class _MessageBubbleState extends State<_MessageBubbleContent>
       onEssenceToggle: widget.onEssenceToggle,
     ).where((action) => _desktopMenuKinds.contains(action.kind)).toList();
     if (actions.isEmpty) return;
-    final selected = await showMenu<MessageAction>(
-      context: context,
-      position: RelativeRect.fromLTRB(
-        position.dx,
-        position.dy,
-        overlay.size.width - position.dx,
-        overlay.size.height - position.dy,
-      ),
+    await showAppContextMenu(
+      context,
+      globalPosition: position,
       items: [
         for (final action in actions)
-          PopupMenuItem<MessageAction>(
-            value: action,
-            // 不用 ListTile
-            child: Row(
-              children: [
-                Icon(action.icon, size: 20, color: action.color),
-                const SizedBox(width: TFSpace.md),
-                // 不用 Expanded
-                Text(
-                  action.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: action.color == null
-                      ? null
-                      : TextStyle(color: action.color),
-                ),
-              ],
-            ),
+          AppContextMenuItem(
+            label: action.label,
+            icon: action.icon,
+            destructive: action.color == colorScheme.error,
+            onSelected: action.onInvoke,
           ),
       ],
     );
-    selected?.onInvoke();
   }
 
   @override
@@ -922,7 +901,7 @@ class _MessageBubbleState extends State<_MessageBubbleContent>
     final content = style == 'compact' || style == 'column'
         ? _buildLinearLayout(context, isCompact: style == 'compact')
         : _buildBubbleLayout(context);
-    // 始终包一层（结构稳定，不会因为动画结束而重建子树的元素）
+    // 始终包一层（不会因为动画结束而重建子树的元素）
     return _MessageEntrance(animate: widget.animateEntrance, child: content);
   }
 
@@ -1076,7 +1055,10 @@ class _MessageBubbleState extends State<_MessageBubbleContent>
       child: Material(
         color: Colors.transparent,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: TFSpace.md, vertical: 5),
+          padding: const EdgeInsets.symmetric(
+            horizontal: TFSpace.md,
+            vertical: 5,
+          ),
           child: Stack(
             children: [
               MouseRegion(
@@ -1200,8 +1182,7 @@ class _MessageBubbleState extends State<_MessageBubbleContent>
                                         key: _bubbleKey,
                                         decoration: BoxDecoration(
                                           color: containerColor,
-                                          // 半径语义统一由 MessageBubbleShape 提供，
-                                          // 不再散落 16 / 20 / 12 字面量。
+                                          // 半径语义 MessageBubbleShape
                                           borderRadius:
                                               MessageBubbleShape.standard(
                                                 isOutgoing: widget.message.isMe,
@@ -1252,11 +1233,11 @@ class _MessageBubbleState extends State<_MessageBubbleContent>
                                   ),
                                   if (widget.readReceiptLabel != null) ...[
                                     const SizedBox(width: 4),
-                                    Text(
-                                      widget.readReceiptLabel!,
-                                      style: textTheme.labelSmall?.copyWith(
-                                        color: textColor.withValues(alpha: 0.7),
-                                      ),
+                                    _MessageReadReceipt(
+                                      label: widget.readReceiptLabel!,
+                                      avatarUrl: widget.readReceiptAvatarUrl,
+                                      color: textColor.withValues(alpha: 0.7),
+                                      style: textTheme.labelSmall,
                                     ),
                                   ],
                                 ],
@@ -1461,11 +1442,11 @@ class _MessageBubbleState extends State<_MessageBubbleContent>
                               if (mine && widget.readReceiptLabel != null)
                                 Padding(
                                   padding: const EdgeInsets.only(top: 2),
-                                  child: Text(
-                                    widget.readReceiptLabel!,
-                                    style: textTheme.labelSmall?.copyWith(
-                                      color: timeColor.withValues(alpha: 0.7),
-                                    ),
+                                  child: _MessageReadReceipt(
+                                    label: widget.readReceiptLabel!,
+                                    avatarUrl: widget.readReceiptAvatarUrl,
+                                    color: timeColor.withValues(alpha: 0.7),
+                                    style: textTheme.labelSmall,
                                   ),
                                 ),
                             ],
@@ -1503,11 +1484,10 @@ class _MessageBubbleState extends State<_MessageBubbleContent>
     );
   }
 
-  /// 气泡前的头像。点击跳转发消息者的用户主页。
+  /// 气泡前的头像
+  /// 点击跳转发消息者的用户主页。
   ///
-  /// 选择模式（多选）下气泡被 `_SelectionWrapper` 的 IgnorePointer 屏蔽，
-  /// 因此这里不必再判断。uid 0 是合法值（例如 root），只有负数无效；
-  /// 拿不到 uid 时保持不可点击。
+  /// 🐶🐟⛵️你真不看一眼 AI 写了啥吗
   Widget _buildAvatar(ColorScheme colorScheme, String? senderAvatar) {
     final avatar = CircleAvatar(
       radius: 16,
@@ -1623,13 +1603,15 @@ class _MessageBubbleState extends State<_MessageBubbleContent>
       MessageType.video => _buildVideoMessage(context, colorScheme),
       MessageType.audio => _buildAudioMessage(context, colorScheme),
       MessageType.file => _buildFileMessage(context, colorScheme, textTheme),
-      MessageType.mergedForward =>
-        _buildMergedForwardMessage(context, colorScheme, textTheme),
+      MessageType.mergedForward => _buildMergedForwardMessage(
+        context,
+        colorScheme,
+        textTheme,
+      ),
       MessageType.text => _buildTextMessage(context, colorScheme, textTheme),
     };
     final contentWithProgress = _wrapWithUploadProgress(content);
-    // 合并转发消息自带来源卡片/内联内容，且 forwarded 仅作溯源用途，
-    // 不再渲染普通的"转发 / 原消息不可用"引用框。
+    // 合并转发消息
     if (widget.message.type == MessageType.mergedForward) {
       return contentWithProgress;
     }
@@ -1705,7 +1687,8 @@ class _MessageBubbleState extends State<_MessageBubbleContent>
   }) {
     final l10n = AppLocalizations.of(context)!;
     final colorScheme = Theme.of(context).colorScheme;
-    final quoteAttachment = quote.contentType == 'file' && quote.fileHash != null
+    final quoteAttachment =
+        quote.contentType == 'file' && quote.fileHash != null
         ? FileAttachment(
             hash: quote.fileHash!,
             fileName: quote.fileName ?? quote.fileHash!,
@@ -2030,7 +2013,8 @@ class _MessageBubbleState extends State<_MessageBubbleContent>
       );
     }
 
-    // 语音消息（带时长元数据）用波形气泡渲染。
+    // 语音消息（带时长元数据）
+    // 用波形气泡渲染
     if (media.durationMs != null) {
       return VoiceMessageBubble(
         audioPath: media.path,
@@ -2081,7 +2065,6 @@ class _MessageBubbleState extends State<_MessageBubbleContent>
         ? colorScheme.onPrimaryContainer
         : colorScheme.onSurface;
 
-    // 单条转发 → 内联展示；多条历史段 → 可展开卡片。
     final isSingle = preview.version == 1 && preview.messages.length <= 1;
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 320),
@@ -2146,7 +2129,7 @@ class _UploadProgressOverlay extends ConsumerWidget {
         task.status == FileTaskStatus.preparing && progress == null;
 
     return Container(
-      // 柔和半透明遮罩，更优雅的视觉效果
+      // 柔和半透明遮罩
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,
@@ -2277,7 +2260,7 @@ class _MessageActionSheet extends StatelessWidget {
 
   const _MessageActionSheet({required this.actions});
 
-  /// 这些动作在 sheet 中相邻成组，组内不插入分隔线。
+  /// 这些动作在 sheet 中相邻成组
   static const Set<MessageActionKind> _composeGroup = {
     MessageActionKind.reply,
     MessageActionKind.forward,
@@ -2337,6 +2320,60 @@ class _ActionListTile extends StatelessWidget {
       leading: Icon(icon, color: color),
       title: Text(label, style: color == null ? null : TextStyle(color: color)),
       onTap: onTap,
+    );
+  }
+}
+
+/// 已读回执
+/// 首次出现时轻微淡入上浮
+class _MessageReadReceipt extends StatelessWidget {
+  final String label;
+  final String? avatarUrl;
+  final Color color;
+  final TextStyle? style;
+
+  const _MessageReadReceipt({
+    required this.label,
+    required this.color,
+    this.avatarUrl,
+    this.style,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final avatar = avatarUrl;
+    final content = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (avatar != null)
+          CircleAvatar(
+            radius: 7,
+            backgroundColor: color.withValues(alpha: 0.15),
+            backgroundImage: resizedImageProvider(
+              NetworkImage(avatar),
+              MediaQuery.devicePixelRatioOf(context),
+              width: 14,
+              height: 14,
+            ),
+          )
+        else
+          Icon(Icons.done_all, size: 12, color: color),
+        const SizedBox(width: 3),
+        Text(label, style: style?.copyWith(color: color)),
+      ],
+    );
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: TFMotion.respecting(context, TFMotion.fast),
+      curve: TFMotion.standard,
+      builder: (context, value, child) => Opacity(
+        opacity: value,
+        child: Transform.translate(
+          offset: Offset(0, (1 - value) * 2),
+          child: child,
+        ),
+      ),
+      child: content,
     );
   }
 }

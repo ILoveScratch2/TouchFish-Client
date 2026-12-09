@@ -622,6 +622,7 @@ class _MyStickerPacksScreenState extends State<MyStickerPacksScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(l10n.stickerMyPacks)),
       floatingActionButton: FloatingActionButton(
+        heroTag: 'sticker-my-packs-fab',
         onPressed: _create,
         tooltip: l10n.stickerCreatePack,
         child: const Icon(Symbols.add),
@@ -903,6 +904,7 @@ class _StickerPackEditorScreenState extends State<StickerPackEditorScreen> {
         ],
       ),
       floatingActionButton: FloatingActionButton(
+        heroTag: 'sticker-pack-detail-fab',
         onPressed: _busy ? null : _addSticker,
         tooltip: l10n.stickerAddSticker,
         child: _busy

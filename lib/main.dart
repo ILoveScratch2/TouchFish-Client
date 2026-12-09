@@ -1,10 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:ui' show FlutterView;
+import 'dart:ui' show FlutterView, ImageFilter;
 import 'package:flutter/cupertino.dart' show CupertinoLocalizations;
 import 'package:flutter/foundation.dart' show kDebugMode, kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
@@ -907,11 +908,7 @@ class _TouchFishAppState extends State<TouchFishApp>
             onPressed: () async {
               final restored = await AuthState.instance.restoreSavedSession();
               if (!restored || !mounted) return;
-              final path = _router
-                  .routerDelegate
-                  .currentConfiguration
-                  .uri
-                  .path;
+              final path = _router.routerDelegate.currentConfiguration.uri.path;
               if (AppRoutes.isGuestOnlyPath(path)) {
                 _router.go(AppRoutes.main);
               }
@@ -1010,6 +1007,27 @@ class _TouchFishAppState extends State<TouchFishApp>
     );
   }
 
+  /// 桌面端全局快捷键
+  /// Esc 返回
+  /// Ctrl/Cmd+F 打开全局搜索
+  Widget _wrapDesktopShortcuts(Widget child) {
+    if (!isDesktopWindowed) return child;
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.escape): () {
+          _router.routerDelegate.navigatorKey.currentState?.maybePop();
+        },
+        const SingleActivator(LogicalKeyboardKey.keyF, control: true): () {
+          _router.push(AppRoutes.universalSearch);
+        },
+        const SingleActivator(LogicalKeyboardKey.keyF, meta: true): () {
+          _router.push(AppRoutes.universalSearch);
+        },
+      },
+      child: Focus(autofocus: true, child: child),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -1032,8 +1050,10 @@ class _TouchFishAppState extends State<TouchFishApp>
         }
         final cardOpacity = _appState.cardOpacity;
         final backgroundImagePath = _appState.backgroundImagePath;
-        final hasBackgroundImage =
-            backgroundImagePath != null && backgroundImagePath.isNotEmpty;
+        final hasBackgroundImage = _appState.hasBackgroundImage;
+        final backgroundImageBlur = _appState.backgroundImageBlur;
+        final backgroundImageScale = _appState.backgroundImageScale;
+        final backgroundImageDim = _appState.backgroundImageDim;
 
         return MaterialApp.router(
           routerConfig: _router,
@@ -1067,7 +1087,7 @@ class _TouchFishAppState extends State<TouchFishApp>
             _showStartupResetNoticeIfNeeded(context);
             final content = _buildServerConnectionOverlay(
               context,
-              child ?? const SizedBox.shrink(),
+              _wrapDesktopShortcuts(child ?? const SizedBox.shrink()),
             );
             final contentWithTasks = Stack(
               children: [
@@ -1092,19 +1112,32 @@ class _TouchFishAppState extends State<TouchFishApp>
                     context,
                     Container(
                       color: Theme.of(context).colorScheme.surface,
-                      child: Container(
-                        decoration: BoxDecoration(
-                          backgroundBlendMode: BlendMode.darken,
-                          color: Theme.of(
-                            context,
-                          ).colorScheme.surface.withValues(alpha: 0.85),
-                          image: DecorationImage(
-                            opacity: 0.2,
-                            image: FileImage(File(backgroundImagePath)),
-                            fit: BoxFit.cover,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          // 背景图做轻度柔化并压一层表面色
+                          Transform.scale(
+                            scale: backgroundImageScale,
+                            child: ImageFiltered(
+                              imageFilter: ImageFilter.blur(
+                                sigmaX: backgroundImageBlur,
+                                sigmaY: backgroundImageBlur,
+                              ),
+                              child: Image.file(
+                                File(backgroundImagePath!),
+                                fit: BoxFit.cover,
+                                filterQuality: FilterQuality.medium,
+                                errorBuilder: (context, error, stackTrace) =>
+                                    const SizedBox.expand(),
+                              ),
+                            ),
                           ),
-                        ),
-                        child: contentWithTasks,
+                          ColoredBox(
+                            color: Theme.of(context).colorScheme.surface
+                                .withValues(alpha: backgroundImageDim),
+                          ),
+                          contentWithTasks,
+                        ],
                       ),
                     ),
                   ),

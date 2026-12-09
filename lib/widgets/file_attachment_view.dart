@@ -21,7 +21,9 @@ import '../services/file_download_service.dart';
 import '../services/snackbar_service.dart';
 import '../services/file_cache_service.dart';
 import '../utils/blurhash_utils.dart';
+import '../utils/haptics.dart';
 import '../utils/talker.dart';
+import 'app_context_menu.dart';
 import 'media/audio_player.dart';
 import 'media/image_error_view.dart';
 import 'media/image_lightbox.dart';
@@ -117,7 +119,8 @@ class _FileAttachmentViewState extends ConsumerState<FileAttachmentView> {
     super.didUpdateWidget(oldWidget);
     final incoming = widget.attachment;
     final hasNewMetadata =
-        (incoming.blurhash != null && incoming.blurhash != _attachment.blurhash) ||
+        (incoming.blurhash != null &&
+            incoming.blurhash != _attachment.blurhash) ||
         (incoming.hasThumb && !_attachment.hasThumb) ||
         (incoming.width != null && incoming.width != _attachment.width) ||
         (incoming.height != null && incoming.height != _attachment.height);
@@ -140,7 +143,8 @@ class _FileAttachmentViewState extends ConsumerState<FileAttachmentView> {
     setState(() {
       // 只补空缺
       _attachment = _attachment.copyWith(
-        fileName: _attachment.fileName == _attachment.hash &&
+        fileName:
+            _attachment.fileName == _attachment.hash &&
                 resolved.fileName != _attachment.hash
             ? resolved.fileName
             : null,
@@ -221,8 +225,8 @@ class _FileAttachmentViewState extends ConsumerState<FileAttachmentView> {
       TouchFishSnackbarService.instance.show(
         result.succeeded
             ? result.savedPath == null
-                ? l10n.fileDownloadStarted
-                : l10n.fileDownloadSaved(result.savedPath!)
+                  ? l10n.fileDownloadStarted
+                  : l10n.fileDownloadSaved(result.savedPath!)
             : l10n.fileDownloadFailed,
       );
     } catch (_) {
@@ -305,6 +309,7 @@ class _FileAttachmentViewState extends ConsumerState<FileAttachmentView> {
   }
 
   void _showAttachmentMenu() {
+    Haptics.medium();
     showModalBottomSheet(
       context: context,
       builder: (sheetContext) => SafeArea(
@@ -321,37 +326,29 @@ class _FileAttachmentViewState extends ConsumerState<FileAttachmentView> {
     final position = _menuPosition;
     if (position == null) return;
     final l10n = AppLocalizations.of(context)!;
-    final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
-    final entries = <(IconData, String, VoidCallback)>[
-      (Symbols.download, l10n.fileDownload, _download),
-      if (!kIsWeb) (Symbols.save, l10n.fileSaveToLocal, _saveToLocal),
-      if (_attachment.canAdopt)
-        (Symbols.folder_copy, l10n.fileAdoptToMyFiles, () => _adoptFile(context, l10n)),
-    ];
-    final selected = await showMenu<int>(
-      context: context,
-      position: RelativeRect.fromLTRB(
-        position.dx,
-        position.dy,
-        overlay.size.width - position.dx,
-        overlay.size.height - position.dy,
-      ),
+    await showAppContextMenu(
+      context,
+      globalPosition: position,
       items: [
-        for (var i = 0; i < entries.length; i++)
-          PopupMenuItem<int>(
-            value: i,
-            child: Row(
-              children: [
-                Icon(entries[i].$1, size: 20),
-                const SizedBox(width: 12),
-                Flexible(child: Text(entries[i].$2)),
-              ],
-            ),
+        AppContextMenuItem(
+          label: l10n.fileDownload,
+          icon: Symbols.download,
+          onSelected: _download,
+        ),
+        if (!kIsWeb)
+          AppContextMenuItem(
+            label: l10n.fileSaveToLocal,
+            icon: Symbols.save,
+            onSelected: _saveToLocal,
+          ),
+        if (_attachment.canAdopt)
+          AppContextMenuItem(
+            label: l10n.fileAdoptToMyFiles,
+            icon: Symbols.folder_copy,
+            onSelected: () => _adoptFile(context, l10n),
           ),
       ],
     );
-    if (selected == null || !mounted) return;
-    entries[selected].$3();
   }
 
   Future<void> _preview() async {
@@ -513,7 +510,9 @@ class _FileAttachmentViewState extends ConsumerState<FileAttachmentView> {
     }
 
     // 省流量/超限等场景不自动加载图片
-    if (!widget.compact && widget.allowAutomaticPreview && _attachment.isImage) {
+    if (!widget.compact &&
+        widget.allowAutomaticPreview &&
+        _attachment.isImage) {
       return _buildDataSavingPreview(context, l10n, downloadProgress);
     }
 
@@ -766,6 +765,7 @@ class _AttachmentPreviewState extends State<_AttachmentPreview> {
       }
     });
   }
+
   double _autoOriginalImageLimitMb() {
     final raw = SettingsService.instance.getValue<String>(
       'autoOriginalImageMaxMb',
@@ -830,7 +830,8 @@ class _AttachmentPreviewState extends State<_AttachmentPreview> {
           autoOriginalLimitMb > 0 &&
           fileSize > 0 &&
           fileSize <= autoOriginalLimitMb * 1024 * 1024;
-      final preferThumb = isNetworkDisplay &&
+      final preferThumb =
+          isNetworkDisplay &&
           thumbUrl != null &&
           !_thumbUnavailable &&
           !_renderedOriginal &&
@@ -866,21 +867,21 @@ class _AttachmentPreviewState extends State<_AttachmentPreview> {
           child: ClipRRect(
             borderRadius: BorderRadius.circular(8),
             child: OptimizedImage(
-            provider: provider,
-            fit: BoxFit.contain,
-            // 网络加载
-            blurhash: isNetworkDisplay ? attachment.blurhash : null,
-            // 主图已是缩略图
-            thumbnailUrl: isNetworkDisplay && !preferThumb ? thumbUrl : null,
-            errorBuilder: isNetworkDisplay
-                ? (context, error, stack) {
-                    if (preferThumb) _scheduleThumbFallback();
-                    return ImageErrorView(
-                      blurhash: attachment.blurhash,
-                      error: error,
-                    );
-                  }
-                : null,
+              provider: provider,
+              fit: BoxFit.contain,
+              // 网络加载
+              blurhash: isNetworkDisplay ? attachment.blurhash : null,
+              // 主图已是缩略图
+              thumbnailUrl: isNetworkDisplay && !preferThumb ? thumbUrl : null,
+              errorBuilder: isNetworkDisplay
+                  ? (context, error, stack) {
+                      if (preferThumb) _scheduleThumbFallback();
+                      return ImageErrorView(
+                        blurhash: attachment.blurhash,
+                        error: error,
+                      );
+                    }
+                  : null,
             ),
           ),
         ),
@@ -935,10 +936,7 @@ class _AttachmentPreviewState extends State<_AttachmentPreview> {
       children: [
         Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              maxWidth: 520,
-              maxHeight: 520,
-            ),
+            constraints: const BoxConstraints(maxWidth: 520, maxHeight: 520),
             child: preview,
           ),
         ),

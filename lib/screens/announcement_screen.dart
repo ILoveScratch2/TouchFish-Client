@@ -332,6 +332,7 @@ class _AnnouncementScreenState extends State<AnnouncementScreen> {
       ],
       floatingActionButton: _isAdmin
           ? FloatingActionButton(
+              heroTag: 'announcement-fab',
               onPressed: _showCreateDialog,
               child: const Icon(Icons.add),
             )
@@ -342,7 +343,7 @@ class _AnnouncementScreenState extends State<AnnouncementScreen> {
 
   Widget _buildAnnouncementList(AppLocalizations l10n) {
     if (_isLoading) {
-      // 与列表同构的骨架，而不是屏幕正中一个转圈：加载完成时布局不跳。
+      // 与列表同构的骨架
       return const ListSkeleton(itemCount: 5);
     }
     final list = _announcements ?? const <Announcement>[];

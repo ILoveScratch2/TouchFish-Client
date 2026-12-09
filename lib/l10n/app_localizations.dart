@@ -1900,6 +1900,24 @@ abstract class AppLocalizations {
   /// **'Failed to extract colors from this image. Try another picture.'**
   String get settingsBackgroundImageGenColorError;
 
+  /// No description provided for @settingsBackgroundBlurTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Image blur'**
+  String get settingsBackgroundBlurTitle;
+
+  /// No description provided for @settingsBackgroundScaleTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Edge scale'**
+  String get settingsBackgroundScaleTitle;
+
+  /// No description provided for @settingsBackgroundDimTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Overlay dimming'**
+  String get settingsBackgroundDimTitle;
+
   /// No description provided for @settingsCustomThemeTitle.
   ///
   /// In en, this message translates to:

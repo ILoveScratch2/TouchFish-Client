@@ -6,22 +6,22 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:material_symbols_icons/symbols.dart';
-import 'package:super_context_menu/super_context_menu.dart';
 import '../models/chat_model.dart';
 import '../l10n/app_localizations.dart';
 import '../providers/chat/message_provider.dart';
 import '../services/chat_data_service.dart';
 import '../services/snackbar_service.dart';
 import '../theme/tokens.dart';
+import '../utils/haptics.dart';
 import '../utils/message_text.dart';
+import 'app_context_menu.dart';
 import 'optimized_image.dart';
 import 'account/online_avatar_badge.dart';
 import 'ui/empty_state.dart';
 import 'ui/skeleton.dart';
 import 'ui/refreshable.dart';
 
-/// 测试或独立嵌入时可能没有祖先 ProviderScope（应用本体由 main.dart 提供），
-/// 缺了就自动补一层，保证 Consumer 后代（未读角标等）可用。
+/// 测试或独立嵌入时可能没有祖先 ProviderScope
 Widget ensureProviderScope(BuildContext context, Widget child) {
   try {
     ProviderScope.containerOf(context, listen: false);
@@ -40,11 +40,7 @@ class ChatListWidget extends StatelessWidget {
   /// 展示骨架屏，
   final bool isLoading;
 
-  const ChatListWidget({
-    super.key,
-    this.chatRooms,
-    this.isLoading = false,
-  });
+  const ChatListWidget({super.key, this.chatRooms, this.isLoading = false});
 
   @override
   Widget build(BuildContext context) {
@@ -95,11 +91,7 @@ class _ChatListContent extends ConsumerWidget {
       slivers: [
         if (pinnedRooms.isNotEmpty)
           SliverToBoxAdapter(
-            child: _buildPinnedSection(
-              context,
-              pinnedRooms,
-              selectedRoomId,
-            ),
+            child: _buildPinnedSection(context, pinnedRooms, selectedRoomId),
           ),
         SliverList.builder(
           itemCount: unpinnedRooms.length,
@@ -112,7 +104,7 @@ class _ChatListContent extends ConsumerWidget {
     );
   }
 
-  /// 从当前路由推断右栏正在打开的会话，左侧列表选中态高亮
+  /// 从当前路由推断右栏正在打开的会话
   String? _selectedRoomIdFromRoute(BuildContext context) {
     try {
       final segments = GoRouterState.of(context).uri.pathSegments;
@@ -154,9 +146,7 @@ class _ChatListContent extends ConsumerWidget {
             SettingsService.instance.setValue(_kPinnedExpandedKey, expanded),
           );
         },
-        shape: const RoundedRectangleBorder(
-          borderRadius: TFRadius.mdRadius,
-        ),
+        shape: const RoundedRectangleBorder(borderRadius: TFRadius.mdRadius),
         collapsedShape: const RoundedRectangleBorder(
           borderRadius: TFRadius.mdRadius,
         ),
@@ -188,6 +178,8 @@ class _ChatRoomTile extends ConsumerStatefulWidget {
 class _ChatRoomTileState extends ConsumerState<_ChatRoomTile> {
   ChatRoom get room => widget.room;
 
+  Offset? _menuPosition;
+
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
@@ -208,9 +200,7 @@ class _ChatRoomTileState extends ConsumerState<_ChatRoomTile> {
       ),
       // 选中态
       selected: widget.isSelected,
-      selectedTileColor: colorScheme.secondaryContainer.withValues(
-        alpha: 0.55,
-      ),
+      selectedTileColor: colorScheme.secondaryContainer.withValues(alpha: 0.55),
       selectedColor: colorScheme.onSecondaryContainer,
       shape: const RoundedRectangleBorder(borderRadius: TFRadius.smRadius),
       title: Text(
@@ -251,27 +241,37 @@ class _ChatRoomTileState extends ConsumerState<_ChatRoomTile> {
       },
     );
 
-    return ContextMenuWidget(
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onSecondaryTapDown: (details) => _menuPosition = details.globalPosition,
+      onSecondaryTap: () => _showContextMenu(context),
+      onLongPressStart: (details) {
+        _menuPosition = details.globalPosition;
+        _showContextMenu(context);
+      },
       child: listTile,
-      menuProvider: (_) => _buildContextMenu(context),
     );
   }
 
-  Menu _buildContextMenu(BuildContext context) {
+  void _showContextMenu(BuildContext context) {
+    final position = _menuPosition;
+    if (position == null) return;
     final l10n = AppLocalizations.of(context)!;
-
-    return Menu(
-      children: [
-        MenuAction(
-          title: room.isPinned ? l10n.chatListUnpinRoom : l10n.chatListPinRoom,
-          image: MenuImage.icon(Symbols.push_pin),
-          callback: _togglePin,
+    Haptics.medium();
+    showAppContextMenu(
+      context,
+      globalPosition: position,
+      items: [
+        AppContextMenuItem(
+          label: room.isPinned ? l10n.chatListUnpinRoom : l10n.chatListPinRoom,
+          icon: Symbols.push_pin,
+          onSelected: _togglePin,
         ),
-        MenuAction(
-          title: l10n.chatListClearLocalData,
-          image: MenuImage.icon(Symbols.delete_forever),
-          attributes: const MenuActionAttributes(destructive: true),
-          callback: _clearLocalData,
+        AppContextMenuItem(
+          label: l10n.chatListClearLocalData,
+          icon: Symbols.delete_forever,
+          destructive: true,
+          onSelected: _clearLocalData,
         ),
       ],
     );

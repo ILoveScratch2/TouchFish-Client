@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../l10n/app_localizations.dart';
+import '../models/app_state.dart';
 import '../services/api/tf_api_client.dart';
 import '../services/auth_state.dart';
 import '../services/feature_flags.dart';
@@ -1960,7 +1961,9 @@ class _ServerSettingsScreenState extends State<ServerSettingsScreen> {
     final l10n = AppLocalizations.of(context)!;
     final colorScheme = Theme.of(context).colorScheme;
     return Material(
-      color: colorScheme.surfaceContainerLow,
+      color: AppState.instance.hasBackgroundImage
+          ? colorScheme.surfaceContainerLow.withValues(alpha: 0.55)
+          : colorScheme.surfaceContainerLow,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
         children: _SettingsSection.values.map((section) {
