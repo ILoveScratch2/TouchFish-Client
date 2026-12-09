@@ -51,7 +51,7 @@ TouchFish Server 的源码位于 [TouchFishServer](https://github.com/2044-space
 **特别注意！新增一个设置项要改齐三处，缺少将会构建失败 / 显示未翻译键**
 
 1. `lib/models/settings_model.dart` 的 `SettingsData.categories`（声明式，设置页自动渲染）。
-2. `lib/l10n/` 三个 arb（en / zh / och，不过如果你不会文言可以用繁体占位但需要说明，最好使用文言风格）加 titleKey/descriptionKey，然后 `flutter gen-l10n`（不运行也可以，构建时会自动生成）。**注意：不要修改 app_localizations 的 dart 文件，这没有作用，该文件是自动生成的！！**
+2. `lib/l10n/` 三个 arb（en / zh / och，不过如果你不会文言可以用繁体占位但需要说明，最好使用文言风格）加 titleKey/descriptionKey，然后 `flutter gen-l10n`（不运行也可以，构建时会自动生成）。**注意：不要修改 app_localizations 的 dart 文件，这没有作用，该文件是自动生成的！！**（手改后 `flutter analyze` 可能一时能过，但下次构建 gen-l10n 重新生成就会覆盖！）
 3. `lib/screens/settings_screen.dart` 的 `_getSettingTitle` switch 加 case。注意：该 switch 是手写的 key 到 getter 映射，漏加会显示未翻译键名。AI 需要特别注意。
 
 ### 其他协作
@@ -72,6 +72,21 @@ TouchFish Server 的源码位于 [TouchFishServer](https://github.com/2044-space
 4. **不要覆写 `inputDecorationTheme` 的 border。**
 5. 下面这些默认值影响全站几何尺寸：`iconTheme`、`listTileTheme.contentPadding` / `minVerticalPadding`、`dividerTheme.space`、`dialogTheme.insetPadding`、`progressIndicatorTheme.linearMinHeight`、`chipTheme.padding`，**不要随意修改**。
 6. 表面层级方向必须一致卡片用 `surfaceContainerLow`（比页面略深），浮层用 `surfaceContainerLowest` + `elevation: 3`（比卡片浅）。用户自定义配色使用 `main.dart` 的 `_applyCustomColors`，不能让 `surfaceContainer` 正好等于页面色，否则会相当于隐形找不着。
+
+### 背景图与透明层次
+
+背景图（`AppState.hasBackgroundImage`）开启时进入"透明表面"模式：`TFTheme.build(transparentSurfaces: true)` 把 `scaffoldBackgroundColor` 置为 `Colors.transparent`，背景图由 `main.dart` 的 `MaterialApp.builder` 在路由之外绘制（模糊 / 外扩 / 遮罩参数来自设置 `backgroundImageBlur` / `backgroundImageScale` / `backgroundImageDim`）。此时：
+
+1. **不要在页面里写死不透明的 `Scaffold.backgroundColor` 或全屏实色 Container**，会直接盖掉背景图。让 Scaffold 继承主题即可。
+2. **`transitionsBuilder` 返回的组件是常驻的，不只是动画期间。** 在里面放实色 `ColoredBox` 会导致动画结束后背景图也透不出来！
+3. Flutter 内置转场 `FadeForwardsPageTransitionsBuilder` / `ZoomPageTransitionsBuilder` 默认在转场期间给下层铺 `ColorScheme.surface` 实色衬底（`backgroundColor` 参数）。背景图模式下要传 `Colors.transparent`（已在 `app_theme.dart` 处理）。
+4. **`CustomTransitionPage(opaque: false)` 会让下层路由永久继续绘制。** 透明页面会把下面垫着的路由内容透出来！除非确实想让下层一直可见，页面路由一律 `opaque: true`！转场期间 Flutter 会自动绘制下层，动画结束自动剥离。
+5. 动画结束后透明度突然跳变几乎都是同一类 bug：动画期间铺了实色，结束时撤掉。背景图模式下动画应全程保持透明，或让实色随动画淡出。所以自己查一遍再说
+6. 全屏级别的大表面（整块 Card、骨架屏色块、大顶条）在背景图模式下要么不透明度封顶（`cardTheme` 已封顶 0.75，骨架屏已半透明化），要么显式改半透明；否则大片"完全不透"与小片"全透"对比强烈。
+
+### 设置页行样式
+
+设置页里手写的设置行（非 ListTile 的 Card 行）标题用 `textTheme.bodyLarge`，与 ListTile 行一致。**不要用 `titleMedium`**！！！！！！！！！！！！
 
 ### Provider 与缓存
 
