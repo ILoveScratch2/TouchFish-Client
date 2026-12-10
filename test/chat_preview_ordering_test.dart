@@ -76,4 +76,31 @@ void main() {
 
     expect(previewOf(chatData, 'U3'), 'm51');
   });
+
+  test('history page merge advances the preview', () async {
+    final chatData = ChatDataService.instance;
+    // 本设备只收到 A、B 的推送
+    chatData.deliverIncomingMessage('U4', message(1));
+    chatData.deliverIncomingMessage('U4', message(2));
+    expect(previewOf(chatData, 'U4'), 'm2');
+
+    // 进入聊天时从服务端历史页拿到 A~D（C、D 从未推送过）
+    final page = await chatData.refreshFirstPage(
+      'U4',
+      loadServer: () async => [
+        message(4),
+        message(3),
+        message(2),
+        message(1),
+      ],
+      loadLocal: () async => const [],
+      sameAccount: () => true,
+    );
+
+    expect(page.messages.length, 4);
+    final room = chatData.rooms.firstWhere((room) => room.id == 'U4');
+    expect(room.lastMessage, 'm4');
+    expect(room.lastMessageMid, 4);
+    expect(room.lastMessageTime, message(4).timestamp);
+  });
 }

@@ -193,12 +193,17 @@ class MessageSyncService extends ChangeNotifier {
     _lastSyncAt[roomId] = DateTime.now();
   }
 
-  /// 冷却期内的后台静默增量补拉：不显示指示器、失败静默，
-  /// 连续失败 [_maxSilentFailures] 次后暂时放弃，直到有缺口或距上次成功拉取超时。
-  Future<void> silentSyncRoom(String roomId) async {
+  /// 冷却期内的后台静默增量补拉：不显示指示器、失败静默
+  Future<void> silentSyncRoom(
+    String roomId, {
+    bool ignoreBackoff = false,
+  }) async {
     if (!isFullSyncRoom(roomId)) return;
     if (_syncingRooms.contains(roomId) || _latestSeq[roomId] == null) return;
-    if ((_silentFailures[roomId] ?? 0) >= _maxSilentFailures) return;
+    if (!ignoreBackoff &&
+        (_silentFailures[roomId] ?? 0) >= _maxSilentFailures) {
+      return;
+    }
     final ok = await _syncRoomIncremental(roomId, silent: true);
     if (ok) {
       _silentFailures.remove(roomId);

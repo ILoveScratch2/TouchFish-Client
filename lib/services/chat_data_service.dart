@@ -16,6 +16,7 @@ import '../utils/talker.dart';
 import '../models/settings_service.dart';
 import 'api/tf_api_client.dart';
 import 'app_notification_service.dart';
+import 'app_foreground_service.dart';
 import 'auth_state.dart';
 import 'chat_ws_service.dart';
 import 'local_message_store.dart';
@@ -126,6 +127,13 @@ class ChatDataService extends ChangeNotifier {
   int? _initializedUid;
   int _generation = 0;
   int _roomListGeneration = 0;
+
+  /// 前台巡检周期
+  static const Duration _patrolInterval = Duration(minutes: 5);
+  Timer? _patrolTimer;
+  bool _patrolInFlight = false;
+  bool _patrolLifecycleWatched = false;
+
   static const int _messagePageSize = 50;
   /// 服务端搜索单页条数（服务端上限 20）
   static const int _messageSearchPageSize = 20;
@@ -891,6 +899,7 @@ class ChatDataService extends ChangeNotifier {
     _wsSubscription = ChatWsService.instance.eventStream.listen(_onWsEvent);
     ChatWsService.instance.addListener(_onWsStateChanged);
     _startPendingSweep();
+    _watchPatrolLifecycle();
     await loadContactsAndRooms();
     await _restoreSyncBaselines();
   }
@@ -961,6 +970,10 @@ class ChatDataService extends ChangeNotifier {
     final generation = ++_generation;
     _pendingSweepTimer?.cancel();
     _pendingSweepTimer = null;
+    _stopPatrol();
+    // 登出后不再需要
+    AppForegroundService.instance.removeListener(_onAppForegroundChanged);
+    _patrolLifecycleWatched = false;
     _roomPreferenceWrites.clear();
     await _wsSubscription?.cancel();
     if (_generation != generation) return;
@@ -1066,6 +1079,27 @@ class ChatDataService extends ChangeNotifier {
     if (serverTime == null) return localTime == null;
     if (localTime == null) return true;
     return !serverTime.isBefore(localTime);
+  }
+
+  /// 用消息缓存的最新一条可见消息校正房间概览
+  bool _advancePreviewFromCache(String roomId) {
+    final roomIndex = _rooms.indexWhere((room) => room.id == roomId);
+    if (roomIndex < 0) return false;
+    final cached = _messageCache[roomId];
+    if (cached == null || cached.isEmpty) return false;
+    final tail = cached.last;
+    // 撤回墓碑 / 事件行不参与预览
+    if (tail.isDeleted || tail.contentType == 'event') return false;
+    final room = _rooms[roomIndex];
+    if (!_shouldAdvanceRoomPreview(room, tail)) return false;
+    _rooms[roomIndex] = room.copyWith(
+      lastMessage: tail.text,
+      lastMessageTime: tail.timestamp,
+      lastMessageMid: tail.mid,
+      lastMessageType: tail.type,
+      lastMessageFileName: tail.media?.fileName,
+    );
+    return true;
   }
 
   static List<ChatMessage> _tail(List<ChatMessage> list, int count) =>
@@ -1300,6 +1334,89 @@ class ChatDataService extends ChangeNotifier {
         notifyListeners();
       }
     }
+  }
+
+  /// 前后台切换时启停巡检；回到前台立即补一次（这时最可能是"刚漏了消息"）。
+  void _watchPatrolLifecycle() {
+    if (_patrolLifecycleWatched) return;
+    _patrolLifecycleWatched = true;
+    AppForegroundService.instance.addListener(_onAppForegroundChanged);
+    _syncPatrolTimer();
+  }
+
+  void _onAppForegroundChanged() {
+    _syncPatrolTimer();
+    if (AppForegroundService.instance.isForeground) {
+      unawaited(patrolSync());
+    }
+  }
+
+  void _syncPatrolTimer() {
+    if (!AppForegroundService.instance.isForeground) {
+      _stopPatrol();
+      return;
+    }
+    _patrolTimer ??= Timer.periodic(
+      _patrolInterval,
+      (_) => unawaited(patrolSync()),
+    );
+  }
+
+  void _stopPatrol() {
+    _patrolTimer?.cancel();
+    _patrolTimer = null;
+  }
+
+  /// 轻量巡检
+  Future<void> patrolSync() async {
+    if (_patrolInFlight) return;
+    final uid = AuthState.instance.uid;
+    if (uid == null || !AuthState.instance.isLoggedIn) return;
+    if (!AppForegroundService.instance.isForeground) return;
+    _patrolInFlight = true;
+    final generation = _generation;
+    try {
+      await loadContactsAndRooms();
+      if (_generation != generation || AuthState.instance.uid != uid) return;
+      final syncService = MessageSyncService.instance;
+      final lagging = collectLaggingRooms(
+        rooms: _rooms,
+        isFullSync: syncService.isFullSyncRoom,
+        cursorOf: syncService.lastSeqOf,
+      );
+      for (final roomId in lagging) {
+        if (_generation != generation || AuthState.instance.uid != uid) return;
+        await syncService.silentSyncRoom(roomId, ignoreBackoff: true);
+      }
+      if (lagging.isNotEmpty) {
+        talker.info(
+          'ChatDataService patrol: filled ${lagging.length} lagging rooms',
+        );
+      }
+    } catch (e) {
+      talker.warning('ChatDataService patrol failed: $e');
+    } finally {
+      _patrolInFlight = false;
+    }
+  }
+
+  /// 巡检需要补拉的房间
+  @visibleForTesting
+  static List<String> collectLaggingRooms({
+    required Iterable<ChatRoom> rooms,
+    required bool Function(String roomId) isFullSync,
+    required int? Function(String roomId) cursorOf,
+  }) {
+    final lagging = <String>[];
+    for (final room in rooms) {
+      if (!isFullSync(room.id)) continue;
+      final serverSeq = room.serverLastSeq;
+      if (serverSeq == null || serverSeq <= 0) continue;
+      final cursor = cursorOf(room.id);
+      if (cursor == null || cursor >= serverSeq) continue;
+      lagging.add(room.id);
+    }
+    return lagging;
   }
 
   void _onMessageAck(
@@ -1898,6 +2015,10 @@ class ChatDataService extends ChangeNotifier {
         listChanged = true;
       }
       if (listChanged) _notifyRoom(roomId);
+      if (_advancePreviewFromCache(roomId)) {
+        _sortRooms();
+        notifyListeners();
+      }
       return;
     }
 
@@ -2713,6 +2834,7 @@ class ChatDataService extends ChangeNotifier {
       if (merged.isNotEmpty) {
         _messageCache[roomId] = RoomMessageHistory(merged);
         _indexMessages(roomId, merged);
+        if (_advancePreviewFromCache(roomId)) _sortRooms();
       }
       final saved = _localStore.saveMessages(roomId, persist);
       _notifyRoom(roomId);
@@ -2878,6 +3000,7 @@ class ChatDataService extends ChangeNotifier {
 
   @override
   void dispose() {
+    _stopPatrol();
     _wsSubscription?.cancel();
     _ackErrorController.close();
     super.dispose();
