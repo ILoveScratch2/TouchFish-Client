@@ -2767,6 +2767,12 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get taskOverlayCollapse => 'Hide transfer bar';
+
+  @override
+  String get taskOverlayExpand => 'Open transfer details';
+
+  @override
   String chatUploadingProgress(String percent) {
     return 'Uploading $percent';
   }

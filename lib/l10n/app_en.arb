@@ -997,6 +997,8 @@
   "taskFailedHint": "Transfer failed. Check your connection and try again.",
   "taskMoreCount": "+{count} more",
   "@taskMoreCount": {"placeholders": {"count": {"type": "int"}}},
+  "taskOverlayCollapse": "Hide transfer bar",
+  "taskOverlayExpand": "Open transfer details",
   "chatUploadingProgress": "Uploading {percent}",
   "@chatUploadingProgress": {"placeholders": {"percent": {"type": "String"}}},
   "chatInstantUploadProgress": "Checking instant upload...",

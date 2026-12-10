@@ -2634,6 +2634,12 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get taskOverlayCollapse => '收起传输浮窗';
+
+  @override
+  String get taskOverlayExpand => '打开传输详情';
+
+  @override
   String chatUploadingProgress(String percent) {
     return '上传中 $percent';
   }

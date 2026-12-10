@@ -81,6 +81,7 @@ String _statusLabel(AppLocalizations l10n, FileTask t) {
 class _TaskOverlayState extends ConsumerState<TaskOverlay> {
   Timer? _pruneTimer;
   bool _sheetOpen = false;
+  bool _collapsed = false;
 
   @override
   void initState() {
@@ -106,6 +107,13 @@ class _TaskOverlayState extends ConsumerState<TaskOverlay> {
     });
 
     final topInset = MediaQuery.paddingOf(context).top + 8;
+
+    // 任务全部结束后复位收起状态，下一批传输照常显示浮窗
+    if (active.isEmpty && _collapsed) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _collapsed) setState(() => _collapsed = false);
+      });
+    }
 
     return Positioned(
       top: topInset,
@@ -135,22 +143,44 @@ class _TaskOverlayState extends ConsumerState<TaskOverlay> {
         child: active.isEmpty
             ? const SizedBox.shrink(key: ValueKey('task-overlay-hidden'))
             : Align(
-                key: const ValueKey('task-overlay-visible'),
+                key: ValueKey(
+                  _collapsed
+                      ? 'task-overlay-collapsed'
+                      : 'task-overlay-visible',
+                ),
                 alignment: Alignment.topCenter,
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 480),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 12),
-                    child: _TaskOverlayPill(
-                      task: active.first,
-                      totalCount: active.length,
-                      onTap: _showDetails,
-                    ),
+                    child: _collapsed
+                        ? _TaskRestoreChip(
+                            count: active.length,
+                            uploading: active.first.type == FileTaskType.upload,
+                            onTap: _expand,
+                          )
+                        : _TaskOverlayPill(
+                            task: active.first,
+                            totalCount: active.length,
+                            onTap: _showDetails,
+                            onExpand: _showDetails,
+                            onCollapse: _collapse,
+                          ),
                   ),
                 ),
               ),
       ),
     );
+  }
+
+  void _collapse() {
+    if (_collapsed) return;
+    setState(() => _collapsed = true);
+  }
+
+  void _expand() {
+    if (!_collapsed) return;
+    setState(() => _collapsed = false);
   }
 
   Future<void> _showDetails() async {
@@ -177,10 +207,18 @@ class _TaskOverlayPill extends ConsumerWidget {
   final int totalCount;
   final VoidCallback onTap;
 
+  /// 展开详情
+  final VoidCallback onExpand;
+
+  /// 收起浮窗
+  final VoidCallback onCollapse;
+
   const _TaskOverlayPill({
     required this.task,
     required this.totalCount,
     required this.onTap,
+    required this.onExpand,
+    required this.onCollapse,
   });
 
   @override
@@ -235,11 +273,17 @@ class _TaskOverlayPill extends ConsumerWidget {
                         fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
-                    const SizedBox(width: 2),
-                    Icon(
-                      Symbols.expand_less,
-                      size: 18,
-                      color: scheme.onSurfaceVariant,
+                    const SizedBox(width: 4),
+                    // 此前只有装饰用的图标，
+                    _PillIconButton(
+                      icon: Symbols.expand_less,
+                      tooltip: l10n.taskOverlayExpand,
+                      onPressed: onExpand,
+                    ),
+                    _PillIconButton(
+                      icon: Symbols.remove,
+                      tooltip: l10n.taskOverlayCollapse,
+                      onPressed: onCollapse,
                     ),
                   ],
                 ),
@@ -277,6 +321,106 @@ class _TaskOverlayPill extends ConsumerWidget {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 收起后的替代
+class _TaskRestoreChip extends StatelessWidget {
+  final int count;
+  final bool uploading;
+  final VoidCallback onTap;
+
+  const _TaskRestoreChip({
+    required this.count,
+    required this.uploading,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context)!;
+    return Align(
+      alignment: Alignment.topCenter,
+      child: Semantics(
+        button: true,
+        label: l10n.taskSheetTitle,
+        child: Material(
+          color: scheme.surfaceContainerHigh,
+          elevation: 3,
+          shadowColor: Colors.black.withValues(alpha: 0.25),
+          shape: const StadiumBorder(),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    uploading ? Symbols.upload : Symbols.download,
+                    size: 16,
+                    color: scheme.primary,
+                  ),
+                  if (count > 1) ...[
+                    const SizedBox(width: 6),
+                    Text(
+                      '$count',
+                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                        color: scheme.primary,
+                        fontWeight: FontWeight.w800,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ],
+                  const SizedBox(width: 4),
+                  Icon(
+                    Symbols.keyboard_arrow_down,
+                    size: 16,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 浮窗尾部的小图标按钮
+class _PillIconButton extends StatelessWidget {
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onPressed;
+
+  const _PillIconButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      button: true,
+      label: tooltip,
+      child: IconButton(
+        onPressed: onPressed,
+        icon: Icon(icon, size: 18),
+        color: scheme.onSurfaceVariant,
+        padding: EdgeInsets.zero,
+        visualDensity: VisualDensity.compact,
+        style: IconButton.styleFrom(
+          minimumSize: const Size(28, 28),
+          maximumSize: const Size(28, 28),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         ),
       ),
     );

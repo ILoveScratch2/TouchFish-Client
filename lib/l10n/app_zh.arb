@@ -983,6 +983,8 @@
   "taskStatusFailed": "失败",
   "taskFailedHint": "传输失败，请检查网络后重试",
   "taskMoreCount": "另有 {count} 项",
+  "taskOverlayCollapse": "收起传输浮窗",
+  "taskOverlayExpand": "打开传输详情",
   "chatUploadingProgress": "上传中 {percent}",
   "chatInstantUploadProgress": "秒传检查中...",
   "forumAttachments": "附件",

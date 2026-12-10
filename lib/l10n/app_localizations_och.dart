@@ -2630,6 +2630,12 @@ class AppLocalizationsOch extends AppLocalizations {
   }
 
   @override
+  String get taskOverlayCollapse => '收埋傳輸浮窗';
+
+  @override
+  String get taskOverlayExpand => '打開傳輸詳情';
+
+  @override
   String chatUploadingProgress(String percent) {
     return '上傳中 $percent';
   }

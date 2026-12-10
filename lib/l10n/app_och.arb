@@ -978,6 +978,8 @@
   "taskStatusFailed": "敗矣",
   "taskFailedHint": "傳輸失敗，檢查下網絡再試",
   "taskMoreCount": "另有 {count} 項",
+  "taskOverlayCollapse": "收埋傳輸浮窗",
+  "taskOverlayExpand": "打開傳輸詳情",
   "chatUploadingProgress": "上傳中 {percent}",
   "chatInstantUploadProgress": "秒傳查驗中……",
   "forumAttachments": "附件",

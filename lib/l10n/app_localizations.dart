@@ -5122,6 +5122,18 @@ abstract class AppLocalizations {
   /// **'+{count} more'**
   String taskMoreCount(int count);
 
+  /// No description provided for @taskOverlayCollapse.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide transfer bar'**
+  String get taskOverlayCollapse;
+
+  /// No description provided for @taskOverlayExpand.
+  ///
+  /// In en, this message translates to:
+  /// **'Open transfer details'**
+  String get taskOverlayExpand;
+
   /// No description provided for @chatUploadingProgress.
   ///
   /// In en, this message translates to:
