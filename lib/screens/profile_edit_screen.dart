@@ -13,6 +13,7 @@ import '../services/api/tf_api_client.dart';
 import '../services/snackbar_service.dart';
 import '../widgets/account/profile_picture.dart';
 import '../widgets/ui/loading_indicator.dart';
+import '../widgets/ui/page_backdrop.dart';
 import '../utils/talker.dart';
 
 class ProfileEditScreen extends StatefulWidget {
@@ -224,8 +225,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
       }
 
       // 隐私开关：已读状态 / 在线状态
-      final readStatusChanged =
-          _showReadStatus != _currentUser!.showReadStatus;
+      final readStatusChanged = _showReadStatus != _currentUser!.showReadStatus;
       final onlineStatusChanged =
           _showOnlineStatus != _currentUser!.showOnlineStatus;
       if (readStatusChanged || onlineStatusChanged) {
@@ -267,8 +267,9 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
       await AuthState.instance.refreshProfile();
 
       if (!mounted) return;
-      TouchFishSnackbarService.instance
-          .show(allOk ? l10n.profileEditUpdated : l10n.profileEditSaveFailed);
+      TouchFishSnackbarService.instance.show(
+        allOk ? l10n.profileEditUpdated : l10n.profileEditSaveFailed,
+      );
       if (allOk && mounted) context.pop();
     } catch (e) {
       talker.error('_saveProfile failed', e);
@@ -321,211 +322,217 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
       return const Scaffold(body: LoadingIndicator());
     }
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.profileEditTitle),
-        leading: IconButton(
-          icon: const Icon(Icons.close),
-          onPressed: () => context.pop(),
+    return TFPageBackdrop(
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(l10n.profileEditTitle),
+          leading: IconButton(
+            icon: const Icon(Icons.close),
+            onPressed: () => context.pop(),
+          ),
         ),
-      ),
-      body: SingleChildScrollView(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.of(context).padding.bottom + 16,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Avatar Section
-            Center(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 32),
-                child: GestureDetector(
-                  onTap: _selectAvatar,
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      Container(
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: colorScheme.outline.withValues(alpha: 0.2),
-                            width: 3,
-                          ),
-                        ),
-                        child: _selectedAvatar != null
-                            ? CircleAvatar(
-                                radius: 60,
-                                backgroundImage:
-                                    kIsWeb && _selectedAvatar!.bytes != null
-                                    ? MemoryImage(_selectedAvatar!.bytes!)
-                                    : (_selectedAvatar!.path != null
-                                          ? FileImage(
-                                                  File(_selectedAvatar!.path!),
-                                                )
-                                                as ImageProvider
-                                          : null),
-                              )
-                            : ProfilePictureWidget(
-                                avatarUrl: _currentUser!.avatar,
-                                radius: 60,
-                              ),
-                      ),
-                      Positioned(
-                        right: 0,
-                        bottom: 0,
-                        child: Container(
+        body: SingleChildScrollView(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.of(context).padding.bottom + 16,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Avatar Section
+              Center(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 32),
+                  child: GestureDetector(
+                    onTap: _selectAvatar,
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        Container(
                           decoration: BoxDecoration(
-                            color: colorScheme.primaryContainer,
                             shape: BoxShape.circle,
                             border: Border.all(
-                              color: colorScheme.surface,
+                              color: colorScheme.outline.withValues(alpha: 0.2),
                               width: 3,
                             ),
                           ),
-                          padding: const EdgeInsets.all(10),
-                          child: Icon(
-                            Symbols.edit,
-                            size: 20,
-                            color: colorScheme.onPrimaryContainer,
+                          child: _selectedAvatar != null
+                              ? CircleAvatar(
+                                  radius: 60,
+                                  backgroundImage:
+                                      kIsWeb && _selectedAvatar!.bytes != null
+                                      ? MemoryImage(_selectedAvatar!.bytes!)
+                                      : (_selectedAvatar!.path != null
+                                            ? FileImage(
+                                                    File(
+                                                      _selectedAvatar!.path!,
+                                                    ),
+                                                  )
+                                                  as ImageProvider
+                                            : null),
+                                )
+                              : ProfilePictureWidget(
+                                  avatarUrl: _currentUser!.avatar,
+                                  radius: 60,
+                                ),
+                        ),
+                        Positioned(
+                          right: 0,
+                          bottom: 0,
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: colorScheme.primaryContainer,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: colorScheme.surface,
+                                width: 3,
+                              ),
+                            ),
+                            padding: const EdgeInsets.all(10),
+                            child: Icon(
+                              Symbols.edit,
+                              size: 20,
+                              color: colorScheme.onPrimaryContainer,
+                            ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
 
-            // Basic Info Section
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    l10n.profileEditBasicInfo,
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-
-                  // Username (readonly)
-                  TextFormField(
-                    decoration: InputDecoration(
-                      labelText: l10n.profileEditUsername,
-                      helperText: l10n.profileEditUsernameCannotChange,
-                      prefixIcon: const Icon(Symbols.person),
-                      prefixText: '@',
-                    ),
-                    initialValue: _currentUser!.username,
-                    readOnly: true,
-                  ),
-
-                  const SizedBox(height: 16),
-
-                  // Email
-                  TextField(
-                    decoration: InputDecoration(
-                      labelText: l10n.profileEditEmail,
-                      prefixIcon: const Icon(Symbols.email),
-                    ),
-                    controller: _emailController,
-                    keyboardType: TextInputType.emailAddress,
-                  ),
-
-                  const SizedBox(height: 8),
-
-                  // 邮箱是否公开
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(l10n.accountPublicEmailTitle),
-                    subtitle: Text(l10n.accountPublicEmailDesc),
-                    value: _publicEmail,
-                    onChanged: (value) =>
-                        setState(() => _publicEmail = value),
-                  ),
-
-                  // 是否展示已读状态
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(l10n.accountReadStatusTitle),
-                    subtitle: Text(l10n.accountReadStatusDesc),
-                    value: _showReadStatus,
-                    onChanged: (value) =>
-                        setState(() => _showReadStatus = value),
-                  ),
-
-                  // 是否展示在线状态
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(l10n.accountOnlineStatusTitle),
-                    subtitle: Text(l10n.accountOnlineStatusDesc),
-                    value: _showOnlineStatus,
-                    onChanged: (value) =>
-                        setState(() => _showOnlineStatus = value),
-                  ),
-
-                  const SizedBox(height: 8),
-
-                  // Bio / Personal Sign
-                  TextField(
-                    decoration: InputDecoration(
-                      labelText: l10n.profileEditBio,
-                      hintText: l10n.profileEditBioPlaceholder,
-                      prefixIcon: const Icon(Symbols.chat_bubble),
-                    ),
-                    controller: _bioController,
-                  ),
-
-                  const SizedBox(height: 16),
-
-                  // Introduction
-                  TextField(
-                    decoration: InputDecoration(
-                      labelText: l10n.profileEditIntroduction,
-                      hintText: l10n.profileEditIntroductionPlaceholder,
-                      prefixIcon: const Icon(Symbols.article),
-                      alignLabelWithHint: true,
-                    ),
-                    controller: _introductionController,
-                    maxLines: 6,
-                  ),
-
-                  const SizedBox(height: 16),
-
-                  // Change password
-                  OutlinedButton.icon(
-                    onPressed: () => context.push(AppRoutes.changePassword),
-                    icon: const Icon(Symbols.password),
-                    label: Text(l10n.changePasswordTitle),
-                  ),
-
-                  const SizedBox(height: 24),
-
-                  // Save Button
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton.icon(
-                      onPressed: _isSubmitting ? null : _saveProfile,
-                      icon: _isSubmitting
-                          ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Symbols.save),
-                      label: Text(l10n.profileEditSaveChanges),
-                      style: FilledButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 16),
+              // Basic Info Section
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l10n.profileEditBasicInfo,
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.bold,
                       ),
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 16),
+
+                    // Username (readonly)
+                    TextFormField(
+                      decoration: InputDecoration(
+                        labelText: l10n.profileEditUsername,
+                        helperText: l10n.profileEditUsernameCannotChange,
+                        prefixIcon: const Icon(Symbols.person),
+                        prefixText: '@',
+                      ),
+                      initialValue: _currentUser!.username,
+                      readOnly: true,
+                    ),
+
+                    const SizedBox(height: 16),
+
+                    // Email
+                    TextField(
+                      decoration: InputDecoration(
+                        labelText: l10n.profileEditEmail,
+                        prefixIcon: const Icon(Symbols.email),
+                      ),
+                      controller: _emailController,
+                      keyboardType: TextInputType.emailAddress,
+                    ),
+
+                    const SizedBox(height: 8),
+
+                    // 邮箱是否公开
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(l10n.accountPublicEmailTitle),
+                      subtitle: Text(l10n.accountPublicEmailDesc),
+                      value: _publicEmail,
+                      onChanged: (value) =>
+                          setState(() => _publicEmail = value),
+                    ),
+
+                    // 是否展示已读状态
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(l10n.accountReadStatusTitle),
+                      subtitle: Text(l10n.accountReadStatusDesc),
+                      value: _showReadStatus,
+                      onChanged: (value) =>
+                          setState(() => _showReadStatus = value),
+                    ),
+
+                    // 是否展示在线状态
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(l10n.accountOnlineStatusTitle),
+                      subtitle: Text(l10n.accountOnlineStatusDesc),
+                      value: _showOnlineStatus,
+                      onChanged: (value) =>
+                          setState(() => _showOnlineStatus = value),
+                    ),
+
+                    const SizedBox(height: 8),
+
+                    // Bio / Personal Sign
+                    TextField(
+                      decoration: InputDecoration(
+                        labelText: l10n.profileEditBio,
+                        hintText: l10n.profileEditBioPlaceholder,
+                        prefixIcon: const Icon(Symbols.chat_bubble),
+                      ),
+                      controller: _bioController,
+                    ),
+
+                    const SizedBox(height: 16),
+
+                    // Introduction
+                    TextField(
+                      decoration: InputDecoration(
+                        labelText: l10n.profileEditIntroduction,
+                        hintText: l10n.profileEditIntroductionPlaceholder,
+                        prefixIcon: const Icon(Symbols.article),
+                        alignLabelWithHint: true,
+                      ),
+                      controller: _introductionController,
+                      maxLines: 6,
+                    ),
+
+                    const SizedBox(height: 16),
+
+                    // Change password
+                    OutlinedButton.icon(
+                      onPressed: () => context.push(AppRoutes.changePassword),
+                      icon: const Icon(Symbols.password),
+                      label: Text(l10n.changePasswordTitle),
+                    ),
+
+                    const SizedBox(height: 24),
+
+                    // Save Button
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        onPressed: _isSubmitting ? null : _saveProfile,
+                        icon: _isSubmitting
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Symbols.save),
+                        label: Text(l10n.profileEditSaveChanges),
+                        style: FilledButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
