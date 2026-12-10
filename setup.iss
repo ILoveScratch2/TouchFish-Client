@@ -1,6 +1,6 @@
 ; ==================================================
-#define AppVersion "0.5.1"
-#define BuildNumber "51"
+#define AppVersion "0.5.2"
+#define BuildNumber "52"
 ; ==================================================
 
 #define FullVersion AppVersion + "." + BuildNumber
