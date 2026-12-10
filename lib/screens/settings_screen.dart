@@ -20,6 +20,7 @@ import '../utils/talker.dart';
 import '../utils/wide_screen_helper.dart';
 import '../widgets/app_alert_dialog.dart';
 import '../widgets/local_storage_settings.dart';
+import '../widgets/ui/page_backdrop.dart';
 import '../widgets/update_info_card.dart';
 import '../widgets/permission_status_panel.dart';
 import '../services/media_proxy_service.dart';
@@ -327,7 +328,7 @@ class _SettingsScreenState extends State<SettingsScreen>
       }
       return true;
     }).toList();
-    return ListView.builder(
+    final content = ListView.builder(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
       itemCount: visibleItems.length + 1,
       itemBuilder: (context, index) {
@@ -345,6 +346,9 @@ class _SettingsScreenState extends State<SettingsScreen>
         return _buildSettingItem(context, visibleItems[index - 1]);
       },
     );
+
+    if (category != SettingCategory.storage) return content;
+    return TFPageBackdrop(child: content);
   }
 
   Widget _buildSettingItem(BuildContext context, SettingItem item) {

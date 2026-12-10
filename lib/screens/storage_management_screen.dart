@@ -15,6 +15,7 @@ import '../widgets/sheet_scaffold.dart';
 import '../widgets/ui/empty_state.dart';
 import '../widgets/ui/error_state.dart';
 import '../widgets/ui/loading_indicator.dart';
+import '../widgets/ui/page_backdrop.dart';
 import '../theme/tokens.dart';
 
 /// 存储页的失败类型
@@ -103,9 +104,7 @@ class _StorageManagementScreenState extends State<StorageManagementScreen> {
     if (bytes == null) {
       if (!mounted) return;
       final l10n = AppLocalizations.of(context)!;
-      TouchFishSnackbarService.instance.show(
-        l10n.storageCouldNotReadFile,
-      );
+      TouchFishSnackbarService.instance.show(l10n.storageCouldNotReadFile);
       return;
     }
 
@@ -142,14 +141,10 @@ class _StorageManagementScreenState extends State<StorageManagementScreen> {
       if (!mounted) return;
       final l10n = AppLocalizations.of(context)!;
       if (hash != null) {
-        TouchFishSnackbarService.instance.show(
-          l10n.storageUploaded(file.name),
-        );
+        TouchFishSnackbarService.instance.show(l10n.storageUploaded(file.name));
         await _loadData();
       } else {
-        TouchFishSnackbarService.instance.show(
-          l10n.storageUploadFailed,
-        );
+        TouchFishSnackbarService.instance.show(l10n.storageUploadFailed);
       }
     } catch (e, stack) {
       talker.error('Storage upload failed', e, stack);
@@ -188,14 +183,10 @@ class _StorageManagementScreenState extends State<StorageManagementScreen> {
     final ok = await TfApiClient.instance.deleteFile(uid, password, hash);
     if (!mounted) return;
     if (ok) {
-      TouchFishSnackbarService.instance.show(
-        l10n.storageDeleted(fileName),
-      );
+      TouchFishSnackbarService.instance.show(l10n.storageDeleted(fileName));
       await _loadData();
     } else {
-      TouchFishSnackbarService.instance.show(
-        l10n.storageDeleteFailed,
-      );
+      TouchFishSnackbarService.instance.show(l10n.storageDeleteFailed);
     }
   }
 
@@ -262,37 +253,39 @@ class _StorageManagementScreenState extends State<StorageManagementScreen> {
     final l10n = AppLocalizations.of(context)!;
     final colorScheme = Theme.of(context).colorScheme;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          _uploadProgress == null
-              ? l10n.storageTitle
-              : '${l10n.storageTitle} · ${(_uploadProgress! * 100).round()}%',
-        ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.upload_file),
-            tooltip: l10n.storageUploadFile,
-            onPressed: _isUploading ? null : _uploadFile,
+    return TFPageBackdrop(
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(
+            _uploadProgress == null
+                ? l10n.storageTitle
+                : '${l10n.storageTitle} · ${(_uploadProgress! * 100).round()}%',
           ),
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            tooltip: l10n.storageRefresh,
-            onPressed: _isLoading ? null : _loadData,
-          ),
-        ],
-        // 上传进度条
-        bottom: _uploadProgress == null
-            ? null
-            : PreferredSize(
-                preferredSize: const Size.fromHeight(3),
-                child: LinearProgressIndicator(
-                  value: _uploadProgress,
-                  minHeight: 3,
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.upload_file),
+              tooltip: l10n.storageUploadFile,
+              onPressed: _isUploading ? null : _uploadFile,
+            ),
+            IconButton(
+              icon: const Icon(Icons.refresh),
+              tooltip: l10n.storageRefresh,
+              onPressed: _isLoading ? null : _loadData,
+            ),
+          ],
+          // 上传进度条
+          bottom: _uploadProgress == null
+              ? null
+              : PreferredSize(
+                  preferredSize: const Size.fromHeight(3),
+                  child: LinearProgressIndicator(
+                    value: _uploadProgress,
+                    minHeight: 3,
+                  ),
                 ),
-              ),
+        ),
+        body: _buildBody(l10n, colorScheme),
       ),
-      body: _buildBody(l10n, colorScheme),
     );
   }
 
@@ -334,7 +327,9 @@ class _StorageManagementScreenState extends State<StorageManagementScreen> {
 
     return Container(
       padding: const EdgeInsets.all(16),
-      color: colorScheme.surfaceContainerLow,
+      // 叠加层之上再压一块纯色会变成一块不透明补丁；
+      // 背景图模式下把它压成半透明，露出下层玻璃。
+      color: tfGlassFill(colorScheme.surfaceContainerLow, alpha: 0.45),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -518,4 +513,3 @@ class _StorageManagementScreenState extends State<StorageManagementScreen> {
     );
   }
 }
-

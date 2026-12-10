@@ -12,6 +12,7 @@ import '../widgets/account/signature_editor.dart';
 import '../routes/app_routes.dart';
 import '../services/auth_state.dart';
 import '../services/api/tf_api_client.dart';
+import '../models/app_state.dart';
 import '../services/notification_service.dart';
 import '../services/ticket_inbox_service.dart';
 import '../services/snackbar_service.dart';
@@ -185,7 +186,8 @@ class _AccountScreenState extends State<AccountScreen> {
                   const InboxSummaryCard(),
                   const AccountFriendsSection(),
                   _buildMenuItems(context),
-                  const Divider(height: 1),
+                  if (!AppState.instance.hasBackgroundImage)
+                    const Divider(height: 1),
                   _buildAdditionalOptions(context),
                   _buildLogoutButton(context),
                 ],
@@ -450,6 +452,15 @@ class _AccountScreenState extends State<AccountScreen> {
     );
   }
 
+  Widget _menuSurface(BuildContext context, List<Widget> children) {
+    final column = Column(children: children);
+    if (!AppState.instance.hasBackgroundImage) return column;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      child: Card(clipBehavior: Clip.antiAlias, child: column),
+    );
+  }
+
   Widget _buildMenuItems(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
 
@@ -573,7 +584,7 @@ class _AccountScreenState extends State<AccountScreen> {
       ),
     ];
 
-    return Column(children: menuItems);
+    return _menuSurface(context, menuItems);
   }
 
   Widget _buildAdditionalOptions(BuildContext context) {
@@ -582,28 +593,30 @@ class _AccountScreenState extends State<AccountScreen> {
     return Column(
       children: [
         const SizedBox(height: 8),
-        ListTile(
-          leading: const Icon(Symbols.info),
-          trailing: const Icon(Symbols.chevron_right),
-          contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-          dense: true,
-          title: Text(l10n.accountAbout),
-          onTap: () => context.push(AppRoutes.about),
-        ),
-        ListTile(
-          leading: const Icon(Symbols.bug_report),
-          trailing: const Icon(Symbols.chevron_right),
-          contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-          title: Text(l10n.accountDebugOptions),
-          dense: true,
-          onTap: () {
-            Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (context) => const DebugOptionsScreen(),
-              ),
-            );
-          },
-        ),
+        _menuSurface(context, [
+          ListTile(
+            leading: const Icon(Symbols.info),
+            trailing: const Icon(Symbols.chevron_right),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+            dense: true,
+            title: Text(l10n.accountAbout),
+            onTap: () => context.push(AppRoutes.about),
+          ),
+          ListTile(
+            leading: const Icon(Symbols.bug_report),
+            trailing: const Icon(Symbols.chevron_right),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+            title: Text(l10n.accountDebugOptions),
+            dense: true,
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (context) => const DebugOptionsScreen(),
+                ),
+              );
+            },
+          ),
+        ]),
       ],
     );
   }
@@ -611,13 +624,15 @@ class _AccountScreenState extends State<AccountScreen> {
   Widget _buildLogoutButton(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
 
-    return ListTile(
-      leading: const Icon(Symbols.logout),
-      trailing: const Icon(Symbols.chevron_right),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-      title: Text(l10n.accountLogout),
-      dense: true,
-      onTap: _logout,
-    );
+    return _menuSurface(context, [
+      ListTile(
+        leading: const Icon(Symbols.logout),
+        trailing: const Icon(Symbols.chevron_right),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+        title: Text(l10n.accountLogout),
+        dense: true,
+        onTap: _logout,
+      ),
+    ]);
   }
 }

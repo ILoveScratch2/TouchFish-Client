@@ -17,6 +17,7 @@ import '../utils/talker.dart';
 import '../widgets/app_alert_dialog.dart';
 import '../widgets/stickers/sticker_image.dart';
 import '../widgets/ui/empty_state.dart';
+import '../widgets/ui/page_backdrop.dart';
 import '../widgets/ui/error_state.dart';
 import '../widgets/ui/loading_indicator.dart';
 
@@ -29,11 +30,11 @@ void _invalidateStickerPacks(BuildContext context) {
   ).invalidate(myStickerPacksProvider);
 }
 
-
 class StickerMarketplaceScreen extends StatefulWidget {
   const StickerMarketplaceScreen({super.key});
   @override
-  State<StickerMarketplaceScreen> createState() => _StickerMarketplaceScreenState();
+  State<StickerMarketplaceScreen> createState() =>
+      _StickerMarketplaceScreenState();
 }
 
 class _StickerMarketplaceScreenState extends State<StickerMarketplaceScreen>
@@ -101,7 +102,12 @@ class _StickerMarketplaceScreenState extends State<StickerMarketplaceScreen>
     final uid = AuthState.instance.uid;
     final password = AuthState.instance.password;
     if (uid == null || password == null) return;
-    await TfApiClient.instance.setStickerOwnership(uid, password, pack.id, owned);
+    await TfApiClient.instance.setStickerOwnership(
+      uid,
+      password,
+      pack.id,
+      owned,
+    );
     if (!mounted) return;
     _invalidateStickerPacks(context);
     await _load();
@@ -116,74 +122,78 @@ class _StickerMarketplaceScreenState extends State<StickerMarketplaceScreen>
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.stickerMarketTitle),
-        actions: [
-          IconButton(
-            tooltip: _order == 'usage'
-                ? l10n.stickerSortByDate
-                : l10n.stickerSortByUsage,
-            icon: Icon(_order == 'usage'
-                ? Symbols.local_fire_department
-                : Symbols.schedule),
-            onPressed: () {
-              setState(() => _order = _order == 'usage' ? 'date' : 'usage');
-              _load();
-            },
+    return TFPageBackdrop(
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(l10n.stickerMarketTitle),
+          actions: [
+            IconButton(
+              tooltip: _order == 'usage'
+                  ? l10n.stickerSortByDate
+                  : l10n.stickerSortByUsage,
+              icon: Icon(
+                _order == 'usage'
+                    ? Symbols.local_fire_department
+                    : Symbols.schedule,
+              ),
+              onPressed: () {
+                setState(() => _order = _order == 'usage' ? 'date' : 'usage');
+                _load();
+              },
+            ),
+          ],
+          bottom: TabBar(
+            controller: _tabs,
+            tabs: [
+              Tab(text: l10n.stickerMarketTab),
+              Tab(text: l10n.stickerOwnedTab),
+            ],
           ),
-        ],
-        bottom: TabBar(
-          controller: _tabs,
-          tabs: [
-            Tab(text: l10n.stickerMarketTab),
-            Tab(text: l10n.stickerOwnedTab),
+        ),
+        body: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: SearchBar(
+                controller: _search,
+                hintText: l10n.stickerSearchHint,
+                leading: const Padding(
+                  padding: EdgeInsets.only(left: 8),
+                  child: Icon(Symbols.search),
+                ),
+                trailing: <Widget>[
+                  if (_search.text.isNotEmpty)
+                    IconButton(
+                      icon: const Icon(Symbols.close),
+                      onPressed: () {
+                        _search.clear();
+                        _load();
+                      },
+                    ),
+                ],
+                onChanged: _onSearchChanged,
+                onSubmitted: (_) => _load(),
+              ),
+            ),
+            Expanded(
+              child: _loading
+                  ? const LoadingIndicator()
+                  : _loadFailed
+                  ? ErrorState(
+                      title: l10n.stickerLoadError,
+                      onRetry: _load,
+                      retryLabel: l10n.retry,
+                    )
+                  : TabBarView(
+                      controller: _tabs,
+                      children: [
+                        _buildMarketTab(cs, l10n),
+                        _buildOwnedTab(cs, l10n),
+                      ],
+                    ),
+            ),
           ],
         ),
-      ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: SearchBar(
-              controller: _search,
-              hintText: l10n.stickerSearchHint,
-              leading: const Padding(
-                padding: EdgeInsets.only(left: 8),
-                child: Icon(Symbols.search),
-              ),
-              trailing: <Widget>[
-                if (_search.text.isNotEmpty)
-                  IconButton(
-                    icon: const Icon(Symbols.close),
-                    onPressed: () {
-                      _search.clear();
-                      _load();
-                    },
-                  ),
-              ],
-              onChanged: _onSearchChanged,
-              onSubmitted: (_) => _load(),
-            ),
-          ),
-          Expanded(
-            child: _loading
-                ? const LoadingIndicator()
-                : _loadFailed
-                ? ErrorState(
-                    title: l10n.stickerLoadError,
-                    onRetry: _load,
-                    retryLabel: l10n.retry,
-                  )
-                : TabBarView(
-                    controller: _tabs,
-                    children: [
-                      _buildMarketTab(cs, l10n),
-                      _buildOwnedTab(cs, l10n),
-                    ],
-                  ),
-          ),
-        ],
       ),
     );
   }
@@ -229,10 +239,7 @@ class _StickerMarketplaceScreenState extends State<StickerMarketplaceScreen>
   Widget _buildOwnedTab(ColorScheme cs, AppLocalizations l10n) {
     if (_owned.isEmpty) {
       return _buildEmptyScrollable(
-        EmptyState(
-          icon: Symbols.bookmark,
-          title: l10n.stickerNoPacks,
-        ),
+        EmptyState(icon: Symbols.bookmark, title: l10n.stickerNoPacks),
       );
     }
     return RefreshIndicator(
@@ -279,7 +286,6 @@ class _StickerMarketplaceScreenState extends State<StickerMarketplaceScreen>
   }
 }
 
-
 class _MarketplacePackCard extends StatelessWidget {
   final StickerPack pack;
   final bool isOwned;
@@ -300,7 +306,7 @@ class _MarketplacePackCard extends StatelessWidget {
 
     return Card.filled(
       margin: const EdgeInsets.only(bottom: 12),
-      color: cs.surfaceContainer,
+      color: tfGlassFill(cs.surfaceContainer, alpha: 0.6),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -309,7 +315,7 @@ class _MarketplacePackCard extends StatelessWidget {
         children: [
           if (previews.isNotEmpty)
             Container(
-              color: cs.surfaceContainerHigh,
+              color: tfGlassFill(cs.surfaceContainerHigh, alpha: 0.5),
               padding: const EdgeInsets.all(12),
               height: 80,
               child: ListView.separated(
@@ -324,12 +330,18 @@ class _MarketplacePackCard extends StatelessWidget {
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(8),
                         child: ColoredBox(
-                          color: cs.surfaceContainerLow,
+                          color: tfGlassFill(
+                            cs.surfaceContainerLow,
+                            alpha: 0.7,
+                          ),
                           child: StickerImage(
                             hash: sticker.fileHash,
                             fileType: sticker.fileType,
-                            error: Icon(Icons.broken_image,
-                                size: 24, color: cs.onSurfaceVariant),
+                            error: Icon(
+                              Icons.broken_image,
+                              size: 24,
+                              color: cs.onSurfaceVariant,
+                            ),
                           ),
                         ),
                       ),
@@ -340,12 +352,13 @@ class _MarketplacePackCard extends StatelessWidget {
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(8),
                       child: ColoredBox(
-                        color: cs.surfaceContainerLow,
+                        color: tfGlassFill(cs.surfaceContainerLow, alpha: 0.7),
                         child: Center(
-                          child: Icon(Symbols.sticky_note_2,
-                              size: 20,
-                              color: cs.onSurfaceVariant
-                                  .withValues(alpha: 0.3)),
+                          child: Icon(
+                            Symbols.sticky_note_2,
+                            size: 20,
+                            color: cs.onSurfaceVariant.withValues(alpha: 0.3),
+                          ),
                         ),
                       ),
                     ),
@@ -365,16 +378,20 @@ class _MarketplacePackCard extends StatelessWidget {
                     width: 44,
                     height: 44,
                     child: ColoredBox(
-                      color: cs.surfaceContainerLow,
+                      color: tfGlassFill(cs.surfaceContainerLow, alpha: 0.7),
                       child: pack.iconHash != null
                           ? StickerImage(
                               hash: pack.iconHash!,
                               fileType: 'unknown',
-                              error: Icon(Symbols.sticky_note_2,
-                                  color: cs.onSurfaceVariant),
+                              error: Icon(
+                                Symbols.sticky_note_2,
+                                color: cs.onSurfaceVariant,
+                              ),
                             )
-                          : Icon(Symbols.sticky_note_2,
-                              color: cs.onSurfaceVariant),
+                          : Icon(
+                              Symbols.sticky_note_2,
+                              color: cs.onSurfaceVariant,
+                            ),
                     ),
                   ),
                 ),
@@ -394,9 +411,7 @@ class _MarketplacePackCard extends StatelessWidget {
                         const SizedBox(height: 2),
                         Text(
                           pack.description,
-                          style: Theme.of(context)
-                              .textTheme
-                              .bodySmall
+                          style: Theme.of(context).textTheme.bodySmall
                               ?.copyWith(color: cs.onSurfaceVariant),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -412,13 +427,15 @@ class _MarketplacePackCard extends StatelessWidget {
                     isOwned ? Symbols.remove_circle : Symbols.add_circle,
                     size: 18,
                   ),
-                  label: Text(isOwned
-                      ? l10n.stickerRemovePack
-                      : l10n.stickerAddPack),
+                  label: Text(
+                    isOwned ? l10n.stickerRemovePack : l10n.stickerAddPack,
+                  ),
                   style: FilledButton.styleFrom(
                     visualDensity: VisualDensity.compact,
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
                   ),
                 ),
               ],
@@ -434,11 +451,7 @@ class _OwnedPackCard extends StatefulWidget {
   final StickerPack pack;
   final VoidCallback onRemove;
 
-  const _OwnedPackCard({
-    super.key,
-    required this.pack,
-    required this.onRemove,
-  });
+  const _OwnedPackCard({super.key, required this.pack, required this.onRemove});
 
   @override
   State<_OwnedPackCard> createState() => _OwnedPackCardState();
@@ -454,7 +467,7 @@ class _OwnedPackCardState extends State<_OwnedPackCard> {
 
     return Card.filled(
       margin: const EdgeInsets.only(bottom: 8),
-      color: cs.surfaceContainer,
+      color: tfGlassFill(cs.surfaceContainer, alpha: 0.6),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -462,26 +475,29 @@ class _OwnedPackCardState extends State<_OwnedPackCard> {
         children: [
           ListTile(
             leading: Icon(Symbols.drag_indicator, color: cs.onSurfaceVariant),
-            title: Text(widget.pack.name,
-                style: Theme.of(context).textTheme.titleSmall),
+            title: Text(
+              widget.pack.name,
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
             subtitle: widget.pack.description.isNotEmpty
                 ? Text(
                     widget.pack.description,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context)
-                        .textTheme
-                        .bodySmall
-                        ?.copyWith(color: cs.onSurfaceVariant),
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
                   )
                 : null,
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 IconButton(
-                  icon: Icon(_expanded
-                      ? Symbols.keyboard_arrow_up
-                      : Symbols.keyboard_arrow_down),
+                  icon: Icon(
+                    _expanded
+                        ? Symbols.keyboard_arrow_up
+                        : Symbols.keyboard_arrow_down,
+                  ),
                   onPressed: () => setState(() => _expanded = !_expanded),
                 ),
                 IconButton(
@@ -515,7 +531,10 @@ class _OwnedPackCardState extends State<_OwnedPackCard> {
                           child: SizedBox(
                             width: 52,
                             child: ColoredBox(
-                              color: cs.surfaceContainerLow,
+                              color: tfGlassFill(
+                                cs.surfaceContainerLow,
+                                alpha: 0.7,
+                              ),
                               child: StickerImage(
                                 hash: sticker.fileHash,
                                 fileType: sticker.fileType,
@@ -538,7 +557,6 @@ class _OwnedPackCardState extends State<_OwnedPackCard> {
     );
   }
 }
-
 
 class MyStickerPacksScreen extends StatefulWidget {
   const MyStickerPacksScreen({super.key});
@@ -576,8 +594,10 @@ class _MyStickerPacksScreenState extends State<MyStickerPacksScreen> {
       });
     }
     try {
-      final result =
-          await TfApiClient.instance.getCreatedStickerPacks(uid, password);
+      final result = await TfApiClient.instance.getCreatedStickerPacks(
+        uid,
+        password,
+      );
       if (mounted) {
         setState(() {
           _packs = result;
@@ -619,105 +639,116 @@ class _MyStickerPacksScreenState extends State<MyStickerPacksScreen> {
     final l10n = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
 
-    return Scaffold(
-      appBar: AppBar(title: Text(l10n.stickerMyPacks)),
-      floatingActionButton: FloatingActionButton(
-        heroTag: 'sticker-my-packs-fab',
-        onPressed: _create,
-        tooltip: l10n.stickerCreatePack,
-        child: const Icon(Symbols.add),
-      ),
-      body: _loading
-          ? const LoadingIndicator()
-          : _loadFailed
-          ? ErrorState(
-              title: l10n.stickerLoadError,
-              onRetry: _load,
-              retryLabel: l10n.retry,
-            )
-          : _packs.isEmpty
-              ? Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Symbols.sticky_note_2,
-                          size: 64, color: cs.onSurfaceVariant.withValues(alpha: 0.4)),
-                      const SizedBox(height: 16),
-                      Text(
-                        l10n.stickerNoPacks,
-                        style: Theme.of(context)
-                            .textTheme
-                            .bodyLarge
-                            ?.copyWith(color: cs.onSurfaceVariant),
+    return TFPageBackdrop(
+      child: Scaffold(
+        appBar: AppBar(title: Text(l10n.stickerMyPacks)),
+        floatingActionButton: FloatingActionButton(
+          heroTag: 'sticker-my-packs-fab',
+          onPressed: _create,
+          tooltip: l10n.stickerCreatePack,
+          child: const Icon(Symbols.add),
+        ),
+        body: _loading
+            ? const LoadingIndicator()
+            : _loadFailed
+            ? ErrorState(
+                title: l10n.stickerLoadError,
+                onRetry: _load,
+                retryLabel: l10n.retry,
+              )
+            : _packs.isEmpty
+            ? Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Symbols.sticky_note_2,
+                      size: 64,
+                      color: cs.onSurfaceVariant.withValues(alpha: 0.4),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      l10n.stickerNoPacks,
+                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                        color: cs.onSurfaceVariant,
                       ),
-                      const SizedBox(height: 8),
-                      FilledButton.tonalIcon(
-                        onPressed: _create,
-                        icon: const Icon(Symbols.add, size: 18),
-                        label: Text(l10n.stickerCreatePack),
+                    ),
+                    const SizedBox(height: 8),
+                    FilledButton.tonalIcon(
+                      onPressed: _create,
+                      icon: const Icon(Symbols.add, size: 18),
+                      label: Text(l10n.stickerCreatePack),
+                    ),
+                  ],
+                ),
+              )
+            : RefreshIndicator(
+                onRefresh: _load,
+                child: ListView.builder(
+                  padding: const EdgeInsets.all(16),
+                  itemCount: _packs.length,
+                  itemBuilder: (_, index) {
+                    final pack = _packs[index];
+                    final stickerCount = pack.stickers.length;
+                    return Card.filled(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      color: tfGlassFill(cs.surfaceContainer, alpha: 0.6),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
                       ),
-                    ],
-                  ),
-                )
-              : RefreshIndicator(
-                  onRefresh: _load,
-                  child: ListView.builder(
-                    padding: const EdgeInsets.all(16),
-                    itemCount: _packs.length,
-                    itemBuilder: (_, index) {
-                      final pack = _packs[index];
-                      final stickerCount = pack.stickers.length;
-                      return Card.filled(
-                        margin: const EdgeInsets.only(bottom: 8),
-                        color: cs.surfaceContainer,
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16)),
-                        clipBehavior: Clip.antiAlias,
-                        child: ListTile(
-                          contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 16, vertical: 4),
-                          leading: ClipRRect(
-                            borderRadius: BorderRadius.circular(10),
-                            child: SizedBox(
-                              width: 44,
-                              height: 44,
-                              child: ColoredBox(
-                                color: cs.surfaceContainerLow,
-                                child: pack.iconHash != null
-                                    ? StickerImage(
-                                        hash: pack.iconHash!,
-                                        fileType: 'unknown',
-                                      )
-                                    : Icon(Symbols.sticky_note_2,
-                                        color: cs.onSurfaceVariant),
+                      clipBehavior: Clip.antiAlias,
+                      child: ListTile(
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 4,
+                        ),
+                        leading: ClipRRect(
+                          borderRadius: BorderRadius.circular(10),
+                          child: SizedBox(
+                            width: 44,
+                            height: 44,
+                            child: ColoredBox(
+                              color: tfGlassFill(
+                                cs.surfaceContainerLow,
+                                alpha: 0.7,
                               ),
+                              child: pack.iconHash != null
+                                  ? StickerImage(
+                                      hash: pack.iconHash!,
+                                      fileType: 'unknown',
+                                    )
+                                  : Icon(
+                                      Symbols.sticky_note_2,
+                                      color: cs.onSurfaceVariant,
+                                    ),
                             ),
                           ),
-                          title: Text(pack.name,
-                              style:
-                                  Theme.of(context).textTheme.titleSmall),
-                          subtitle: Text(
-                            '${l10n.stickerCountLabel(stickerCount)}  :${pack.prefix}:',
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodySmall
-                                ?.copyWith(color: cs.onSurfaceVariant),
-                          ),
-                          trailing: const Icon(Symbols.chevron_right),
-                          onTap: () async {
-                            await Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) =>
-                                    StickerPackEditorScreen(pack: pack),
-                              ),
-                            );
-                            _load();
-                          },
                         ),
-                      );
-                    },
-                  ),
+                        title: Text(
+                          pack.name,
+                          style: Theme.of(context).textTheme.titleSmall,
+                        ),
+                        subtitle: Text(
+                          '${l10n.stickerCountLabel(stickerCount)}  :${pack.prefix}:',
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: cs.onSurfaceVariant),
+                        ),
+                        trailing: const Icon(Symbols.chevron_right),
+                        onTap: () async {
+                          await Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) =>
+                                  StickerPackEditorScreen(pack: pack),
+                            ),
+                          );
+                          _load();
+                        },
+                      ),
+                    );
+                  },
                 ),
+              ),
+      ),
     );
   }
 }
@@ -761,7 +792,7 @@ class _StickerPackEditorScreenState extends State<StickerPackEditorScreen> {
         'gif',
         'bmp',
         'svg',
-        'tgs'
+        'tgs',
       ],
       withData: true,
     );
@@ -827,16 +858,18 @@ class _StickerPackEditorScreenState extends State<StickerPackEditorScreen> {
     final items = [..._pack.stickers];
     final item = items.removeAt(oldIndex);
     items.insert(newIndex, item);
-    setState(() => _pack = StickerPack(
-          id: _pack.id,
-          creatorUid: _pack.creatorUid,
-          name: _pack.name,
-          description: _pack.description,
-          prefix: _pack.prefix,
-          iconHash: _pack.iconHash,
-          usageCount: _pack.usageCount,
-          stickers: items,
-        ));
+    setState(
+      () => _pack = StickerPack(
+        id: _pack.id,
+        creatorUid: _pack.creatorUid,
+        name: _pack.name,
+        description: _pack.description,
+        prefix: _pack.prefix,
+        iconHash: _pack.iconHash,
+        usageCount: _pack.usageCount,
+        stickers: items,
+      ),
+    );
     final uid = AuthState.instance.uid;
     final password = AuthState.instance.password;
     if (uid != null && password != null) {
@@ -855,216 +888,224 @@ class _StickerPackEditorScreenState extends State<StickerPackEditorScreen> {
     final l10n = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(_pack.name),
-        actions: [
-          IconButton(
-            tooltip: l10n.stickerDeletePack,
-            icon: Icon(Symbols.delete_outline, color: cs.error),
-            onPressed: () async {
-              final uid = AuthState.instance.uid;
-              final password = AuthState.instance.password;
-              if (uid == null || password == null) return;
-              final confirmed = await showTouchFishErrorDialog<bool>(
-                context,
-                title: l10n.stickerDeletePack,
-                message: l10n.stickerDeletePackConfirm,
-                icon: Symbols.delete_outline,
-                actions: [
-                  TouchFishDialogAction<bool>(
-                    label: l10n.commonCancel,
-                    result: false,
-                  ),
-                  TouchFishDialogAction<bool>(
-                    label: l10n.stickerDeletePack,
-                    result: true,
-                    isPrimary: true,
-                    isDestructive: true,
-                  ),
-                ],
-              );
-              if (confirmed != true || !mounted) return;
-              final ok = await TfApiClient.instance.deleteStickerPack(
-                uid,
-                password,
-                _pack.id,
-              );
-              if (!mounted || !context.mounted) return;
-              if (ok) {
-                _invalidateStickerPacks(context);
-                Navigator.pop(context);
-              } else {
-                TouchFishSnackbarService.instance.show(
-                  l10n.stickerDeletePackFailed,
+    return TFPageBackdrop(
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(_pack.name),
+          actions: [
+            IconButton(
+              tooltip: l10n.stickerDeletePack,
+              icon: Icon(Symbols.delete_outline, color: cs.error),
+              onPressed: () async {
+                final uid = AuthState.instance.uid;
+                final password = AuthState.instance.password;
+                if (uid == null || password == null) return;
+                final confirmed = await showTouchFishErrorDialog<bool>(
+                  context,
+                  title: l10n.stickerDeletePack,
+                  message: l10n.stickerDeletePackConfirm,
+                  icon: Symbols.delete_outline,
+                  actions: [
+                    TouchFishDialogAction<bool>(
+                      label: l10n.commonCancel,
+                      result: false,
+                    ),
+                    TouchFishDialogAction<bool>(
+                      label: l10n.stickerDeletePack,
+                      result: true,
+                      isPrimary: true,
+                      isDestructive: true,
+                    ),
+                  ],
                 );
-              }
-            },
-          ),
-        ],
-      ),
-      floatingActionButton: FloatingActionButton(
-        heroTag: 'sticker-pack-detail-fab',
-        onPressed: _busy ? null : _addSticker,
-        tooltip: l10n.stickerAddSticker,
-        child: _busy
-            ? const SizedBox(
-                width: 20,
-                height: 20,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              )
-            : const Icon(Symbols.add),
-      ),
-      body: Column(
-        children: [
-          // Meta card
-          Card.filled(
-            margin: const EdgeInsets.all(16),
-            color: cs.surfaceContainer,
-            shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: Row(
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
-                    child: SizedBox(
-                      width: 56,
-                      height: 56,
-                      child: ColoredBox(
-                        color: cs.surfaceContainerLow,
-                        child: _pack.iconHash != null
-                            ? StickerImage(
-                                hash: _pack.iconHash!,
-                                fileType: 'unknown',
-                              )
-                            : Icon(Symbols.sticky_note_2,
-                                color: cs.onSurfaceVariant),
+                if (confirmed != true || !mounted) return;
+                final ok = await TfApiClient.instance.deleteStickerPack(
+                  uid,
+                  password,
+                  _pack.id,
+                );
+                if (!mounted || !context.mounted) return;
+                if (ok) {
+                  _invalidateStickerPacks(context);
+                  Navigator.pop(context);
+                } else {
+                  TouchFishSnackbarService.instance.show(
+                    l10n.stickerDeletePackFailed,
+                  );
+                }
+              },
+            ),
+          ],
+        ),
+        floatingActionButton: FloatingActionButton(
+          heroTag: 'sticker-pack-detail-fab',
+          onPressed: _busy ? null : _addSticker,
+          tooltip: l10n.stickerAddSticker,
+          child: _busy
+              ? const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Symbols.add),
+        ),
+        body: Column(
+          children: [
+            // Meta card
+            Card.filled(
+              margin: const EdgeInsets.all(16),
+              color: tfGlassFill(cs.surfaceContainer, alpha: 0.6),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Row(
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: SizedBox(
+                        width: 56,
+                        height: 56,
+                        child: ColoredBox(
+                          color: tfGlassFill(
+                            cs.surfaceContainerLow,
+                            alpha: 0.7,
+                          ),
+                          child: _pack.iconHash != null
+                              ? StickerImage(
+                                  hash: _pack.iconHash!,
+                                  fileType: 'unknown',
+                                )
+                              : Icon(
+                                  Symbols.sticky_note_2,
+                                  color: cs.onSurfaceVariant,
+                                ),
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(_pack.name,
-                            style: Theme.of(context).textTheme.titleMedium),
-                        if (_pack.description.isNotEmpty) ...[
-                          const SizedBox(height: 4),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
                           Text(
-                            _pack.description,
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodySmall
-                                ?.copyWith(color: cs.onSurfaceVariant),
+                            _pack.name,
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          if (_pack.description.isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              _pack.description,
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(color: cs.onSurfaceVariant),
+                            ),
+                          ],
+                          const SizedBox(height: 8),
+                          Chip(
+                            avatar: const Icon(Symbols.tag, size: 16),
+                            label: Text(':${_pack.prefix}+'),
+                            backgroundColor: cs.surfaceContainerHigh,
+                            side: BorderSide.none,
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            visualDensity: VisualDensity.compact,
                           ),
                         ],
-                        const SizedBox(height: 8),
-                        Chip(
-                          avatar: const Icon(Symbols.tag, size: 16),
-                          label: Text(':${_pack.prefix}+'),
-                          backgroundColor: cs.surfaceContainerHigh,
-                          side: BorderSide.none,
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
-                          visualDensity: VisualDensity.compact,
-                        ),
-                      ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            // Sticker count header
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Row(
+                children: [
+                  Text(
+                    l10n.stickerCountLabel(_pack.stickers.length),
+                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                      color: cs.onSurfaceVariant,
                     ),
                   ),
                 ],
               ),
             ),
-          ),
-          // Sticker count header
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Row(
-              children: [
-                Text(
-                  l10n.stickerCountLabel(_pack.stickers.length),
-                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                        color: cs.onSurfaceVariant,
-                      ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 8),
-          // Sticker list
-          Expanded(
-            child: _pack.stickers.isEmpty
-                ? Center(
-                    child: Text(
-                      l10n.stickerNoPacks,
-                      style: Theme.of(context)
-                          .textTheme
-                          .bodyLarge
-                          ?.copyWith(color: cs.onSurfaceVariant),
-                    ),
-                  )
-                : ReorderableListView.builder(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 80),
-                    itemCount: _pack.stickers.length,
-                    onReorder: _reorder,
-                    proxyDecorator: (child, _, _) => Material(
-                      elevation: 4,
-                      borderRadius: BorderRadius.circular(12),
-                      child: child,
-                    ),
-                    itemBuilder: (context, index) {
-                      final sticker = _pack.stickers[index];
-                      return Card.outlined(
-                        key: ValueKey(sticker.id),
-                        margin: const EdgeInsets.only(bottom: 8),
-                        clipBehavior: Clip.antiAlias,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
+            const SizedBox(height: 8),
+            // Sticker list
+            Expanded(
+              child: _pack.stickers.isEmpty
+                  ? Center(
+                      child: Text(
+                        l10n.stickerNoPacks,
+                        style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                          color: cs.onSurfaceVariant,
                         ),
-                        child: ListTile(
-                          leading: ClipRRect(
-                            borderRadius: BorderRadius.circular(8),
-                            child: SizedBox(
-                              width: 52,
-                              height: 52,
-                              child: ColoredBox(
-                                color: cs.surfaceContainerLow,
-                                child: StickerImage(
-                                  hash: sticker.fileHash,
-                                  fileType: sticker.fileType,
-                                  error: Icon(
-                                    Icons.broken_image,
-                                    size: 24,
-                                    color: cs.onSurfaceVariant,
+                      ),
+                    )
+                  : ReorderableListView.builder(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 80),
+                      itemCount: _pack.stickers.length,
+                      onReorder: _reorder,
+                      proxyDecorator: (child, _, _) => Material(
+                        elevation: 4,
+                        borderRadius: BorderRadius.circular(12),
+                        child: child,
+                      ),
+                      itemBuilder: (context, index) {
+                        final sticker = _pack.stickers[index];
+                        return Card.outlined(
+                          key: ValueKey(sticker.id),
+                          margin: const EdgeInsets.only(bottom: 8),
+                          clipBehavior: Clip.antiAlias,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: ListTile(
+                            leading: ClipRRect(
+                              borderRadius: BorderRadius.circular(8),
+                              child: SizedBox(
+                                width: 52,
+                                height: 52,
+                                child: ColoredBox(
+                                  color: tfGlassFill(
+                                    cs.surfaceContainerLow,
+                                    alpha: 0.7,
+                                  ),
+                                  child: StickerImage(
+                                    hash: sticker.fileHash,
+                                    fileType: sticker.fileType,
+                                    error: Icon(
+                                      Icons.broken_image,
+                                      size: 24,
+                                      color: cs.onSurfaceVariant,
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
+                            title: Text(
+                              sticker.name?.isNotEmpty == true
+                                  ? sticker.name!
+                                  : sticker.slug,
+                              style: Theme.of(context).textTheme.titleSmall,
+                            ),
+                            subtitle: Text(
+                              ':${_pack.prefix}+${sticker.slug}:',
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(color: cs.onSurfaceVariant),
+                            ),
+                            trailing: IconButton(
+                              icon: Icon(Symbols.close, color: cs.error),
+                              onPressed: () => _delete(sticker),
+                            ),
                           ),
-                          title: Text(
-                            sticker.name?.isNotEmpty == true
-                                ? sticker.name!
-                                : sticker.slug,
-                            style: Theme.of(context).textTheme.titleSmall,
-                          ),
-                          subtitle: Text(
-                            ':${_pack.prefix}+${sticker.slug}:',
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodySmall
-                                ?.copyWith(color: cs.onSurfaceVariant),
-                          ),
-                          trailing: IconButton(
-                            icon: Icon(Symbols.close, color: cs.error),
-                            onPressed: () => _delete(sticker),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-          ),
-        ],
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
 import 'app_alert_dialog.dart';
 import 'ui/empty_state.dart';
+import 'ui/page_backdrop.dart';
 
 /// 管理后台通用页面
 class AdminPageScaffold extends StatelessWidget {
@@ -14,6 +15,7 @@ class AdminPageScaffold extends StatelessWidget {
     this.actions,
     this.bottomNavigationBar,
     this.floatingActionButton,
+    this.backdrop = false,
   });
 
   final String title;
@@ -22,10 +24,11 @@ class AdminPageScaffold extends StatelessWidget {
   final List<Widget>? actions;
   final Widget? bottomNavigationBar;
   final Widget? floatingActionButton;
+  final bool backdrop;
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    final scaffold = Scaffold(
       appBar: AppBar(title: Text(title), actions: actions),
       body: Center(
         child: ConstrainedBox(
@@ -36,6 +39,8 @@ class AdminPageScaffold extends StatelessWidget {
       bottomNavigationBar: bottomNavigationBar,
       floatingActionButton: floatingActionButton,
     );
+    if (!backdrop) return scaffold;
+    return TFPageBackdrop(child: scaffold);
   }
 }
 

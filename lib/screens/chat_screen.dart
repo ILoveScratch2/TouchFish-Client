@@ -628,7 +628,7 @@ class _ChatListScreenState extends State<ChatListScreen>
   Widget _buildFullScreenView(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
 
-    return Scaffold(
+    final scaffold = Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: false,
         titleSpacing: TFSpace.sm,
@@ -670,6 +670,7 @@ class _ChatListScreenState extends State<ChatListScreen>
         ],
       ),
     );
+    return scaffold;
   }
 
   Widget _buildFriendRequestsEntry(

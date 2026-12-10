@@ -20,6 +20,7 @@ import '../utils/wide_screen_helper.dart';
 import '../widgets/app_alert_dialog.dart' show isDesktopWindowed;
 import '../widgets/command_palette.dart';
 import '../widgets/ui/glass_surface.dart';
+import '../widgets/ui/page_backdrop.dart';
 
 class MainScreen extends StatefulWidget {
   final Widget child;
@@ -174,6 +175,7 @@ class _MainScreenState extends State<MainScreen> {
           final l10n = AppLocalizations.of(context)!;
           final destinations = _buildDestinations(l10n);
           final selectedIndex = _getCurrentIndex(context, destinations);
+          final currentBranch = destinations[selectedIndex].branchIndex;
           final hasBackgroundImage = AppState.instance.hasBackgroundImage;
 
           // 宽度用 MediaQuery（构建）
@@ -248,13 +250,11 @@ class _MainScreenState extends State<MainScreen> {
                                   borderRadius: const BorderRadius.only(
                                     topLeft: Radius.circular(TFRadius.md),
                                   ),
-                                  child: _TabBlurResolve(
-                                    index: selectedIndex,
+                                  child: _buildTabContent(
+                                    branchIndex: currentBranch,
+                                    selectedIndex: selectedIndex,
+                                    isWide: true,
                                     hasBackgroundImage: hasBackgroundImage,
-                                    child: KeyedSubtree(
-                                      key: _childKey,
-                                      child: widget.child,
-                                    ),
                                   ),
                                 ),
                               ),
@@ -307,13 +307,11 @@ class _MainScreenState extends State<MainScreen> {
                         ],
                       ),
                     Expanded(
-                      child: _TabBlurResolve(
-                        index: selectedIndex,
+                      child: _buildTabContent(
+                        branchIndex: currentBranch,
+                        selectedIndex: selectedIndex,
+                        isWide: false,
                         hasBackgroundImage: hasBackgroundImage,
-                        child: KeyedSubtree(
-                          key: _childKey,
-                          child: widget.child,
-                        ),
                       ),
                     ),
                   ],
@@ -326,6 +324,29 @@ class _MainScreenState extends State<MainScreen> {
           );
         },
       ),
+    );
+  }
+
+  Widget _buildTabContent({
+    required int branchIndex,
+    required int selectedIndex,
+    required bool isWide,
+    required bool hasBackgroundImage,
+  }) {
+    final animated = _TabBlurResolve(
+      index: selectedIndex,
+      hasBackgroundImage: hasBackgroundImage,
+      child: KeyedSubtree(key: _childKey, child: widget.child),
+    );
+
+    final needsGround =
+        hasBackgroundImage &&
+        (branchIndex == 4 || (branchIndex == 0 && !isWide));
+    if (!needsGround) return animated;
+    final isChatNarrow = branchIndex == 0 && !isWide;
+    return TFPageBackdrop(
+      blurSigma: isChatNarrow ? 22 : kPageBackdropBlur,
+      child: animated,
     );
   }
 

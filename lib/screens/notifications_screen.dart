@@ -460,13 +460,17 @@ class _NotificationCard extends StatelessWidget {
     final accent = _accentFor(colorScheme, notification);
     final category = _categoryLabel(l10n, notification);
 
+    final cardBase = colorScheme.surfaceContainerLow;
+    final unreadColor = Color.alphaBlend(
+      colorScheme.primaryContainer.withValues(alpha: 0.3),
+      cardBase,
+    );
+
     return Card(
       margin: EdgeInsets.zero,
       elevation: 0,
       clipBehavior: Clip.antiAlias,
-      color: unread
-          ? colorScheme.primaryContainer.withValues(alpha: 0.22)
-          : colorScheme.surfaceContainerLow,
+      color: unread ? unreadColor : cardBase,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(TFRadius.card),
         side: BorderSide(

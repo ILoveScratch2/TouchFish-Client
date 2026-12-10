@@ -43,6 +43,9 @@ dependencies:
   flutter_secure_storage: ^10.0.0
   window_manager: ^0.5.1
   material_symbols_icons: ^4.2785.1
+  # HCT 色彩空间
+  # 版本由 Flutter SDK 传递依赖锁定
+  material_color_utilities: ^0.11.1
   smart_form_guard: ^2.0.2
   animated_toggle_switch: ^0.8.3
   animated_custom_dropdown: ^3.1.1

@@ -9,6 +9,7 @@ import '../utils/time_ago.dart';
 import '../widgets/app_alert_dialog.dart';
 import '../widgets/ui/empty_state.dart';
 import '../widgets/ui/loading_indicator.dart';
+import '../widgets/ui/page_backdrop.dart';
 import '../widgets/ui/refreshable.dart';
 
 /// ~~词元~~会话与设备管理
@@ -643,32 +644,36 @@ class _SessionDevicesScreenState extends State<SessionDevicesScreen> {
 
     return DefaultTabController(
       length: 2,
-      child: Scaffold(
-        appBar: AppBar(
-          title: Text(title),
-          leading: IconButton(
-            icon: const Icon(Icons.arrow_back),
-            onPressed: () => Navigator.of(context).maybePop(),
-          ),
-          actions: [
-            IconButton(
-              onPressed: _isLoading ? null : _load,
-              tooltip: l10n.retry,
-              icon: const Icon(Icons.refresh_rounded),
+      // 页面没有卡片托底，背景图模式下补一层整页叠加，
+      // 否则列表项会直接浮在壁纸上。
+      child: TFPageBackdrop(
+        child: Scaffold(
+          appBar: AppBar(
+            title: Text(title),
+            leading: IconButton(
+              icon: const Icon(Icons.arrow_back),
+              onPressed: () => Navigator.of(context).maybePop(),
             ),
-          ],
-          bottom: TabBar(
-            tabs: [
-              Tab(text: l10n.sessionDevicesTabDevices),
-              Tab(text: l10n.sessionDevicesTabSessions),
-            ],
-          ),
-        ),
-        body: _isLoading
-            ? const LoadingIndicator()
-            : TabBarView(
-                children: [_buildDevicesTab(l10n), _buildSessionsTab(l10n)],
+            actions: [
+              IconButton(
+                onPressed: _isLoading ? null : _load,
+                tooltip: l10n.retry,
+                icon: const Icon(Icons.refresh_rounded),
               ),
+            ],
+            bottom: TabBar(
+              tabs: [
+                Tab(text: l10n.sessionDevicesTabDevices),
+                Tab(text: l10n.sessionDevicesTabSessions),
+              ],
+            ),
+          ),
+          body: _isLoading
+              ? const LoadingIndicator()
+              : TabBarView(
+                  children: [_buildDevicesTab(l10n), _buildSessionsTab(l10n)],
+                ),
+        ),
       ),
     );
   }

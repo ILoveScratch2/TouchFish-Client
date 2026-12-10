@@ -19,6 +19,7 @@ import 'models/app_state.dart';
 import 'models/settings_service.dart';
 import 'routes/app_routes.dart';
 import 'theme/app_theme.dart';
+import 'theme/seed_paper.dart';
 import 'services/auth_state.dart';
 import 'services/font_loader_service.dart';
 import 'services/api/tf_api_client.dart';
@@ -1035,13 +1036,22 @@ class _TouchFishAppState extends State<TouchFishApp>
       builder: (context, _) {
         final isCustomTheme = _appState.themeColorKey == 'custom';
         final seedColor = _appState.themeColor;
-        var lightColorScheme = ColorScheme.fromSeed(
-          seedColor: seedColor,
-          brightness: Brightness.light,
+        // 中性面先按种子色染
+        var lightColorScheme = tfSeedPaper(
+          ColorScheme.fromSeed(
+            seedColor: seedColor,
+            brightness: Brightness.light,
+          ),
+          seedColor,
+          Brightness.light,
         );
-        var darkColorScheme = ColorScheme.fromSeed(
-          seedColor: seedColor,
-          brightness: Brightness.dark,
+        var darkColorScheme = tfSeedPaper(
+          ColorScheme.fromSeed(
+            seedColor: seedColor,
+            brightness: Brightness.dark,
+          ),
+          seedColor,
+          Brightness.dark,
         );
         final customColors = _appState.customColors;
         if (isCustomTheme && customColors != null) {

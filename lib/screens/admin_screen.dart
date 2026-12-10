@@ -215,8 +215,7 @@ class _AdminScreenState extends State<AdminScreen> {
           final cardWidth = isWideScreen
               ? (constraints.maxWidth - 32 - 16) / 2
               : constraints.maxWidth - 32;
-          Widget card(Widget child) =>
-              SizedBox(width: cardWidth, child: child);
+          Widget card(Widget child) => SizedBox(width: cardWidth, child: child);
 
           return SingleChildScrollView(
             padding: const EdgeInsets.all(16),
