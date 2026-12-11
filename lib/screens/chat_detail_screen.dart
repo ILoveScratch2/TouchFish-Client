@@ -24,6 +24,7 @@ import 'chat_detail/chat_scroll_follower.dart';
 import '../l10n/app_localizations.dart';
 import '../widgets/mention_text_field.dart';
 import '../services/auth_state.dart';
+import '../services/call_window_service.dart';
 import '../services/api/tf_api_client.dart';
 import '../services/file_service.dart';
 import '../services/image_compression_service.dart';
@@ -1458,7 +1459,8 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
     );
     if (uid == null) return;
     final ok = await CallService.instance.startCall(uid);
-    if (ok && mounted) {
+    // Windows 端通话走独立窗口（第二个引擎），不占用聊天页
+    if (ok && mounted && !CallWindowService.instance.ownsActiveCall) {
       context.push(AppRoutes.callPath(uid));
     }
   }
@@ -2826,6 +2828,14 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
     _landOnMessage(index, token: token);
   }
 
+  /// 是否带着「跳到某条消息」的初始目标打开。
+  ///
+  /// 此时不自动聚焦输入框：软键盘一弹会改变可视高度，干扰定位/高亮。
+  bool get _hasInitialMessageTarget =>
+      widget.initialMessageMid != null ||
+      widget.initialMessageId != null ||
+      widget.initialMessageClientMid != null;
+
   void _scheduleInitialMessageJump() {
     final mid = widget.initialMessageMid;
     final id = widget.initialMessageId;
@@ -3155,15 +3165,19 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
     final room = _currentRoom;
     final gid = int.tryParse(_contactUid.substring(1));
     if (room?.type != ChatType.group || gid == null) return;
-    await Navigator.push(
+    // 精华列表点条目时回传 mid，复用搜索消息的跳转逻辑
+    final mid = await Navigator.push<int>(
       context,
       MaterialPageRoute(
         builder: (_) => GroupEssenceScreen(gid: gid, groupName: room!.name),
       ),
     );
-    if (mounted && _contactUid == 'G$gid') {
-      unawaited(_fetchEssenceMessages());
+    if (!mounted || _contactUid != 'G$gid') return;
+    if (mid != null) {
+      await _jumpToMessageRefs(mid: mid);
+      if (!mounted) return;
     }
+    unawaited(_fetchEssenceMessages());
   }
 
   Widget _buildEssenceBar() {
@@ -3586,6 +3600,7 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
               ChatInputBar(
                 roomId: _contactUid,
                 controller: _messageController,
+                autofocus: !_hasInitialMessageTarget,
                 onSend: _sendMessage,
                 onFilePicked: _sendMediaMessage,
                 onServerFilePicked: _sendServerFile,

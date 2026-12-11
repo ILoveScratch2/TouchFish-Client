@@ -53,6 +53,9 @@ class ChatInputBar extends StatefulWidget {
   /// files from the clipboard instead of pasting text.
   final bool enableClipboardUpload;
 
+  /// 打开聊天时自动聚焦输入框（进入会话即可直接打字）。
+  final bool autofocus;
+
   const ChatInputBar({
     super.key,
     this.roomId = '',
@@ -66,6 +69,7 @@ class ChatInputBar extends StatefulWidget {
     this.actionIsForward = false,
     this.onClearAction,
     this.enableClipboardUpload = true,
+    this.autofocus = false,
   });
 
   @override
@@ -86,11 +90,20 @@ class _ChatInputBarState extends State<ChatInputBar> {
   void initState() {
     super.initState();
     _inputFocusNode = FocusNode(onKeyEvent: _handleInputKeyEvent);
+    if (widget.autofocus) _focusInputSoon();
     widget.controller.addListener(_handleTypingChanged);
     // 表情面板「最近使用」开关等设置变化时刷新
     SettingsService.instance.addListener(_onSettingsChanged);
     // 贴纸功能开关变化时刷新「表情/贴纸」标签页
     FeatureFlags.instance.addListener(_onFlagsChanged);
+  }
+
+  /// 等首帧布局完成再请求焦点：initState 时输入框还没挂到树上。
+  void _focusInputSoon() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _inputFocusNode.requestFocus();
+    });
   }
 
   @override
@@ -116,6 +129,8 @@ class _ChatInputBarState extends State<ChatInputBar> {
   void didUpdateWidget(covariant ChatInputBar oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.roomId != widget.roomId) {
+      // 宽屏/桌面端切换会话不会重建本 widget，这里补一次聚焦
+      if (widget.autofocus) _focusInputSoon();
       _typingTimer?.cancel();
       if (_typingActive) {
         ChatWsService.instance.sendTyping(oldWidget.roomId, false);

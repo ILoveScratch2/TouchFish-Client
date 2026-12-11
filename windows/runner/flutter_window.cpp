@@ -1,5 +1,8 @@
 #include "flutter_window.h"
 
+#include <desktop_multi_window/desktop_multi_window_plugin.h>
+#include <flutter/plugin_registrar_windows.h>
+
 #include <optional>
 
 #include "flutter/generated_plugin_registrant.h"
@@ -26,6 +29,17 @@ bool FlutterWindow::OnCreate() {
   }
   RegisterPlugins(flutter_controller_->engine());
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
+
+  // desktop_multi_window 派生出的窗口跑在**新的 Flutter 引擎**里，而插件注册
+  // 只在主引擎里做过一遍。子引擎不注册的话，独立通话窗口里的 flutter_webrtc /
+  // window_manager 全是 MissingPluginException（画面出不来、窗口也改不了大小）。
+  DesktopMultiWindowSetWindowCreatedCallback([](void* controller) {
+    auto* view_controller = reinterpret_cast<flutter::FlutterViewController*>(controller);
+    if (view_controller == nullptr || view_controller->engine() == nullptr) {
+      return;
+    }
+    RegisterPlugins(view_controller->engine());
+  });
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
     this->Show();

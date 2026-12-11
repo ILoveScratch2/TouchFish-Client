@@ -188,11 +188,15 @@ class _GroupEssenceScreenState extends State<GroupEssenceScreen> {
         ),
         itemBuilder: (context, index) {
           final mid = _sortedMids[index];
-          return _EssenceMessageTile(
-            mid: mid,
-            message: _messages[mid],
-            canRemove: _isAdmin,
-            onRemove: _isAdmin ? () => _removeEssence(mid) : null,
+          // 点条目回到群里并跳到这条消息（回传 mid，复用搜索消息的跳转逻辑）
+          return InkWell(
+            onTap: () => Navigator.pop(context, mid),
+            child: _EssenceMessageTile(
+              mid: mid,
+              message: _messages[mid],
+              canRemove: _isAdmin,
+              onRemove: _isAdmin ? () => _removeEssence(mid) : null,
+            ),
           );
         },
       ),

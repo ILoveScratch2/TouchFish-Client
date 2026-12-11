@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' show FlutterView, ImageFilter;
+import 'package:desktop_multi_window/desktop_multi_window.dart';
 import 'package:flutter/cupertino.dart' show CupertinoLocalizations;
 import 'package:flutter/foundation.dart' show kDebugMode, kIsWeb;
 import 'package:flutter/material.dart';
@@ -29,6 +30,9 @@ import 'services/app_notification_service.dart';
 import 'services/chat_data_service.dart';
 import 'services/chat_ws_service.dart';
 import 'services/call_service.dart';
+import 'services/call_window_channel.dart';
+import 'services/call_window_service.dart';
+import 'services/remote_rtc_peer.dart';
 import 'services/app_update_service.dart';
 import 'services/app_update_flow.dart';
 import 'services/background_permission_service.dart';
@@ -58,6 +62,7 @@ import 'widgets/window_frame.dart';
 import 'widgets/server_connection_banner.dart';
 import 'widgets/snackbar_overlay.dart';
 import 'widgets/task_overlay.dart';
+import 'screens/call_window_screen.dart';
 import 'utils/web_splash_stub.dart'
     if (dart.library.js) 'utils/web_splash_web.dart';
 
@@ -101,6 +106,12 @@ Future<void> main() async {
     // 而且这样一个 bug 不会整页全 BOOM
     ErrorWidget.builder = _buildErrorWidget;
     registerTalkerErrorHandlers();
+
+    // 独立通话窗口是 desktop_multi_window 起出来的第二个引擎：
+    // 它只画通话界面，主窗口的整套启动流程（单实例锁、设置、登录态、托盘……）
+    // 一样都不能跑，否则会把主窗口的锁抢一遍然后直接 exit。
+    if (await _runCallWindowIfNeeded()) return;
+
     MediaKit.ensureInitialized();
     initializeKeyboardLayouts();
 
@@ -218,6 +229,10 @@ Future<void> main() async {
 
     talker.info('TouchFish Client started!');
 
+    // Windows：视频通话的画面要跑在独立窗口那个引擎里，
+    // 主引擎这边只把 P2P 操作转发过去，所以启动时先把工厂挂上。
+    CallWindowService.instance.bind(peerFactory: RemoteRtcPeer.create);
+
     runApp(
       ProviderScope(
         child: TouchFishApp(
@@ -235,6 +250,29 @@ Future<void> main() async {
       });
     }
   }, logUnhandledAsyncError);
+}
+
+/// 如果当前引擎是 `desktop_multi_window` 开出来的通话窗口，就只跑通话界面。
+///
+/// 返回 `true` 表示"这个引擎已经干完自己的活了，别再往下走主程序启动流程"。
+Future<bool> _runCallWindowIfNeeded() async {
+  if (!CallWindowService.isSupported) return false;
+  final CallWindowArguments? arguments;
+  try {
+    final controller = await WindowController.fromCurrentEngine();
+    arguments = CallWindowArguments.tryParse(controller.arguments);
+  } catch (error) {
+    // 插件没注册，或者压根不是多窗口开出来的引擎 —— 就是主窗口
+    talker.debug('This engine is not a multi-window child: $error');
+    return false;
+  }
+  if (arguments == null) return false;
+
+  talker.info('Starting the call window engine.');
+  await windowManager.ensureInitialized();
+  await setupCallWindow();
+  runApp(CallWindowApp(arguments: arguments));
+  return true;
 }
 
 Future<_StartupRecoveryResult> _performStartupRecovery({
@@ -465,6 +503,8 @@ class _TouchFishAppState extends State<TouchFishApp>
     AuthState.instance.addListener(_onAuthNotice);
     CallService.instance.onOpenCallScreen =
         (peerUid, {required bool isIncoming}) async {
+          // Windows 走独立通话窗口，不占用主窗口路由
+          if (await CallWindowService.instance.openForPeer(peerUid)) return;
           final path = AppRoutes.callPath(peerUid);
           final current = _router.routerDelegate.currentConfiguration.uri
               .toString();

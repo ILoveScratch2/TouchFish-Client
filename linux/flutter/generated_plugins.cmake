@@ -3,6 +3,7 @@
 #
 
 list(APPEND FLUTTER_PLUGIN_LIST
+  desktop_multi_window
   disk_space_2
   emoji_picker_flutter
   file_selector_linux

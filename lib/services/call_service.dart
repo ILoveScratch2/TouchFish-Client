@@ -121,6 +121,13 @@ class CallService extends ChangeNotifier {
     init();
   }
 
+  /// 由独立通话窗口接管媒体：P2P 连接跑在第二个引擎里（Windows）。
+  ///
+  /// 与 [configureForTesting] 的区别是它属于运行时接线，不需要重置整个服务。
+  void attachPeerFactory(RtcPeerFactory factory) {
+    _peerFactory = factory;
+  }
+
   @visibleForTesting
   static void resetForTesting() {
     final service = _instance;
@@ -136,6 +143,7 @@ class CallService extends ChangeNotifier {
     service._eventStream = null;
     service._cachedIceServers = null;
     service._iceServersFetcher = _fetchDefaultIceServers;
+    service._peerFactory = RealRtcPeer.create;
     service._state = RtcCallState.idle;
     service._peerUid = null;
     service._connectedAt = null;

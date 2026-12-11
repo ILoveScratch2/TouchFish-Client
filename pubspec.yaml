@@ -107,6 +107,7 @@ dependencies:
   crypto: ^3.0.6
   record: ^6.2.1
   waveform_flutter: ^1.2.0
+  desktop_multi_window: ^0.3.1
 
 dev_dependencies:
   flutter_test:
