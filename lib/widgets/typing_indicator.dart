@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
 import '../models/typing_status.dart';
 import '../services/chat_data_service.dart';
+import '../theme/tokens.dart';
+import 'ui/page_backdrop.dart';
 
 /// 打字指示器
 class TypingIndicator extends StatelessWidget {
@@ -16,17 +18,21 @@ class TypingIndicator extends StatelessWidget {
       return const SizedBox.shrink();
     }
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 1),
-            child: _ChatActivityLine(l10n: l10n, statuses: typingStatuses),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 2, 12, 2),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          decoration: BoxDecoration(
+            color: tfGlassFill(
+              Theme.of(context).colorScheme.surfaceContainerHigh,
+              alpha: 0.82,
+            ),
+            borderRadius: TFRadius.pillRadius,
           ),
-        ],
+          child: _ChatActivityLine(l10n: l10n, statuses: typingStatuses),
+        ),
       ),
     );
   }
@@ -58,12 +64,13 @@ class _ChatActivityLine extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
 
     return Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
         Padding(
           padding: const EdgeInsets.only(left: 2, right: 8),
           child: const _TypingIndicatorDots(),
         ),
-        Expanded(
+        Flexible(
           child: Text(
             _buildText(),
             maxLines: 1,

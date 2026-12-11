@@ -1032,7 +1032,10 @@ class _MessageBubbleState extends State<_MessageBubbleContent>
         ? colorScheme.onPrimaryContainer
         : colorScheme.onSurfaceVariant;
     final containerColor = widget.message.isMe
-        ? colorScheme.primaryContainer.withValues(alpha: 0.5)
+        ? Color.alphaBlend(
+            colorScheme.primaryContainer.withValues(alpha: 0.5),
+            colorScheme.surface,
+          )
         : colorScheme.surfaceContainer;
     final senderUid = widget.message.senderUid;
     final senderName = widget.message.senderName?.trim().isNotEmpty == true
