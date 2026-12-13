@@ -54,7 +54,6 @@ import '../services/auth_state.dart';
 import '../services/feature_flags.dart';
 import '../widgets/lock_gate.dart';
 import '../widgets/session_restore_gate.dart';
-import '../utils/talker.dart';
 import '../utils/wide_screen_helper.dart';
 
 class AppRoutes {
