@@ -3796,6 +3796,66 @@ abstract class AppLocalizations {
   /// **'Read'**
   String get chatReadReceiptRead;
 
+  /// No description provided for @chatLoadGapMessages.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} messages in between are not loaded — tap to load'**
+  String chatLoadGapMessages(int count);
+
+  /// No description provided for @chatUnreadDivider.
+  ///
+  /// In en, this message translates to:
+  /// **'New messages below'**
+  String get chatUnreadDivider;
+
+  /// No description provided for @chatJumpToUnread.
+  ///
+  /// In en, this message translates to:
+  /// **'Jump to unread'**
+  String get chatJumpToUnread;
+
+  /// No description provided for @messageActionShowReaders.
+  ///
+  /// In en, this message translates to:
+  /// **'Read by'**
+  String get messageActionShowReaders;
+
+  /// No description provided for @chatReadersTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Read by {count}'**
+  String chatReadersTitle(int count);
+
+  /// No description provided for @chatReadersEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody has read it yet'**
+  String get chatReadersEmpty;
+
+  /// No description provided for @chatReadersHidden.
+  ///
+  /// In en, this message translates to:
+  /// **'This member keeps read status private'**
+  String get chatReadersHidden;
+
+  /// No description provided for @chatReadersNoList.
+  ///
+  /// In en, this message translates to:
+  /// **'Read by {count}, but the server returned no list'**
+  String chatReadersNoList(int count);
+
+  /// No description provided for @chatSendStatusPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Sending…'**
+  String get chatSendStatusPending;
+
+  /// No description provided for @chatSendStatusFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} failed to send'**
+  String chatSendStatusFailed(int count);
+
   /// No description provided for @chatReadReceiptCount.
   ///
   /// In en, this message translates to:

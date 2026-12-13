@@ -292,6 +292,14 @@ class TfFeatureFlags {
   };
 }
 
+/// 已读名单里的一位读者
+class TfReadReceiptReader {
+  final int uid;
+  final String name;
+
+  const TfReadReceiptReader({required this.uid, this.name = ''});
+}
+
 class TfReadReceipt {
   /// 对方（私聊）关闭了已读展示
   final bool hidden;
@@ -305,11 +313,15 @@ class TfReadReceipt {
   /// 私聊：对方当前已读
   final int readerLastSeq;
 
+  /// 群聊：已读
+  final List<TfReadReceiptReader> readers;
+
   const TfReadReceipt({
     this.hidden = false,
     this.read = false,
     this.readCount = 0,
     this.readerLastSeq = 0,
+    this.readers = const [],
   });
 
   factory TfReadReceipt.fromJson(Map<String, dynamic> json) => TfReadReceipt(
@@ -317,6 +329,17 @@ class TfReadReceipt {
     read: json['read'] == true,
     readCount: (json['read_count'] as num?)?.toInt() ?? 0,
     readerLastSeq: (json['reader_last_seq'] as num?)?.toInt() ?? 0,
+    readers: switch (json['readers']) {
+      final List<dynamic> list => [
+        for (final item in list)
+          if (item is Map)
+            TfReadReceiptReader(
+              uid: (item['uid'] as num?)?.toInt() ?? 0,
+              name: (item['name'] as String?) ?? '',
+            ),
+      ],
+      _ => const [],
+    },
   );
 }
 
@@ -4604,11 +4627,19 @@ class TfApiClient {
     int targetUid, {
     int? groupId,
     int beforeMid = 0,
+    int afterMid = 0,
+    int aroundMid = 0,
     int limit = 50,
   }) async {
+    // 游标互斥（around > after > before）
+    // - before：向旧翻
+    // - after：向新翻
+    // - around：以某条为中心
     final body = <String, dynamic>{
       'target_uid': targetUid,
-      'before_mid': beforeMid,
+      'before_mid': aroundMid > 0 || afterMid > 0 ? 0 : beforeMid,
+      'after_mid': aroundMid > 0 ? 0 : afterMid,
+      'around_mid': aroundMid,
       'limit': limit,
     };
     if (groupId != null) body['group_id'] = groupId;

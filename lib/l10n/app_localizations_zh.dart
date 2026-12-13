@@ -1908,6 +1908,44 @@ class AppLocalizationsZh extends AppLocalizations {
   String get chatReadReceiptRead => '已读';
 
   @override
+  String chatLoadGapMessages(int count) {
+    return '中间还有 $count 条消息，点击加载';
+  }
+
+  @override
+  String get chatUnreadDivider => '以下是新消息';
+
+  @override
+  String get chatJumpToUnread => '跳到未读';
+
+  @override
+  String get messageActionShowReaders => '查看已读';
+
+  @override
+  String chatReadersTitle(int count) {
+    return '已读 $count 人';
+  }
+
+  @override
+  String get chatReadersEmpty => '还没有人读过';
+
+  @override
+  String get chatReadersHidden => '该成员未公开已读状态';
+
+  @override
+  String chatReadersNoList(int count) {
+    return '已读 $count 人，服务器未返回名单';
+  }
+
+  @override
+  String get chatSendStatusPending => '正在发送…';
+
+  @override
+  String chatSendStatusFailed(int count) {
+    return '$count 条发送失败';
+  }
+
+  @override
   String chatReadReceiptCount(int count) {
     return '$count 人已读';
   }

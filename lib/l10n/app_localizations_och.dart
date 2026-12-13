@@ -1904,6 +1904,44 @@ class AppLocalizationsOch extends AppLocalizations {
   String get chatReadReceiptRead => '已讀';
 
   @override
+  String chatLoadGapMessages(int count) {
+    return '中間尚有 $count 條訊息，點此載入';
+  }
+
+  @override
+  String get chatUnreadDivider => '以下為新訊息';
+
+  @override
+  String get chatJumpToUnread => '跳至未讀';
+
+  @override
+  String get messageActionShowReaders => '觀已讀';
+
+  @override
+  String chatReadersTitle(int count) {
+    return '已讀 $count 人';
+  }
+
+  @override
+  String get chatReadersEmpty => '尚無人讀';
+
+  @override
+  String get chatReadersHidden => '該員未公開已讀';
+
+  @override
+  String chatReadersNoList(int count) {
+    return '已讀 $count 人，伺服器未回名單';
+  }
+
+  @override
+  String get chatSendStatusPending => '傳送中…';
+
+  @override
+  String chatSendStatusFailed(int count) {
+    return '$count 條傳送失敗';
+  }
+
+  @override
   String chatReadReceiptCount(int count) {
     return '$count 人已讀';
   }

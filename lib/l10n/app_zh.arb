@@ -739,6 +739,21 @@
   "accountOnlineStatusTitle": "展示在线状态",
   "accountOnlineStatusDesc": "关闭后好友将看不到你是否在线（默认展示）",
   "chatReadReceiptRead": "已读",
+  "chatLoadGapMessages": "中间还有 {count} 条消息，点击加载",
+
+  "chatUnreadDivider": "以下是新消息",
+  "chatJumpToUnread": "跳到未读",
+
+  "messageActionShowReaders": "查看已读",
+  "chatReadersTitle": "已读 {count} 人",
+  "chatReadersEmpty": "还没有人读过",
+  "chatReadersHidden": "该成员未公开已读状态",
+
+  "chatReadersNoList": "已读 {count} 人，服务器未返回名单",
+
+  "chatSendStatusPending": "正在发送…",
+  "chatSendStatusFailed": "{count} 条发送失败",
+
   "chatReadReceiptCount": "{count} 人已读",
   "profileEditBio": "个性签名",
   "profileEditBioPlaceholder": "介绍一下自己...",

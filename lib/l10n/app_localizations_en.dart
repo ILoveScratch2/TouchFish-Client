@@ -2016,6 +2016,44 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chatReadReceiptRead => 'Read';
 
   @override
+  String chatLoadGapMessages(int count) {
+    return '$count messages in between are not loaded — tap to load';
+  }
+
+  @override
+  String get chatUnreadDivider => 'New messages below';
+
+  @override
+  String get chatJumpToUnread => 'Jump to unread';
+
+  @override
+  String get messageActionShowReaders => 'Read by';
+
+  @override
+  String chatReadersTitle(int count) {
+    return 'Read by $count';
+  }
+
+  @override
+  String get chatReadersEmpty => 'Nobody has read it yet';
+
+  @override
+  String get chatReadersHidden => 'This member keeps read status private';
+
+  @override
+  String chatReadersNoList(int count) {
+    return 'Read by $count, but the server returned no list';
+  }
+
+  @override
+  String get chatSendStatusPending => 'Sending…';
+
+  @override
+  String chatSendStatusFailed(int count) {
+    return '$count failed to send';
+  }
+
+  @override
   String chatReadReceiptCount(int count) {
     return '$count read';
   }

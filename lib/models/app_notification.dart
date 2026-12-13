@@ -98,7 +98,17 @@ class AppNotification {
 
     if (notification.isMessageEvent) {
       final roomId = roomIdFor(notification);
-      if (roomId != null) return '/chat/$roomId';
+      if (roomId != null) {
+        // 带上 mid 到具体消息
+        final mid = notification.mid;
+        if (mid != null && mid > 0) {
+          return Uri(
+            path: '/chat/$roomId',
+            queryParameters: {'mid': '$mid'},
+          ).toString();
+        }
+        return '/chat/$roomId';
+      }
     }
     if (notification.isAnnouncementEvent) return '/announcement';
     if (notification.isForumEvent) {

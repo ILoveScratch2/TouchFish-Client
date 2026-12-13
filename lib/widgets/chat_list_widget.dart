@@ -193,6 +193,10 @@ class _ChatRoomTileState extends ConsumerState<_ChatRoomTile> {
     final preview = room.lastMessage == null
         ? ''
         : roomPreviewText(room, l10n).trim();
+    // 发送状态优先于最后一条消息
+    final outgoing = ChatDataService.instance.outgoingStatusFor(room.id);
+    // 通知级别决定未读
+    final notifyLevel = ChatDataService.instance.roomNotifyLevel(room.id);
 
     final listTile = ListTile(
       leading: Badge.count(
@@ -213,7 +217,24 @@ class _ChatRoomTileState extends ConsumerState<_ChatRoomTile> {
           fontWeight: unread > 0 ? FontWeight.bold : FontWeight.normal,
         ),
       ),
-      subtitle: preview.isEmpty
+      subtitle: outgoing.failed > 0
+          ? Text(
+              l10n.chatSendStatusFailed(outgoing.failed),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: colorScheme.error,
+                fontWeight: FontWeight.w500,
+              ),
+            )
+          : outgoing.pending > 0
+          ? Text(
+              l10n.chatSendStatusPending,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: colorScheme.primary),
+            )
+          : preview.isEmpty
           ? null
           : Text(
               preview,
@@ -229,6 +250,19 @@ class _ChatRoomTileState extends ConsumerState<_ChatRoomTile> {
         mainAxisAlignment: MainAxisAlignment.center,
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
+          if (notifyLevel == 2 || (notifyLevel == 1 && unread > 0))
+            Padding(
+              padding: const EdgeInsets.only(bottom: 2),
+              child: Icon(
+                notifyLevel == 2
+                    ? Icons.notifications_off_outlined
+                    : Icons.alternate_email,
+                size: 14,
+                color: notifyLevel == 1 && unread > 0
+                    ? colorScheme.primary
+                    : colorScheme.onSurfaceVariant,
+              ),
+            ),
           if (timeText != null)
             Text(
               timeText,

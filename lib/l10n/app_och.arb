@@ -724,6 +724,21 @@
   "accountOnlineStatusTitle": "顯示在線狀態",
   "accountOnlineStatusDesc": "閉之則友人不見君之在線（預設顯示）",
   "chatReadReceiptRead": "已讀",
+  "chatLoadGapMessages": "中間尚有 {count} 條訊息，點此載入",
+
+  "chatUnreadDivider": "以下為新訊息",
+  "chatJumpToUnread": "跳至未讀",
+
+  "messageActionShowReaders": "觀已讀",
+  "chatReadersTitle": "已讀 {count} 人",
+  "chatReadersEmpty": "尚無人讀",
+  "chatReadersHidden": "該員未公開已讀",
+
+  "chatReadersNoList": "已讀 {count} 人，伺服器未回名單",
+
+  "chatSendStatusPending": "傳送中…",
+  "chatSendStatusFailed": "{count} 條傳送失敗",
+
   "chatReadReceiptCount": "{count} 人已讀",
   "profileEditBio": "個性簽名",
   "profileEditBioPlaceholder": "略介自己…",

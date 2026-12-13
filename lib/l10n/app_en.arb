@@ -748,6 +748,49 @@
   "accountOnlineStatusTitle": "Show Online Status",
   "accountOnlineStatusDesc": "Friends can see when you are online (shown by default)",
   "chatReadReceiptRead": "Read",
+  "chatLoadGapMessages": "{count} messages in between are not loaded — tap to load",
+  "chatUnreadDivider": "New messages below",
+  "chatJumpToUnread": "Jump to unread",
+
+  "messageActionShowReaders": "Read by",
+  "chatReadersTitle": "Read by {count}",
+  "@chatReadersTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatReadersEmpty": "Nobody has read it yet",
+  "chatReadersHidden": "This member keeps read status private",
+
+  "chatReadersNoList": "Read by {count}, but the server returned no list",
+  "@chatReadersNoList": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+
+  "chatSendStatusPending": "Sending…",
+  "chatSendStatusFailed": "{count} failed to send",
+  "@chatSendStatusFailed": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+
+  "@chatLoadGapMessages": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+
   "chatReadReceiptCount": "{count} read",
   "@chatReadReceiptCount": {"placeholders": {"count": {"type": "int"}}},
   "profileEditBio": "Bio",

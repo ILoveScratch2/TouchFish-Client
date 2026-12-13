@@ -4,8 +4,10 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../l10n/app_localizations.dart';
 import '../models/local_message_search_result.dart';
 import '../services/chat_data_service.dart';
+import '../utils/message_search.dart';
 import '../utils/talker.dart';
 import '../widgets/ui/empty_state.dart';
+import '../widgets/ui/highlighted_text.dart';
 import '../widgets/ui/error_state.dart';
 
 class GlobalChatSearchScreen extends StatefulWidget {
@@ -22,6 +24,7 @@ class _GlobalChatSearchScreenState extends State<GlobalChatSearchScreen> {
   bool _loading = false;
   bool _failed = false;
   int _searchSeq = 0;
+  String _query = '';
 
   @override
   void dispose() {
@@ -34,6 +37,7 @@ class _GlobalChatSearchScreenState extends State<GlobalChatSearchScreen> {
     _debounce?.cancel();
     final seq = ++_searchSeq;
     final query = value.trim();
+    _query = query;
     setState(() {
       _results = const [];
       _loading = query.isNotEmpty;
@@ -111,10 +115,10 @@ class _GlobalChatSearchScreenState extends State<GlobalChatSearchScreen> {
                       return ListTile(
                         leading: const Icon(Symbols.forum),
                         title: Text(rooms[result.roomId] ?? result.roomId),
-                        subtitle: Text(
-                          result.message.text,
+                        // 与单会话搜索保持一致
+                        subtitle: HighlightedText(
+                          buildSearchExcerpt(result.message.text, _query),
                           maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
                         ),
                         onTap: () => Navigator.pop(context, result),
                       );

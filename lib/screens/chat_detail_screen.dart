@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart' show SchedulerBinding, SchedulerPhase;
 import 'package:super_sliver_list/super_sliver_list.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -18,6 +19,7 @@ import '../widgets/chat/failed_messages_bar.dart';
 import '../widgets/chat/ws_connection_strip.dart';
 import '../utils/call_presentation.dart';
 import '../widgets/chat_input_bar.dart';
+import '../widgets/message_readers_sheet.dart';
 import '../routes/app_routes.dart';
 import 'chat_detail/widgets/chat_detail_banners.dart';
 import 'chat_detail/widgets/message_list_view.dart';
@@ -92,13 +94,28 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
   static const int _jumpWaitFrames = 60;
   static const Duration _jumpLocateBudget = Duration(seconds: 20);
 
-  /// 从精华列表跳进来时给的预算
+  /// 从精华列表跳进来时
   static const Duration _jumpDeepBudget = Duration(seconds: 45);
   static const Duration _jumpGuardDuration = Duration(seconds: 30);
 
   final Set<String> _restFallbackAttempted = {};
   ChatRoom? _currentRoom;
   final List<MentionUser> _mentionUsers = [];
+
+  /// 进入会话时的未读数
+  int _unreadAtOpen = 0;
+
+  /// 第一条未读消息
+  String? _unreadStartKey;
+
+  /// 已划掉未读分隔线
+  bool _unreadAnchorDismissed = false;
+
+  /// 停在底部最新一条 mid
+  int? _bottomNewestMid;
+
+  /// 离开底部后新增的消息数
+  int _awayNewCount = 0;
   bool _isInitialized = false;
   bool _wsConnected = false;
   bool _realMessagingStarted = false;
@@ -264,6 +281,8 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
   @override
   void initState() {
     super.initState();
+    // 在清未读前取
+    _unreadAtOpen = _roomUnreadCount();
     _attachScrollListener();
     _messageController.addListener(_scheduleDraftSave);
     _typingCleanupTimer = Timer.periodic(const Duration(seconds: 1), (_) {
@@ -434,9 +453,7 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
   @override
   void dispose() {
     _flashTimer?.cancel();
-    for (final timer in _pendingWsTimers.values) {
-      timer.cancel();
-    }
+    // 待发消息的回退定时器不取消
     _pendingWsTimers.clear();
     _restFallbackAttempted.clear();
     if (MessageSyncService.instance.activeRoomId == _contactUid) {
@@ -787,6 +804,60 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
     _reportVisibleRead();
   }
 
+  int _roomUnreadCount() {
+    return ChatDataService.instance.rooms
+        .where((room) => room.id == _contactUid)
+        .fold<int>(0, (sum, room) => sum + room.unreadCount);
+  }
+
+  /// 记录第一条未读
+  void _captureUnreadAnchor() {
+    if (_unreadAnchorDismissed || _unreadStartKey != null) return;
+    final messages = _messages;
+    if (messages.isEmpty) return;
+    final level = ChatDataService.instance.roomNotifyLevel(_contactUid);
+    if (level == 2) return;
+    if (level == 1) {
+      // 仅提醒 @我
+      for (var i = messages.length - 1; i >= 0; i--) {
+        final message = messages[i];
+        if (message.isMe) continue;
+        if (message.mentionsMe) {
+          _unreadStartKey = chatMessageStableKey(message);
+          return;
+        }
+      }
+      return;
+    }
+    if (_unreadAtOpen <= 0) return;
+    // unread >= 已加载条数
+    // 这一页都没有读
+    final index = (messages.length - _unreadAtOpen).clamp(
+      0,
+      messages.length - 1,
+    );
+    _unreadStartKey = chatMessageStableKey(messages[index]);
+  }
+
+  /// 跳到第一条未读
+  void _jumpToUnread() {
+    final key = _unreadStartKey;
+    if (key == null) return;
+    final index = _messages.indexWhere((m) => chatMessageStableKey(m) == key);
+    if (index < 0) return;
+    _follower.stopFollowing();
+    _landOnMessage(index, token: _beginJump());
+  }
+
+  /// 划掉未读分隔线
+  void _dismissUnreadAnchor() {
+    if (_unreadStartKey == null) return;
+    setState(() {
+      _unreadStartKey = null;
+      _unreadAnchorDismissed = true;
+    });
+  }
+
   /// 本地清未读 + 上报回执。返回回执是否真的发出（断线时为 false）。
   bool _clearRoomUnread(int? lastMid) {
     ChatDataService.instance.clearUnread(_contactUid);
@@ -818,6 +889,7 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
         _isLoadingMessages = false;
         _hasMoreMessages = page.hasMore;
       });
+      _captureUnreadAnchor();
       _follower.reset();
       _markVisibleMessagesRead();
       _refreshReadReceipt();
@@ -888,6 +960,14 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
     if (_showBackToBottom != showBackToBottom && mounted) {
       setState(() => _showBackToBottom = showBackToBottom);
     }
+    // 滚回底部
+    if (_isNearBottom) {
+      _bottomNewestMid ??= _latestMid();
+      if (_awayNewCount != 0) {
+        _bottomNewestMid = _latestMid();
+        _applyAwayCount(0);
+      }
+    }
     _follower.notePosition();
     _reportVisibleRead();
 
@@ -913,8 +993,10 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
     final position = _scrollController.position;
     if (position.maxScrollExtent <= 0 || _messages.length <= 1) return;
 
-    // reverse:true 列表中 index=0 为最新消息，pixels=0 为底部（最新）
-    // pixels=max 为顶部（最旧）。
+    // reverse:true 列表中
+    //  index=0 为最新消息
+    //  pixels=0 为底部（最新）
+    // pixels=max 为顶部（最旧）
     // 因此消息在滚动坐标中的近似位置与其列表 index 同向
     final total = _messages.length;
     final extentPerItem = position.maxScrollExtent / (total - 1);
@@ -1113,11 +1195,55 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
     }
     if (countChanged || lastIdChanged) {
       _markVisibleMessagesRead(previousLastId: previousLastId);
+      _syncAwayCount(next);
     }
     // 消息 key
     if (_currentRoom?.type == ChatType.group) {
       _scheduleGroupMetaRefresh();
     }
+  }
+
+  /// 回到底部按钮上的新消息角标
+  int? _latestMid([List<ChatMessage>? snapshot]) {
+    final messages = snapshot ?? _messages;
+    for (var i = messages.length - 1; i >= 0; i--) {
+      final mid = messages[i].mid;
+      if (mid != null) return mid;
+    }
+    return null;
+  }
+
+  void _syncAwayCount([List<ChatMessage>? snapshot]) {
+    final messages = snapshot ?? _messages;
+    final newestMid = _latestMid(messages);
+    if (_isNearBottom) {
+      _bottomNewestMid = newestMid;
+      if (_awayNewCount != 0) _applyAwayCount(0);
+      return;
+    }
+    final baseline = _bottomNewestMid;
+    if (baseline == null) return;
+    var count = 0;
+    for (final message in messages) {
+      final mid = message.mid;
+      if (mid != null && mid > baseline) count++;
+    }
+    if (count != _awayNewCount) _applyAwayCount(count);
+  }
+
+  /// 服务层可能在 build 期间 notify
+  void _applyAwayCount(int count) {
+    if (!mounted) return;
+    final phase = SchedulerBinding.instance.schedulerPhase;
+    if (phase == SchedulerPhase.idle ||
+        phase == SchedulerPhase.postFrameCallbacks) {
+      setState(() => _awayNewCount = count);
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _awayNewCount == count) return;
+      setState(() => _awayNewCount = count);
+    });
   }
 
   void _scheduleGroupMetaRefresh() {
@@ -2036,7 +2162,7 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
     int? durationMs,
   }) async {
     _pendingWsTimers.remove(clientMid);
-    if (!mounted) return;
+    // 不能按 mounted 提前返回
     if (!_restFallbackAttempted.add(clientMid)) return;
 
     final msgs = ChatDataService.instance.getMessages(_contactUid);
@@ -2072,7 +2198,7 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
       );
     } else {
       _failMessage(clientMid, reason: 'send.rejected');
-      _showSendFailedSnackBar();
+      if (mounted) _showSendFailedSnackBar();
     }
   }
 
@@ -2753,25 +2879,9 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
     unawaited(_jumpToMessageMid(mid));
   }
 
-  Future<void> _jumpToMessageMid(int mid) async {
-    if (!mounted) return;
-    _follower.stopFollowing();
-    final token = _beginJump();
-    final indexNow = _messages.indexWhere((message) => message.mid == mid);
-    if (indexNow >= 0) {
-      _landOnMessage(indexNow, token: token);
-      return;
-    }
-    final result = await _locateMessageInHistory(
-      (messages) => messages.indexWhere((message) => message.mid == mid),
-      token: token,
-    );
-    final index = result.index;
-    if (index == null) {
-      _handleLocateMiss(token, result);
-      return;
-    }
-    _landOnMessage(index, token: token);
+  /// 跳到指定 mid
+  Future<void> _jumpToMessageMid(int mid) {
+    return _jumpToMessageRefs(mid: mid);
   }
 
   int _indexOfMessage(ChatMessage target) {
@@ -2884,6 +2994,19 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
       _showJumpMessageNotFound();
       return;
     }
+    // 快路径：直接以该 mid 为中心的历史
+    final landed = await ChatDataService.instance.loadAroundMessage(
+      _contactUid,
+      mid,
+    );
+    if (!mounted || token != _jumpToken) return;
+    if (landed) {
+      final index = _messages.indexWhere(matches);
+      if (index >= 0) {
+        _landOnMessage(index, token: token);
+        return;
+      }
+    }
     final result = await _locateMessageInHistory(
       (messages) => messages.indexWhere(matches),
       token: token,
@@ -2895,6 +3018,28 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
       return;
     }
     _landOnMessage(index, token: token);
+  }
+
+  /// 打开已读
+  void _showReaders(ChatMessage message) {
+    final mid = message.mid;
+    if (mid == null) return;
+    unawaited(
+      showMessageReadersSheet(context, roomId: _contactUid, mid: mid),
+    );
+  }
+
+  /// 中间还有 N 条
+  /// 以空洞边缘为中心补
+  Future<void> _loadGapAround(ChatMessage message) async {
+    final mid = message.mid;
+    if (mid == null) return;
+    final ok = await ChatDataService.instance.loadAroundMessage(
+      _contactUid,
+      mid,
+    );
+    if (!mounted) return;
+    if (!ok) _showJumpMessageNotFound();
   }
 
   /// 等待并发中的消息加载
@@ -3491,6 +3636,10 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
                                         onRecall: _recallMessage,
                                         onDelete: _deleteLocalMessage,
                                         onRetry: _resendMessage,
+                                        onLoadGap: _loadGapAround,
+                                        unreadStartKey: _unreadStartKey,
+                                        onDismissUnread: _dismissUnreadAnchor,
+                                        onShowReaders: _showReaders,
                                         onQuoteTap: _scrollToQuotedMessage,
                                         onPinToggle: _togglePin,
                                         onEssenceToggle: _toggleEssence,
@@ -3529,6 +3678,18 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
                       ),
                     ),
                   ),
+                  if (_unreadStartKey != null)
+                    Positioned(
+                      right: 12,
+                      // 叠在回到底部上方
+                      bottom: 8 + 48 + 6,
+                      child: FloatingActionButton.small(
+                        heroTag: 'chat-jump-to-unread',
+                        tooltip: l10n.chatJumpToUnread,
+                        onPressed: _jumpToUnread,
+                        child: const Icon(Icons.mark_chat_unread_outlined),
+                      ),
+                    ),
                   Positioned(
                     right: 12,
                     bottom: 8,
@@ -3540,11 +3701,16 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
                         duration: TFMotion.respecting(context, TFMotion.base),
                         child: IgnorePointer(
                           ignoring: !_showBackToBottom,
-                          child: FloatingActionButton.small(
-                            heroTag: 'chat-back-to-bottom',
-                            tooltip: l10n.chatBackToBottom,
-                            onPressed: _scrollToBottom,
-                            child: const Icon(Icons.arrow_downward),
+                          // 角标 = 离开底部之后新到的条数
+                          child: Badge(
+                            isLabelVisible: _awayNewCount > 0,
+                            label: Text('$_awayNewCount'),
+                            child: FloatingActionButton.small(
+                              heroTag: 'chat-back-to-bottom',
+                              tooltip: l10n.chatBackToBottom,
+                              onPressed: _scrollToBottom,
+                              child: const Icon(Icons.arrow_downward),
+                            ),
                           ),
                         ),
                       ),

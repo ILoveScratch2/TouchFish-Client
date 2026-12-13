@@ -120,6 +120,7 @@ enum MessageActionKind {
   recall,
   delete,
   viewOriginal,
+  readers,
 }
 
 /// 单条消息动作
@@ -279,6 +280,7 @@ List<MessageAction> buildMessageActions(
   VoidCallback? onPinToggle,
   VoidCallback? onEssenceToggle,
   VoidCallback? onEnterSelectionMode,
+  VoidCallback? onShowReaders,
 }) {
   final l10n = AppLocalizations.of(context)!;
   final colorScheme = Theme.of(context).colorScheme;
@@ -321,6 +323,13 @@ List<MessageAction> buildMessageActions(
         icon: Symbols.select_all,
         label: l10n.messageActionSelectMultiple,
         onInvoke: onEnterSelectionMode,
+      ),
+    if (onShowReaders != null && actionable && message.isMe)
+      MessageAction(
+        kind: MessageActionKind.readers,
+        icon: Symbols.groups,
+        label: l10n.messageActionShowReaders,
+        onInvoke: onShowReaders,
       ),
     if (canPin)
       MessageAction(
@@ -368,6 +377,7 @@ List<MessageAction> buildMessageActions(
 const Set<MessageActionKind> _hoverActionKinds = {
   MessageActionKind.reply,
   MessageActionKind.forward,
+  MessageActionKind.readers,
   MessageActionKind.pin,
   MessageActionKind.essence,
   MessageActionKind.recall,
@@ -384,6 +394,7 @@ const Set<MessageActionKind> _desktopMenuKinds = {
   MessageActionKind.delete,
   MessageActionKind.pin,
   MessageActionKind.essence,
+  MessageActionKind.readers,
   MessageActionKind.viewOriginal,
 };
 
@@ -420,6 +431,9 @@ class MessageBubble extends HookWidget {
   final bool essenceEnabled;
   final VoidCallback? onPinToggle;
   final VoidCallback? onEssenceToggle;
+
+  /// 群聊消息查看已读
+  final VoidCallback? onShowReaders;
 
   /// 发送失败的消息
   final VoidCallback? onRetry;
@@ -459,6 +473,7 @@ class MessageBubble extends HookWidget {
     this.canEssence = false,
     this.essenceEnabled = true,
     this.onPinToggle,
+    this.onShowReaders,
     this.onEssenceToggle,
     this.onRetry,
     this.readReceiptLabel,
@@ -512,6 +527,9 @@ class MessageBubble extends HookWidget {
         onEssenceToggle: onEssenceToggle == null
             ? null
             : () => latest.value.onEssenceToggle?.call(),
+        onShowReaders: onShowReaders == null
+            ? null
+            : () => latest.value.onShowReaders?.call(),
         onRetry: onRetry == null ? null : () => latest.value.onRetry?.call(),
         readReceiptLabel: readReceiptLabel,
         readReceiptAvatarUrl: readReceiptAvatarUrl,
@@ -633,6 +651,7 @@ class _MessageBubbleContent extends StatefulWidget {
   final bool essenceEnabled;
   final VoidCallback? onPinToggle;
   final VoidCallback? onEssenceToggle;
+  final VoidCallback? onShowReaders;
   final VoidCallback? onRetry;
   final String? readReceiptLabel;
   final String? readReceiptAvatarUrl;
@@ -663,6 +682,7 @@ class _MessageBubbleContent extends StatefulWidget {
     this.essenceEnabled = true,
     this.onPinToggle,
     this.onEssenceToggle,
+    this.onShowReaders,
     this.onRetry,
     this.readReceiptLabel,
     this.readReceiptAvatarUrl,
@@ -773,6 +793,7 @@ class _MessageBubbleState extends State<_MessageBubbleContent>
       onRecall: widget.onRecall,
       onDelete: widget.onDelete,
       onPinToggle: widget.onPinToggle,
+      onShowReaders: widget.onShowReaders,
       onEssenceToggle: widget.onEssenceToggle,
     ).where((action) => _hoverActionKinds.contains(action.kind)).toList();
   }
@@ -837,6 +858,7 @@ class _MessageBubbleState extends State<_MessageBubbleContent>
       onRecall: widget.onRecall,
       onDelete: widget.onDelete,
       onPinToggle: widget.onPinToggle,
+      onShowReaders: widget.onShowReaders,
       onEssenceToggle: widget.onEssenceToggle,
       onEnterSelectionMode: widget.onEnterSelectionMode,
     );
@@ -867,6 +889,7 @@ class _MessageBubbleState extends State<_MessageBubbleContent>
       onRecall: widget.onRecall,
       onDelete: widget.onDelete,
       onPinToggle: widget.onPinToggle,
+      onShowReaders: widget.onShowReaders,
       onEssenceToggle: widget.onEssenceToggle,
     ).where((action) => _desktopMenuKinds.contains(action.kind)).toList();
     if (actions.isEmpty) return;
@@ -1860,6 +1883,7 @@ class _MessageBubbleState extends State<_MessageBubbleContent>
       onRecall: widget.onRecall,
       onDelete: widget.onDelete,
       onPinToggle: widget.onPinToggle,
+      onShowReaders: widget.onShowReaders,
       onEssenceToggle: widget.onEssenceToggle,
     ).where((action) => _desktopMenuKinds.contains(action.kind));
 

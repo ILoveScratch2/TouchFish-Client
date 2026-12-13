@@ -113,6 +113,18 @@ class MessageListView extends StatelessWidget {
   /// 本轮新增消息
   final Set<String> entranceKeys;
 
+  /// 点击中间还有 N 条消息
+  final Function(ChatMessage message)? onLoadGap;
+
+  /// 本轮进入会话时的第一条未读
+  final String? unreadStartKey;
+
+  /// 群聊某条消息已读名单
+  final Function(ChatMessage message)? onShowReaders;
+
+  /// 划掉以下是新消息分隔线
+  final VoidCallback? onDismissUnread;
+
   const MessageListView({
     super.key,
     required this.messages,
@@ -148,6 +160,10 @@ class MessageListView extends StatelessWidget {
     this.peerReadSeq,
     this.groupReadCounts = const {},
     this.entranceKeys = const {},
+    this.onLoadGap,
+    this.unreadStartKey,
+    this.onShowReaders,
+    this.onDismissUnread,
     this.highlightedMid,
   });
 
@@ -319,6 +335,13 @@ class MessageListView extends StatelessWidget {
                     ? (_) => onDelete?.call(message)
                     : null,
                 onRetry: () => onRetry(message),
+                // 只有群聊、自己发的、已入库的消息才有谁读了
+                onShowReaders:
+                    onShowReaders != null &&
+                        currentRoom?.type == ChatType.group &&
+                        message.isMe
+                    ? () => onShowReaders!(message)
+                    : null,
                 onQuoteTap: onQuoteTap,
                 showAvatar: showAvatar,
                 galleryItems: message.media == null || galleryItems.isEmpty
@@ -364,6 +387,16 @@ class MessageListView extends StatelessWidget {
                   ? FlashHighlight(active: true, child: bubble)
                   : bubble;
 
+              // 跳转窗口与相邻消息之间可能缺
+              final currentSeq = message.roomSeq;
+              final previousSeq = previous?.roomSeq;
+              final gapCount =
+                  (currentSeq != null &&
+                      previousSeq != null &&
+                      currentSeq - previousSeq > 1)
+                  ? currentSeq - previousSeq - 1
+                  : 0;
+
               final selectionWrapped = _SelectionWrapper(
                 isSelectionMode: isSelectionMode,
                 isSelected:
@@ -375,9 +408,30 @@ class MessageListView extends StatelessWidget {
               // 外层键始终存在
               final keyed = KeyedSubtree(key: rowKey, child: selectionWrapped);
 
-              if (bubbleHandlesSwipe) return keyed;
+              Widget wrapGap(Widget child) {
+                final load = onLoadGap;
+                final isUnreadStart =
+                    unreadStartKey != null && stableKey == unreadStartKey;
+                if (gapCount <= 0 && !isUnreadStart) return child;
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (gapCount > 0 && load != null)
+                      _MessageGapRow(
+                        count: gapCount,
+                        onTap: () => load(message),
+                      ),
+                    if (isUnreadStart) _UnreadDividerRow(
+                      onDismiss: onDismissUnread,
+                    ),
+                    child,
+                  ],
+                );
+              }
 
-              return Dismissible(
+              if (bubbleHandlesSwipe) return wrapGap(keyed);
+
+              return wrapGap(Dismissible(
                 key: rowKey,
                 direction: message.isDeleted || isSelectionMode
                     ? DismissDirection.none
@@ -397,7 +451,7 @@ class MessageListView extends StatelessWidget {
                   ),
                 ),
                 child: keyed,
-              );
+              ));
             },
           ),
         ),
@@ -556,6 +610,107 @@ class _SelectionIndicator extends StatelessWidget {
             color: colorScheme.onPrimary,
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// 中间缺提示行
+class _MessageGapRow extends StatelessWidget {
+  const _MessageGapRow({required this.count, required this.onTap});
+
+  final int count;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: TFSpace.sm),
+      child: Center(
+        child: Material(
+          color: scheme.surfaceContainerHighest.withValues(alpha: 0.8),
+          borderRadius: BorderRadius.circular(TFRadius.pill),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(TFRadius.pill),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: TFSpace.md,
+                vertical: 6,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.unfold_more_rounded,
+                    size: 16,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    l10n?.chatLoadGapMessages(count) ?? '$count',
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 未读分隔线 可横向划走
+class _UnreadDividerRow extends StatelessWidget {
+  const _UnreadDividerRow({this.onDismiss});
+
+  final VoidCallback? onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    const divider = _UnreadDivider();
+    final dismiss = onDismiss;
+    if (dismiss == null) return divider;
+    return Dismissible(
+      key: const ValueKey('chat-unread-divider'),
+      direction: DismissDirection.horizontal,
+      onDismissed: (_) => dismiss(),
+      child: divider,
+    );
+  }
+}
+
+class _UnreadDivider extends StatelessWidget {
+  const _UnreadDivider();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: TFSpace.sm),
+      child: Row(
+        children: [
+          const SizedBox(width: TFSpace.md),
+          Expanded(child: Divider(color: scheme.primary.withValues(alpha: 0.35))),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: TFSpace.sm),
+            child: Text(
+              l10n?.chatUnreadDivider ?? '',
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: scheme.primary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          Expanded(child: Divider(color: scheme.primary.withValues(alpha: 0.35))),
+          const SizedBox(width: TFSpace.md),
+        ],
       ),
     );
   }

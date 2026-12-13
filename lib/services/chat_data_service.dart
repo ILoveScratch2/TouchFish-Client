@@ -2688,6 +2688,14 @@ class ChatDataService extends ChangeNotifier {
     _bumpReadReceiptRevision();
   }
 
+  /// 即时拉取一条消息的已读情况（含读者名单）
+  Future<TfReadReceipt?> fetchReadReceipt(String roomId, int mid) async {
+    final uid = AuthState.instance.uid;
+    final password = AuthState.instance.password;
+    if (uid == null || password == null) return null;
+    return TfApiClient.instance.queryReadReceipt(uid, password, roomId, mid);
+  }
+
   Future<void> refreshReadReceipt(String roomId, int mid) async {
     final uid = AuthState.instance.uid;
     final password = AuthState.instance.password;
@@ -2854,6 +2862,113 @@ class ChatDataService extends ChangeNotifier {
       if (_activeHistoryReads[roomId] == token) {
         _activeHistoryReads.remove(roomId);
       }
+    }
+  }
+
+  /// 发出去了但没有mid的消息
+  ({int pending, int failed}) outgoingStatusFor(String roomId) {
+    final cache = _messageCache[roomId];
+    if (cache == null) return (pending: 0, failed: 0);
+    var pending = 0;
+    var failed = 0;
+    for (final message in cache) {
+      if (!message.isMe || message.mid != null || message.isDeleted) continue;
+      switch (message.status) {
+        case MessageStatus.failed:
+          failed++;
+        case MessageStatus.pending:
+          pending++;
+        case MessageStatus.sent:
+        case MessageStatus.delivered:
+          break;
+      }
+    }
+    return (pending: pending, failed: failed);
+  }
+
+  /// 把一段任意方向的历史窗口并入缓存
+  void mergeHistoryWindow(String roomId, List<ChatMessage> window) {
+    if (window.isEmpty) return;
+    final cached = _messageCache[roomId];
+    if (cached == null) {
+      setMessages(roomId, window);
+      return;
+    }
+    final merged = _attachOlderMessages(cached, window, const []);
+    if (identical(merged, cached)) return;
+    setMessages(roomId, merged);
+  }
+
+  /// 以 [mid] 为中心取一窗历史并入缓存
+  /// 返回目标是否落在窗口里
+  Future<bool> loadAroundMessage(
+    String roomId,
+    int mid, {
+    int limit = _messagePageSize,
+  }) async {
+    final uid = AuthState.instance.uid;
+    final password = AuthState.instance.password;
+    if (uid == null || password == null) return false;
+    final generation = _generation;
+    final rk = roomKey(roomId);
+    try {
+      final window = await TfApiClient.instance.queryMessageHistory(
+        uid,
+        password,
+        rk > 0 ? rk : 0,
+        groupId: rk < 0 ? -rk : null,
+        aroundMid: mid,
+        limit: limit,
+      );
+      if (_generation != generation || AuthState.instance.uid != uid) {
+        return false;
+      }
+      if (window.isEmpty) return false;
+      final filled = _fillSenderInfo(window);
+      mergeHistoryWindow(roomId, filled);
+      return filled.any((m) => m.mid == mid);
+    } catch (error, stackTrace) {
+      talker.error('loadAroundMessage failed for $roomId@$mid', error, stackTrace);
+      return false;
+    }
+  }
+
+  /// 向更新的方向补一页
+  Future<int> loadNewerMessages(
+    String roomId, {
+    int limit = _messagePageSize,
+  }) async {
+    final uid = AuthState.instance.uid;
+    final password = AuthState.instance.password;
+    if (uid == null || password == null) return 0;
+    final generation = _generation;
+    final cached = _messageCache[roomId];
+    if (cached == null || cached.isEmpty) return 0;
+    int? newestMid;
+    for (final m in cached) {
+      final mid = m.mid;
+      if (mid != null && (newestMid == null || mid > newestMid)) newestMid = mid;
+    }
+    if (newestMid == null) return 0;
+    final rk = roomKey(roomId);
+    try {
+      final newer = await TfApiClient.instance.queryMessageHistory(
+        uid,
+        password,
+        rk > 0 ? rk : 0,
+        groupId: rk < 0 ? -rk : null,
+        afterMid: newestMid,
+        limit: limit,
+      );
+      if (_generation != generation || AuthState.instance.uid != uid) return 0;
+      if (newer.isEmpty) return 0;
+      final filled = _fillSenderInfo(newer);
+      final before = _messageCache[roomId]?.length ?? 0;
+      mergeHistoryWindow(roomId, filled);
+      return (_messageCache[roomId]?.length ?? 0) - before;
+    } catch (error, stackTrace) {
+      talker.error('loadNewerMessages failed for $roomId', error, stackTrace);
+      return 0;
     }
   }
 
