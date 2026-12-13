@@ -1855,6 +1855,9 @@
   "settingsCategoryConnection": "连接",
   "settingsCategoryStorage": "存储",
   "settingsLocalStorageTitle": "本地存储",
+  "settingsCallRingtoneTitle": "来电铃声",
+  "settingsCallRingtoneDesc": "来电时播放铃声。关闭后仍会显示来电通知与震动提示。",
+
   "settingsNotifyWithHaptic": "通知触感反馈",
   "settingsNotifyWithHapticDescription": "收到应用内新通知时触发触感反馈",
   "settingsLockscreenReplyTitle": "锁屏快捷回复",
@@ -2254,6 +2257,10 @@
   "callIncoming": "来电 · 视频通话",
   "callNotificationTitle": "来电",
   "callNotificationBody": "{name} 正在呼叫你",
+  "callInviteTitle": "视频通话来电",
+  "callInviteSubtitle": "邀请你进行视频通话",
+  "callIgnore": "忽略",
+
   "callWaitingForPeer": "正在等待对方…",
   "callAccept": "接听",
   "callDecline": "拒绝",

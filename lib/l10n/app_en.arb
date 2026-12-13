@@ -1929,6 +1929,9 @@
   "settingsCategoryConnection": "Connection",
   "settingsCategoryStorage": "Storage",
   "settingsLocalStorageTitle": "Local storage",
+  "settingsCallRingtoneTitle": "Call ringtone",
+  "settingsCallRingtoneDesc": "Play the ringtone for incoming calls. Turning it off keeps the call notification and vibration.",
+
   "settingsNotifyWithHaptic": "Haptic Feedback on Notification",
   "settingsNotifyWithHapticDescription": "Trigger haptic feedback when a new in-app notification arrives",
   "settingsLockscreenReplyTitle": "Quick Reply on Lock Screen",
@@ -2349,6 +2352,10 @@
       }
     }
   },
+  "callInviteTitle": "Incoming video call",
+  "callInviteSubtitle": "Invites you to a video call",
+  "callIgnore": "Ignore",
+
   "callWaitingForPeer": "Waiting for the peer…",
   "callAccept": "Accept",
   "callDecline": "Decline",

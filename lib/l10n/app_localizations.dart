@@ -9100,6 +9100,18 @@ abstract class AppLocalizations {
   /// **'Local storage'**
   String get settingsLocalStorageTitle;
 
+  /// No description provided for @settingsCallRingtoneTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Call ringtone'**
+  String get settingsCallRingtoneTitle;
+
+  /// No description provided for @settingsCallRingtoneDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Play the ringtone for incoming calls. Turning it off keeps the call notification and vibration.'**
+  String get settingsCallRingtoneDesc;
+
   /// No description provided for @settingsNotifyWithHaptic.
   ///
   /// In en, this message translates to:
@@ -11073,6 +11085,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{name} is calling you'**
   String callNotificationBody(String name);
+
+  /// No description provided for @callInviteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Incoming video call'**
+  String get callInviteTitle;
+
+  /// No description provided for @callInviteSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Invites you to a video call'**
+  String get callInviteSubtitle;
+
+  /// No description provided for @callIgnore.
+  ///
+  /// In en, this message translates to:
+  /// **'Ignore'**
+  String get callIgnore;
 
   /// No description provided for @callWaitingForPeer.
   ///

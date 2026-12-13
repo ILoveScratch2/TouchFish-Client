@@ -2473,6 +2473,10 @@ class _SettingsScreenState extends State<SettingsScreen>
         return l10n.settingsNotificationSoundTitle;
       case 'settingsNotificationSoundDesc':
         return l10n.settingsNotificationSoundDesc;
+      case 'settingsCallRingtoneTitle':
+        return l10n.settingsCallRingtoneTitle;
+      case 'settingsCallRingtoneDesc':
+        return l10n.settingsCallRingtoneDesc;
       case 'settingsNotifyWithHaptic':
         return l10n.settingsNotifyWithHaptic;
       case 'settingsNotifyWithHapticDescription':

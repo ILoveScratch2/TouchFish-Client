@@ -38,6 +38,7 @@ import 'services/ticket_inbox_service.dart';
 import 'services/single_instance_service.dart';
 import 'services/feature_flags.dart';
 import 'services/notification_service.dart';
+import 'services/sound_service.dart';
 import 'services/presence_service.dart';
 import 'services/battery_prompt_flow.dart';
 import 'services/update_preferences.dart';
@@ -54,6 +55,7 @@ import 'widgets/rsa_key_prompts.dart';
 import 'widgets/app_virtual_keyboard.dart';
 import 'utils/call_presentation.dart';
 import 'widgets/call_floating_panel.dart';
+import 'widgets/incoming_call_overlay.dart';
 import 'widgets/notification_overlay.dart';
 import 'widgets/security_notice_banners.dart';
 import 'widgets/window_frame.dart';
@@ -105,6 +107,8 @@ Future<void> main() async {
     registerTalkerErrorHandlers();
 
     MediaKit.ensureInitialized();
+    // 提示音播放器提前建
+    SoundService.instance.warmUp();
     initializeKeyboardLayouts();
 
     final isDesktop =
@@ -459,6 +463,18 @@ class _TouchFishAppState extends State<TouchFishApp>
   late bool _wasLoggedIn;
   RsaKeyCheckResult? _pendingRestoreKeyCheck;
 
+  /// 来电被接听后打开通话界面
+  Future<void> _openCallAfterAccept(int peerUid) async {
+    if (useFloatingCallPanel) return;
+    final path = AppRoutes.callPath(peerUid);
+    final current = _router.routerDelegate.currentConfiguration.uri.toString();
+    if (current == path || current.startsWith('${AppRoutes.call}/')) {
+      _router.replace(path);
+      return;
+    }
+    await _router.push(path);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -466,20 +482,6 @@ class _TouchFishAppState extends State<TouchFishApp>
     _wasLoggedIn = AuthState.instance.isLoggedIn;
     AuthState.instance.sessionListenable.addListener(_onAuthStateChanged);
     AuthState.instance.addListener(_onAuthNotice);
-    CallService.instance.onOpenCallScreen =
-        (peerUid, {required bool isIncoming}) async {
-          // 桌面端：来电直接由主窗口里的浮动面板呈现，不推整页路由，
-          // 也不抢窗口焦点（面板本身就是应用内的一层）。
-          if (useFloatingCallPanel) return;
-          final path = AppRoutes.callPath(peerUid);
-          final current = _router.routerDelegate.currentConfiguration.uri
-              .toString();
-          if (current == path || current.startsWith('${AppRoutes.call}/')) {
-            _router.replace(path);
-            return;
-          }
-          await _router.push(path);
-        };
     CallService.instance.init();
     unawaited(AppNotificationService.instance.initialize(_router));
     BackgroundPermissionService.instance.installNotificationRouteHandler();
@@ -1114,6 +1116,10 @@ class _TouchFishAppState extends State<TouchFishApp>
                 ),
                 // 通话浮层：可拖动 / 可缩放，聊天照用。
                 const Positioned.fill(child: CallFloatingPanel()),
+                // 来电邀请弹层：接听前只出现这一层，接听后通话界面才出现。
+                Positioned.fill(
+                  child: IncomingCallOverlay(onAccepted: _openCallAfterAccept),
+                ),
               ],
             );
             final Widget app;

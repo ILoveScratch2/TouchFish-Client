@@ -4978,6 +4978,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsLocalStorageTitle => 'Local storage';
 
   @override
+  String get settingsCallRingtoneTitle => 'Call ringtone';
+
+  @override
+  String get settingsCallRingtoneDesc =>
+      'Play the ringtone for incoming calls. Turning it off keeps the call notification and vibration.';
+
+  @override
   String get settingsNotifyWithHaptic => 'Haptic Feedback on Notification';
 
   @override
@@ -6065,6 +6072,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String callNotificationBody(String name) {
     return '$name is calling you';
   }
+
+  @override
+  String get callInviteTitle => 'Incoming video call';
+
+  @override
+  String get callInviteSubtitle => 'Invites you to a video call';
+
+  @override
+  String get callIgnore => 'Ignore';
 
   @override
   String get callWaitingForPeer => 'Waiting for the peer…';

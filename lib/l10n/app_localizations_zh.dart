@@ -4747,6 +4747,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsLocalStorageTitle => '本地存储';
 
   @override
+  String get settingsCallRingtoneTitle => '来电铃声';
+
+  @override
+  String get settingsCallRingtoneDesc => '来电时播放铃声。关闭后仍会显示来电通知与震动提示。';
+
+  @override
   String get settingsNotifyWithHaptic => '通知触感反馈';
 
   @override
@@ -5777,6 +5783,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String callNotificationBody(String name) {
     return '$name 正在呼叫你';
   }
+
+  @override
+  String get callInviteTitle => '视频通话来电';
+
+  @override
+  String get callInviteSubtitle => '邀请你进行视频通话';
+
+  @override
+  String get callIgnore => '忽略';
 
   @override
   String get callWaitingForPeer => '正在等待对方…';

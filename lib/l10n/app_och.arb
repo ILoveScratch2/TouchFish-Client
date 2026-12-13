@@ -1874,6 +1874,9 @@
   "settingsCategoryConnection": "接",
   "settingsCategoryStorage": "儲",
   "settingsLocalStorageTitle": "本地儲存",
+  "settingsCallRingtoneTitle": "來電鈴聲",
+  "settingsCallRingtoneDesc": "來電時鳴鈴。閉後仍有來電提示與震動。",
+
   "settingsNotifyWithHaptic": "通知觸感反饋",
   "settingsNotifyWithHapticDescription": "收到應用內新通知時觸發觸感反饋",
   "settingsLockscreenReplyTitle": "鎖屏快捷回覆",
@@ -2266,6 +2269,10 @@
   "callIncoming": "來電 · 視訊通話",
   "callNotificationTitle": "來電",
   "callNotificationBody": "{name} 正呼你",
+  "callInviteTitle": "視訊通話來電",
+  "callInviteSubtitle": "邀你視訊通話",
+  "callIgnore": "略過",
+
   "callWaitingForPeer": "俟彼應…",
   "callAccept": "接之",
   "callDecline": "卻之",

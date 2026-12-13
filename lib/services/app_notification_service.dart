@@ -18,6 +18,7 @@ import '../utils/notification_avatar_attachment.dart';
 import '../utils/talker.dart';
 import 'inline_reply_service.dart';
 import 'permission_center.dart';
+import 'sound_service.dart';
 
 const appNotificationBaseDuration = Duration(seconds: 5);
 
@@ -328,7 +329,7 @@ class AppNotificationService extends ChangeNotifier
       if (_suppressInAppBanners) return;
       if (!settings.getValue<bool>('inAppNotifications', true)) return;
       _levelState.add(notification);
-      _playNotificationFeedback();
+      _playNotificationFeedback(notification: notification);
       _rebuildAggregatedBanners();
       return;
     }
@@ -350,7 +351,8 @@ class AppNotificationService extends ChangeNotifier
       await _showSystemNotification(notification);
       return;
     }
-    _playNotificationFeedback();
+    // 强提醒用更尖锐的 alert
+    _playNotificationFeedback(sound: AppSound.alert);
     add(notification);
   }
 
@@ -368,7 +370,7 @@ class AppNotificationService extends ChangeNotifier
     if (!settings.getValue<bool>('systemNotifications', true) ||
         !_localNotificationsReady) {
       // 用户关了系统通知
-      _playNotificationFeedback();
+      _hapticOnly();
       add(
         AppNotification(
           id: id,
@@ -413,7 +415,7 @@ class AppNotificationService extends ChangeNotifier
     if (await _shouldShowInApp()) {
       if (_suppressInAppBanners) return;
       if (!settings.getValue<bool>('inAppNotifications', true)) return;
-      _playNotificationFeedback();
+      _playNotificationFeedback(notification: notification);
       add(notification);
       return;
     }
@@ -422,14 +424,32 @@ class AppNotificationService extends ChangeNotifier
     await _showSystemNotification(notification);
   }
 
-  void _playNotificationFeedback() {
-    final settings = SettingsService.instance;
-    if (settings.getValue<bool>('notificationSound', true)) {
-      unawaited(SystemSound.play(SystemSoundType.alert));
-    }
-    if (!kIsWeb && settings.getValue<bool>('notifyWithHaptic', true)) {
+  /// 播放提示音 + 触感
+  void _playNotificationFeedback({
+    AppNotification? notification,
+    AppSound? sound,
+  }) {
+    SoundService.instance.play(sound ?? _soundForNotification(notification));
+    if (!kIsWeb &&
+        SettingsService.instance.getValue<bool>('notifyWithHaptic', true)) {
       unawaited(HapticFeedback.lightImpact());
     }
+  }
+
+  AppSound _soundForNotification(AppNotification? notification) {
+    if (notification != null && notification.topic.startsWith('message.')) {
+      return AppSound.message;
+    }
+    return AppSound.notification;
+  }
+
+  /// 只给触感、不发声（来电的铃声由 CallService 负责）。
+  void _hapticOnly() {
+    if (kIsWeb) return;
+    if (!SettingsService.instance.getValue<bool>('notifyWithHaptic', true)) {
+      return;
+    }
+    unawaited(HapticFeedback.lightImpact());
   }
 
   /// 根据当前通知分级重建聚合后的应用内横幅列表
@@ -581,9 +601,7 @@ class AppNotificationService extends ChangeNotifier
 
   void showInAppTest(AppNotification notification) {
     if (!canShowInApp(notification)) return;
-    if (SettingsService.instance.getValue<bool>('notificationSound', true)) {
-      unawaited(SystemSound.play(SystemSoundType.alert));
-    }
+    _playNotificationFeedback(notification: notification);
     add(notification);
   }
 

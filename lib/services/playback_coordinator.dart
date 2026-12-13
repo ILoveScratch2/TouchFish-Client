@@ -20,6 +20,13 @@ class PlaybackCoordinator {
     if (previous != null) unawaited(previous());
   }
 
+  /// 让当前发声的播放器暂停
+  Future<void> pauseCurrent() async {
+    final pause = _pauseOwner;
+    if (pause == null) return;
+    await pause();
+  }
+
   /// 释放所有权
   void release(Object owner) {
     if (!identical(_owner, owner)) return;

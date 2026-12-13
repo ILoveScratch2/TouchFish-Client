@@ -334,6 +334,14 @@ class SettingsData {
           icon: Icons.volume_up,
         ),
         SettingItem(
+          key: 'callRingtone',
+          titleKey: 'settingsCallRingtoneTitle',
+          descriptionKey: 'settingsCallRingtoneDesc',
+          type: SettingType.switchSetting,
+          defaultValue: true,
+          icon: Icons.ring_volume,
+        ),
+        SettingItem(
           key: 'notifyWithHaptic',
           titleKey: 'settingsNotifyWithHaptic',
           descriptionKey: 'settingsNotifyWithHapticDescription',

@@ -8,6 +8,7 @@ import '../utils/l10n.dart';
 import '../models/settings_service.dart';
 import '../utils/call_presentation.dart';
 import '../utils/talker.dart';
+import 'sound_service.dart';
 import 'app_notification_service.dart';
 import 'auth_state.dart';
 import 'chat_data_service.dart';
@@ -64,6 +65,15 @@ class CallService extends ChangeNotifier {
     if (_state == next) return;
     _state = next;
     _ringFeedback.sync(next);
+    if (next == RtcCallState.incoming) {
+      unawaited(SoundService.instance.startCallRingtone());
+    } else {
+      unawaited(SoundService.instance.stopCallRingtone());
+    }
+    // 通话期间不放提示音
+    SoundService.instance.setCallActive(
+      next == RtcCallState.connecting || next == RtcCallState.connected,
+    );
     if (next != RtcCallState.incoming) {
       unawaited(
         AppNotificationService.instance.dismissIncomingCall(
@@ -119,10 +129,6 @@ class CallService extends ChangeNotifier {
 
   /// 本次来电开始振铃的时间
   DateTime? _incomingSince;
-
-  /// 打开通话页面（来电时由本服务自动触发）。
-  Future<void> Function(int peerUid, {required bool isIncoming})?
-  onOpenCallScreen;
 
   late final StreamSubscription _wsSubscription;
 
@@ -190,7 +196,6 @@ class CallService extends ChangeNotifier {
     service._endReason = null;
     service._micEnabled = true;
     service._cameraEnabled = true;
-    service.onOpenCallScreen = null;
     _instance = null;
   }
 
@@ -451,7 +456,6 @@ class CallService extends ChangeNotifier {
       });
       return;
     }
-    onOpenCallScreen?.call(fromUid, isIncoming: true);
   }
 
   bool _takeOverStaleSession(
@@ -707,6 +711,7 @@ class CallService extends ChangeNotifier {
 
   void _silenceFeedback() {
     _ringFeedback.stop();
+    unawaited(SoundService.instance.stopCallRingtone());
     unawaited(
       AppNotificationService.instance.dismissIncomingCall(
         _incomingNotificationId,

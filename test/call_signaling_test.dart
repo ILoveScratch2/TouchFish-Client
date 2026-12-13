@@ -1,9 +1,11 @@
 import 'dart:async';
 
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:touchfish_client/l10n/app_localizations.dart';
 import 'package:touchfish_client/services/call_service.dart';
+import 'package:touchfish_client/widgets/incoming_call_overlay.dart';
 import 'package:touchfish_client/services/chat_ws_service.dart';
 import 'package:touchfish_client/services/rtc_peer.dart';
 
@@ -115,15 +117,6 @@ void main() {
   ChatWsEvent callEvent(String type, Map<String, dynamic> notification) =>
       ChatWsEvent(type: type, notification: notification);
 
-  int? openedUid;
-  bool? openedIncoming;
-  void wireOpenScreen() {
-    service.onOpenCallScreen = (peerUid, {required bool isIncoming}) async {
-      openedUid = peerUid;
-      openedIncoming = isIncoming;
-    };
-  }
-
   test('startCall sends call.invite and enters outgoing', () async {
     final ok = await service.startCall(42);
     expect(ok, isTrue);
@@ -164,10 +157,7 @@ void main() {
     expect(sent.length, 1);
   });
 
-  test(
-    'incoming invite notifies open screen and accept sends answer',
-    () async {
-      wireOpenScreen();
+  test('incoming invite enters the incoming state and accept sends answer', () async {
       events.add(
         callEvent('call.invite', {
           'call_id': 'c1',
@@ -178,8 +168,6 @@ void main() {
       await Future<void>.delayed(Duration.zero);
       expect(service.state, RtcCallState.incoming);
       expect(service.peerUid, 42);
-      expect(openedUid, 42);
-      expect(openedIncoming, isTrue);
 
       final accepted = await service.acceptCall();
       expect(accepted, isTrue);
@@ -192,7 +180,6 @@ void main() {
   );
 
   test('peer retry after a finished call is not rejected as busy', () async {
-    wireOpenScreen();
     events.add(
       callEvent('call.invite', {
         'call_id': 'c1',
@@ -223,8 +210,6 @@ void main() {
     expect(sent.where((p) => p['type'] == 'call.hangup'), isEmpty);
     expect(service.state, RtcCallState.incoming);
     expect(service.callId, 'c2');
-    expect(openedUid, 42);
-    expect(openedIncoming, isTrue);
   });
 
   test('invite while a call is connected is still rejected as busy', () async {
@@ -536,5 +521,46 @@ void main() {
     await service.toggleCamera();
     expect(service.cameraEnabled, isFalse);
     expect(peer.cameraEnabled, isFalse);
+  });
+
+  testWidgets('an incoming invite shows the invite sheet, not the call panel', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('zh'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: const Scaffold(
+          body: Stack(children: [IncomingCallOverlay()]),
+        ),
+      ),
+    );
+
+    events.add(
+      callEvent('call.invite', {
+        'call_id': 'c-sheet',
+        'from_uid': 42,
+        'payload': {'sdp': 'remote-sdp', 'sdp_type': 'offer'},
+      }),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    // 接听前只有邀请弹层：两个动作都在，且没有"通话中"的控件。
+    expect(find.text('忽略'), findsOneWidget);
+    expect(find.text('接听'), findsOneWidget);
+
+    await tester.tap(find.text('接听'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    // 接听后弹层消失、进入 connecting。
+    expect(find.text('忽略'), findsNothing);
+    expect(service.state, RtcCallState.connecting);
+
+    // 接听会挂上 20s 的连接超时定时器；pending timer 的检查发生在 tearDown
+    // 之前，所以必须在测试体内主动收尾。
+    CallService.resetForTesting();
   });
 }

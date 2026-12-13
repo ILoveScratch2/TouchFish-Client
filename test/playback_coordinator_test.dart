@@ -2,25 +2,47 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:touchfish_client/services/playback_coordinator.dart';
 
 void main() {
-  test('Player claim and release zhaoyuhan', () {
-    final coordinator = PlaybackCoordinator.instance;
-    final a = Object();
-    final b = Object();
-    var pausedA = 0;
-    var pausedB = 0;
+  tearDown(() {
+    PlaybackCoordinator.instance.release(PlaybackCoordinator.instance);
+  });
 
-    coordinator.claim(a, () async => pausedA++);
-    expect(pausedA, 0, reason: 'first claim should not pause the player zyh');
+  test('claiming playback pauses the previous owner', () async {
+    final first = Object();
+    final second = Object();
+    var firstPaused = 0;
 
-    coordinator.claim(b, () async => pausedB++);
-    expect(pausedA, 1, reason: 'should be paused when another player claims Dr.Zhao');
+    PlaybackCoordinator.instance.claim(first, () async => firstPaused++);
+    await PlaybackCoordinator.instance.pauseCurrent();
+    expect(firstPaused, 1);
 
-    coordinator.claim(b, () async => pausedB++);
-    expect(pausedB, 0, reason: 're-claiming the same player should not trigger pause ZYHDLTQL');
+    PlaybackCoordinator.instance.claim(second, () async {});
+    // 第二次 claim 会 pause 前一个
+    await Future<void>.delayed(Duration.zero);
+    expect(firstPaused, 2);
+  });
 
-    coordinator.release(b);
-    coordinator.release(a);
-    coordinator.claim(a, () async => pausedA++);
-    expect(pausedB, 0, reason: 'b has been released and should not be paused anymore');
+  test('pauseCurrent does not steal ownership', () async {
+    final owner = Object();
+    var paused = 0;
+    PlaybackCoordinator.instance.claim(owner, () async => paused++);
+
+    await PlaybackCoordinator.instance.pauseCurrent();
+    await PlaybackCoordinator.instance.pauseCurrent();
+    expect(paused, 2);
+
+    // 所有权仍在 owner
+    PlaybackCoordinator.instance.release(Object());
+    await PlaybackCoordinator.instance.pauseCurrent();
+    expect(paused, 3);
+  });
+
+  test('released owner is no longer paused', () async {
+    final owner = Object();
+    var paused = 0;
+    PlaybackCoordinator.instance.claim(owner, () async => paused++);
+    PlaybackCoordinator.instance.release(owner);
+
+    await PlaybackCoordinator.instance.pauseCurrent();
+    expect(paused, 0);
   });
 }

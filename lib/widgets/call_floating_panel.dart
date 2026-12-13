@@ -148,6 +148,10 @@ class _CallFloatingPanelState extends State<CallFloatingPanel> {
           _engaged = false;
           return const SizedBox.shrink();
         }
+        // 来电阶段只出现邀请弹层
+        if (state == RtcCallState.incoming) {
+          return const SizedBox.shrink();
+        }
         if (!_engaged) return const SizedBox.shrink();
 
         _syncAutoDismiss(state);

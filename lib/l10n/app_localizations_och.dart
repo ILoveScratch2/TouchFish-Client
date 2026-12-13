@@ -4742,6 +4742,12 @@ class AppLocalizationsOch extends AppLocalizations {
   String get settingsLocalStorageTitle => '本地儲存';
 
   @override
+  String get settingsCallRingtoneTitle => '來電鈴聲';
+
+  @override
+  String get settingsCallRingtoneDesc => '來電時鳴鈴。閉後仍有來電提示與震動。';
+
+  @override
   String get settingsNotifyWithHaptic => '通知觸感反饋';
 
   @override
@@ -5767,6 +5773,15 @@ class AppLocalizationsOch extends AppLocalizations {
   String callNotificationBody(String name) {
     return '$name 正呼你';
   }
+
+  @override
+  String get callInviteTitle => '視訊通話來電';
+
+  @override
+  String get callInviteSubtitle => '邀你視訊通話';
+
+  @override
+  String get callIgnore => '略過';
 
   @override
   String get callWaitingForPeer => '俟彼應…';
