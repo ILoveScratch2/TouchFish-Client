@@ -2157,6 +2157,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chatJumpMessageTooFar => 'That message is too far back to locate';
 
   @override
+  String get essenceJumpToMessage => 'Jump to message';
+
+  @override
   String get chatInputCollapse => 'Collapse';
 
   @override
@@ -6131,6 +6134,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get callCameraSwitchFailed => 'Could not switch camera';
 
   @override
+  String get callCameraBusy =>
+      'That camera is unavailable (it may be in use by another app); the previous picture is kept';
+
+  @override
+  String get callCameraNoChannel =>
+      'This call has no video channel (the camera was unavailable when it started). Hang up and call again.';
+
+  @override
   String get callNoAvailableCameras => 'No camera available';
 
   @override
@@ -6144,6 +6155,13 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settingsAllowMultiInstanceDesc =>
       'Allow running several app instances at once. The same account on the same server can still only be signed in by one instance. Takes effect after restart.';
+
+  @override
+  String get settingsCallFullScreenTitle => 'Full-screen call page on desktop';
+
+  @override
+  String get settingsCallFullScreenDesc =>
+      'Off: the call floats in a draggable, resizable panel inside the main window so you can keep chatting. On: use the full-window call page.';
 
   @override
   String get loginErrorDuplicateInstance =>

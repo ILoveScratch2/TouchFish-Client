@@ -798,6 +798,7 @@
   "forumPostShareFailed": "Failed to share",
   "chatBackToBottom": "Back to bottom",
   "chatJumpMessageTooFar": "That message is too far back to locate",
+  "essenceJumpToMessage": "Jump to message",
   
   "chatInputCollapse": "Collapse",
   "chatInputExpand": "More",
@@ -2364,6 +2365,8 @@
   "callSwitchCamera": "Switch camera",
   "callCameraListFailed": "Unable to read the camera list",
   "callCameraSwitchFailed": "Could not switch camera",
+  "callCameraBusy": "That camera is unavailable (it may be in use by another app); the previous picture is kept",
+  "callCameraNoChannel": "This call has no video channel (the camera was unavailable when it started). Hang up and call again.",
   "callNoAvailableCameras": "No camera available",
   "callCameraLabel": "Camera {index}",
   "@callCameraLabel": {
@@ -2375,6 +2378,8 @@
   },
   "settingsAllowMultiInstanceTitle": "Allow multiple instances",
   "settingsAllowMultiInstanceDesc": "Allow running several app instances at once. The same account on the same server can still only be signed in by one instance. Takes effect after restart.",
+  "settingsCallFullScreenTitle": "Full-screen call page on desktop",
+  "settingsCallFullScreenDesc": "Off: the call floats in a draggable, resizable panel inside the main window so you can keep chatting. On: use the full-window call page.",
   "loginErrorDuplicateInstance": "This account is already signed in on this server by another instance.",
   "sessionRestoreDuplicateMessage": "This account is already signed in on this server by another instance, so the saved session was not restored here.",
   "errorCodeAuthTokenExpired": "Login session has expired",

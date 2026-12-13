@@ -310,7 +310,10 @@ class _SettingsScreenState extends State<SettingsScreen>
         !kIsWeb &&
         Platform.isAndroid &&
         defaultTargetPlatform == TargetPlatform.android;
+    final isDesktopCallHost = !kIsWeb && (Platform.isWindows || Platform.isMacOS || Platform.isLinux);
     final visibleItems = categoryData.items.where((item) {
+      // 通话呈现方式
+      if (item.key == 'callUseFullScreen') return isDesktopCallHost;
       if (item.key == 'notificationLevel') return isAndroid;
       if (item.key == 'lockscreenReply') return isAndroid;
       if (item.key == 'showOnLockScreen') return isAndroid;
@@ -2651,6 +2654,10 @@ class _SettingsScreenState extends State<SettingsScreen>
         return l10n.settingsAllowMultiInstanceTitle;
       case 'settingsAllowMultiInstanceDesc':
         return l10n.settingsAllowMultiInstanceDesc;
+      case 'settingsCallFullScreenTitle':
+        return l10n.settingsCallFullScreenTitle;
+      case 'settingsCallFullScreenDesc':
+        return l10n.settingsCallFullScreenDesc;
       default:
         return key;
     }

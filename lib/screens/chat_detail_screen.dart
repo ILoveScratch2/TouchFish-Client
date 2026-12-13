@@ -16,6 +16,7 @@ import '../models/settings_service.dart';
 import '../models/user_profile.dart';
 import '../widgets/chat/failed_messages_bar.dart';
 import '../widgets/chat/ws_connection_strip.dart';
+import '../utils/call_presentation.dart';
 import '../widgets/chat_input_bar.dart';
 import '../routes/app_routes.dart';
 import 'chat_detail/widgets/chat_detail_banners.dart';
@@ -24,7 +25,6 @@ import 'chat_detail/chat_scroll_follower.dart';
 import '../l10n/app_localizations.dart';
 import '../widgets/mention_text_field.dart';
 import '../services/auth_state.dart';
-import '../services/call_window_service.dart';
 import '../services/api/tf_api_client.dart';
 import '../services/file_service.dart';
 import '../services/image_compression_service.dart';
@@ -91,6 +91,9 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
   static const int _jumpMaxPages = 400;
   static const int _jumpWaitFrames = 60;
   static const Duration _jumpLocateBudget = Duration(seconds: 20);
+
+  /// 从精华列表跳进来时给的预算
+  static const Duration _jumpDeepBudget = Duration(seconds: 45);
   static const Duration _jumpGuardDuration = Duration(seconds: 30);
 
   final Set<String> _restFallbackAttempted = {};
@@ -1459,8 +1462,8 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
     );
     if (uid == null) return;
     final ok = await CallService.instance.startCall(uid);
-    // Windows 端通话走独立窗口（第二个引擎），不占用聊天页
-    if (ok && mounted && !CallWindowService.instance.ownsActiveCall) {
+    // 桌面端由主窗口里的浮动面板呈现通话，不跳整页；移动端仍是整页通话页。
+    if (ok && mounted && !useFloatingCallPanel) {
       context.push(AppRoutes.callPath(uid));
     }
   }
@@ -2538,10 +2541,12 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
     });
   }
 
-  int _beginJump() {
+  int _beginJump({Duration budget = _jumpLocateBudget}) {
+    // 跳转是为了看那条消息
+    FocusManager.instance.primaryFocus?.unfocus();
     final token = ++_jumpToken;
     _jumpGuard?.cancel();
-    _jumpGuard = Timer(_jumpGuardDuration, () {
+    _jumpGuard = Timer(budget + _jumpGuardDuration, () {
       if (!mounted) return;
       talker.warning('jump-to-message: watchdog cancelled the jump');
       _cancelJump(token);
@@ -2661,10 +2666,11 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
   Future<_LocateResult> _locateMessageInHistory(
     int Function(List<ChatMessage> messages) locate, {
     required int token,
+    Duration budget = _jumpLocateBudget,
   }) async {
     final roomId = _contactUid;
     final roomGeneration = _roomGeneration;
-    final deadline = DateTime.now().add(_jumpLocateBudget);
+    final deadline = DateTime.now().add(budget);
 
     _LocateResult miss({
       bool exhausted = false,
@@ -2859,10 +2865,11 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
     int? mid,
     String? id,
     String? clientMid,
+    Duration budget = _jumpLocateBudget,
   }) async {
     if (!mounted) return;
     _follower.stopFollowing();
-    final token = _beginJump();
+    final token = _beginJump(budget: budget);
     bool matches(ChatMessage message) =>
         (mid != null && message.mid == mid) ||
         (id != null && message.id == id) ||
@@ -2880,6 +2887,7 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
     final result = await _locateMessageInHistory(
       (messages) => messages.indexWhere(matches),
       token: token,
+      budget: budget,
     );
     final index = result.index;
     if (index == null) {
@@ -3174,8 +3182,11 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
     );
     if (!mounted || _contactUid != 'G$gid') return;
     if (mid != null) {
-      await _jumpToMessageRefs(mid: mid);
+      // 先让精华条
+      await _fetchEssenceMessages();
       if (!mounted) return;
+      await _jumpToMessageRefs(mid: mid, budget: _jumpDeepBudget);
+      return;
     }
     unawaited(_fetchEssenceMessages());
   }
@@ -3274,7 +3285,7 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
 
     final colorScheme = Theme.of(context).colorScheme;
     final isWide = WideScreenHelper.isExpanded(context);
-    // 有背景图时顶栏也保持半透明，与整体玻璃层次一致
+    // 有背景图时顶栏也保持半透明
     final translucentBar =
         Theme.of(context).scaffoldBackgroundColor == Colors.transparent;
     final essenceButton = IconButton(

@@ -7,6 +7,7 @@ import '../services/api/tf_api_client.dart';
 import '../services/auth_state.dart';
 import '../services/chat_data_service.dart';
 import '../services/snackbar_service.dart';
+import '../theme/tokens.dart';
 import '../utils/message_text.dart';
 import '../utils/talker.dart';
 import '../widgets/optimized_image.dart';
@@ -174,6 +175,7 @@ class _GroupEssenceScreenState extends State<GroupEssenceScreen> {
   }
 
   Widget _buildList(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final colorScheme = Theme.of(context).colorScheme;
     return PullToRefresh.list(
       onRefresh: () => _load(showLoading: false),
@@ -188,14 +190,19 @@ class _GroupEssenceScreenState extends State<GroupEssenceScreen> {
         ),
         itemBuilder: (context, index) {
           final mid = _sortedMids[index];
-          // 点条目回到群里并跳到这条消息（回传 mid，复用搜索消息的跳转逻辑）
-          return InkWell(
-            onTap: () => Navigator.pop(context, mid),
-            child: _EssenceMessageTile(
-              mid: mid,
-              message: _messages[mid],
-              canRemove: _isAdmin,
-              onRemove: _isAdmin ? () => _removeEssence(mid) : null,
+          // 点条目回到群里并跳到这条消息
+          return Semantics(
+            button: true,
+            label: l10n.essenceJumpToMessage,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(TFRadius.md),
+              onTap: () => Navigator.pop(context, mid),
+              child: _EssenceMessageTile(
+                mid: mid,
+                message: _messages[mid],
+                canRemove: _isAdmin,
+                onRemove: _isAdmin ? () => _removeEssence(mid) : null,
+              ),
             ),
           );
         },
@@ -350,6 +357,12 @@ class _EssenceMessageTile extends StatelessWidget {
                   ),
               ],
             ),
+          ),
+          // 行可以点
+          Icon(
+            Icons.chevron_right_rounded,
+            size: 18,
+            color: colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
           ),
           if (canRemove)
             IconButton(

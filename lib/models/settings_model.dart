@@ -581,6 +581,14 @@ class SettingsData {
           defaultValue: false,
           icon: Icons.copy_all,
         ),
+        SettingItem(
+          key: 'callUseFullScreen',
+          titleKey: 'settingsCallFullScreenTitle',
+          descriptionKey: 'settingsCallFullScreenDesc',
+          type: SettingType.switchSetting,
+          defaultValue: false,
+          icon: Icons.fullscreen_rounded,
+        ),
       ],
     ),
     SettingCategoryData(

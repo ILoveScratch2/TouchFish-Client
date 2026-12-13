@@ -4054,6 +4054,12 @@ abstract class AppLocalizations {
   /// **'That message is too far back to locate'**
   String get chatJumpMessageTooFar;
 
+  /// No description provided for @essenceJumpToMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Jump to message'**
+  String get essenceJumpToMessage;
+
   /// No description provided for @chatInputCollapse.
   ///
   /// In en, this message translates to:
@@ -11206,6 +11212,18 @@ abstract class AppLocalizations {
   /// **'Could not switch camera'**
   String get callCameraSwitchFailed;
 
+  /// No description provided for @callCameraBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'That camera is unavailable (it may be in use by another app); the previous picture is kept'**
+  String get callCameraBusy;
+
+  /// No description provided for @callCameraNoChannel.
+  ///
+  /// In en, this message translates to:
+  /// **'This call has no video channel (the camera was unavailable when it started). Hang up and call again.'**
+  String get callCameraNoChannel;
+
   /// No description provided for @callNoAvailableCameras.
   ///
   /// In en, this message translates to:
@@ -11229,6 +11247,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Allow running several app instances at once. The same account on the same server can still only be signed in by one instance. Takes effect after restart.'**
   String get settingsAllowMultiInstanceDesc;
+
+  /// No description provided for @settingsCallFullScreenTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Full-screen call page on desktop'**
+  String get settingsCallFullScreenTitle;
+
+  /// No description provided for @settingsCallFullScreenDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Off: the call floats in a draggable, resizable panel inside the main window so you can keep chatting. On: use the full-window call page.'**
+  String get settingsCallFullScreenDesc;
 
   /// No description provided for @loginErrorDuplicateInstance.
   ///

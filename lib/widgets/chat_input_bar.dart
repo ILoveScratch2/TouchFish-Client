@@ -4,7 +4,8 @@ import 'package:flutter/material.dart';
 
 import '../utils/haptics.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb, visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:file_picker/file_picker.dart';
@@ -34,14 +35,14 @@ class ChatInputBar extends StatefulWidget {
   final VoidCallback onSend;
   final Function(PlatformFile file, MessageType type)? onFilePicked;
 
-  /// 选择服务端已上传的文件直接发送（免二次上传）。
+  /// 选择服务端已上传的文件直接发送
   final Future<void> Function(
     Map<String, dynamic> serverFile,
     MessageType type,
   )?
   onServerFilePicked;
 
-  /// 录音完成后回调（临时文件路径 + 时长毫秒）；为 null 时不显示麦克风按钮。
+  /// 录音完成后回调（临时文件路径 + 时长毫秒）
   final Future<void> Function(String path, int durationMs)? onVoiceRecorded;
 
   final List<MentionUser> mentionUsers;
@@ -53,8 +54,14 @@ class ChatInputBar extends StatefulWidget {
   /// files from the clipboard instead of pasting text.
   final bool enableClipboardUpload;
 
-  /// 打开聊天时自动聚焦输入框（进入会话即可直接打字）。
+  /// 打开聊天时自动聚焦输入框（进入会话即可直接打字）
+  ///
+  /// 只有桌面端生效（汪昱帆你就没有想过移动端会被软键盘盖住吗？）
   final bool autofocus;
+
+  /// 测试注入
+  @visibleForTesting
+  static bool? debugForceAutofocusSupported;
 
   const ChatInputBar({
     super.key,
@@ -81,7 +88,7 @@ class _ChatInputBarState extends State<ChatInputBar> {
   bool _isVoiceMode = false;
   late final FocusNode _inputFocusNode;
 
-  /// @ 提及与贴纸自动补全共用的定位锚点：都锚定输入框左上角
+  /// @ 提及与贴纸自动补全
   final LayerLink _inputLayerLink = LayerLink();
   Timer? _typingTimer;
   bool _typingActive = false;
@@ -90,20 +97,44 @@ class _ChatInputBarState extends State<ChatInputBar> {
   void initState() {
     super.initState();
     _inputFocusNode = FocusNode(onKeyEvent: _handleInputKeyEvent);
-    if (widget.autofocus) _focusInputSoon();
+    if (_shouldAutofocus) _focusInputSoon(force: true);
     widget.controller.addListener(_handleTypingChanged);
-    // 表情面板「最近使用」开关等设置变化时刷新
+    // 表情面板
     SettingsService.instance.addListener(_onSettingsChanged);
-    // 贴纸功能开关变化时刷新「表情/贴纸」标签页
+    // 贴纸功能
     FeatureFlags.instance.addListener(_onFlagsChanged);
   }
 
-  /// 等首帧布局完成再请求焦点：initState 时输入框还没挂到树上。
-  void _focusInputSoon() {
+  /// 桌面端自动聚焦
+  bool get _shouldAutofocus =>
+      widget.autofocus &&
+      (ChatInputBar.debugForceAutofocusSupported ?? _platformSupportsAutofocus);
+
+  static bool get _platformSupportsAutofocus {
+    if (kIsWeb) return false;
+    return defaultTargetPlatform == TargetPlatform.windows ||
+        defaultTargetPlatform == TargetPlatform.macOS ||
+        defaultTargetPlatform == TargetPlatform.linux;
+  }
+
+  /// 等首帧布局完成再请求焦点
+  ///
+  /// [force] 为 false 时不会从别的输入框抢焦点
+  void _focusInputSoon({bool force = false}) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      if (!force && _anotherTextInputHasFocus) return;
       _inputFocusNode.requestFocus();
     });
+  }
+
+  bool get _anotherTextInputHasFocus {
+    final primary = FocusManager.instance.primaryFocus;
+    if (primary == null || identical(primary, _inputFocusNode)) return false;
+    final context = primary.context;
+    if (context == null) return false;
+    return context.widget is EditableText ||
+        context.findAncestorStateOfType<EditableTextState>() != null;
   }
 
   @override
@@ -129,8 +160,8 @@ class _ChatInputBarState extends State<ChatInputBar> {
   void didUpdateWidget(covariant ChatInputBar oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.roomId != widget.roomId) {
-      // 宽屏/桌面端切换会话不会重建本 widget，这里补一次聚焦
-      if (widget.autofocus) _focusInputSoon();
+      // 宽屏/桌面端切换会话不会重建
+      if (_shouldAutofocus) _focusInputSoon();
       _typingTimer?.cancel();
       if (_typingActive) {
         ChatWsService.instance.sendTyping(oldWidget.roomId, false);
@@ -155,8 +186,7 @@ class _ChatInputBarState extends State<ChatInputBar> {
       ChatWsService.instance.sendTyping(widget.roomId, true);
       _typingActive = true;
     }
-    // 输入停顿 3 秒后自动停止：否则草稿留在输入框里，
-    // 对方会一直看到「正在输入」（服务端只按事件转发，不会过期）。
+    // 输入停顿 3 秒后自动停止
     // 不不不3秒太短了还是6秒吧
     _typingTimer = Timer(const Duration(seconds: 6), _stopTyping);
   }
@@ -882,8 +912,7 @@ class _ChatInputBarState extends State<ChatInputBar> {
   }
 }
 
-/// 输入框上方的附件上传进度条：复用 [taskManagerProvider]（消息气泡
-/// 内进度同源），仅展示当前房间进行中的上传任务。
+/// 输入框上方的附件上传进度条
 class _UploadProgressStrip extends ConsumerWidget {
   final String roomId;
 

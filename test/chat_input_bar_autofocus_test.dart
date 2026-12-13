@@ -13,6 +13,14 @@ void main() {
     await SettingsService.instance.init();
   });
 
+  setUp(() {
+    ChatInputBar.debugForceAutofocusSupported = true;
+  });
+
+  tearDown(() {
+    ChatInputBar.debugForceAutofocusSupported = null;
+  });
+
   Future<void> pumpBar(
     WidgetTester tester, {
     required TextEditingController controller,
@@ -69,6 +77,21 @@ void main() {
       controller: controller,
       roomId: 'U1',
       autofocus: false,
+    );
+
+    expect(inputHasFocus(tester), isFalse);
+    await tester.pumpWidget(const SizedBox());
+    controller.dispose();
+  });
+
+  testWidgets('non-desktop keeps the keyboard closed on open', (tester) async {
+    ChatInputBar.debugForceAutofocusSupported = false;
+    final controller = TextEditingController();
+    await pumpBar(
+      tester,
+      controller: controller,
+      roomId: 'U1',
+      autofocus: true,
     );
 
     expect(inputHasFocus(tester), isFalse);

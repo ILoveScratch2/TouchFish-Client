@@ -7,18 +7,15 @@ import '../l10n/app_localizations.dart';
 import '../models/user_profile.dart';
 import '../services/api/tf_api_client.dart';
 import '../services/call_service.dart';
-import '../services/call_window_service.dart';
 import '../services/chat_data_service.dart';
 import '../services/rtc_peer.dart';
 import '../services/snackbar_service.dart';
+import '../utils/call_presentation.dart';
 import '../utils/format.dart';
 import '../utils/talker.dart';
 import '../widgets/account/profile_picture.dart';
 
-/// 通话界面需要的全部状态。
-///
-/// 纯数据 + 回调：主窗口的通话页（[CallScreen]）和 Windows 的独立通话窗口
-/// （另一个 Flutter 引擎）都用这一份 UI，避免两套界面各写一遍、各漏一个按钮。
+/// 通话界面需要的全部状态
 class CallViewData {
   const CallViewData({
     required this.state,
@@ -61,7 +58,7 @@ class CallViewData {
   final VoidCallback? onRetry;
   final VoidCallback? onClose;
 
-  /// 界面上显示的名字：拿不到昵称就退回 UID，别显示空字符串。
+  /// 界面上显示的名字
   String get displayName {
     if (peerName.isNotEmpty) return peerName;
     final uid = peerUid;
@@ -69,7 +66,7 @@ class CallViewData {
   }
 }
 
-/// 视频通话路由页（非 Windows 平台使用；Windows 走独立通话窗口）。
+/// 视频通话路由页
 class CallScreen extends StatefulWidget {
   final int peerUid;
 
@@ -103,10 +100,7 @@ class _CallScreenState extends State<CallScreen> {
   @override
   void dispose() {
     final service = CallService.instance;
-    // 独立通话窗口接管时，主窗口这边没有通话页；万一有残留路由，
-    // 关掉它也不能把正在进行的通话挂断。
-    if (!CallWindowService.instance.ownsActiveCall &&
-        _routeCallId != null &&
+    if (_routeCallId != null &&
         service.callId == _routeCallId &&
         service.state != RtcCallState.idle &&
         service.state != RtcCallState.ended &&
@@ -179,7 +173,7 @@ class _CallScreenState extends State<CallScreen> {
   }
 }
 
-/// 通话 UI（不含 Scaffold）：按状态分发到各个页面。
+/// 通话 UI
 class CallView extends StatelessWidget {
   final CallViewData data;
 
@@ -198,9 +192,7 @@ class CallView extends StatelessWidget {
   }
 }
 
-/// 可滚但优先撑满：窗口比内容高就垂直居中，窗口比内容矮就允许滚动。
-///
-/// 独立通话窗口可以被拖到很小，这一层保证「接听 / 拒绝」永远点得到。
+/// 可滚但优先撑满
 class _CenteredScrollable extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
@@ -268,7 +260,6 @@ class _IncomingCallView extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     return LayoutBuilder(
       builder: (context, constraints) {
-        // 窗口越矮，装饰性元素越先让位——按钮是唯一不能丢的东西
         final height = constraints.maxHeight;
         final compact = height < 380;
         final showAvatar = height >= 260;
@@ -353,8 +344,8 @@ class _ActiveCallView extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        // 窗口矮的时候先压顶部条和按钮，画面再挤也不能让按钮掉出可视区
-        final compact = constraints.maxHeight < 360;
+        final compact =
+            constraints.maxHeight < 360 || constraints.maxWidth < 440;
         final pipWidth = (constraints.maxWidth * 0.28).clamp(64.0, 112.0);
         return Stack(
           fit: StackFit.expand,
@@ -385,7 +376,7 @@ class _ActiveCallView extends StatelessWidget {
                       children: [
                         IconButton(
                           onPressed: data.onHangup,
-                          icon: const Icon(Icons.arrow_back_rounded),
+                          icon: const Icon(Icons.call_end_rounded),
                           color: Colors.white,
                           visualDensity: compact
                               ? VisualDensity.compact
@@ -432,9 +423,9 @@ class _ActiveCallView extends StatelessWidget {
                     margin: const EdgeInsets.symmetric(horizontal: 12),
                     padding: EdgeInsets.symmetric(vertical: compact ? 6 : 12),
                     decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.38),
+                      color: Colors.black.withValues(alpha: 0.55),
                       borderRadius: BorderRadius.circular(compact ? 20 : 28),
-                      border: Border.all(color: Colors.white12),
+                      border: Border.all(color: Colors.white24),
                     ),
                     child: _CallControls(data: data, compact: compact),
                   ),
@@ -617,17 +608,22 @@ class _CallControls extends StatelessWidget {
   }
 }
 
-/// 摄像头选择器。
-///
-/// 收成回调是为了让独立通话窗口也能用：那边的 PeerConnection 在窗口自己的引擎
-/// 里，只有窗口知道有哪些摄像头。
+/// 摄像头选择器
 Future<void> showCallCameraPicker(
   BuildContext context, {
   required Future<List<RtcCameraDevice>> Function() listCameras,
   required Future<void> Function(String deviceId) switchCamera,
 }) async {
   List<RtcCameraDevice> cameras;
-  final l10n = AppLocalizations.of(context)!;
+  // 这里的 context 必须是 MaterialApp 内部的
+  // 汪昱帆的大肥鱼就不知道
+  final l10n = AppLocalizations.of(context);
+  if (l10n == null) {
+    talker.error(
+      'Camera picker needs a context inside MaterialApp; nothing shown.',
+    );
+    return;
+  }
   try {
     cameras = await listCameras();
   } catch (error, stack) {
@@ -670,7 +666,9 @@ Future<void> showCallCameraPicker(
   } catch (error, stack) {
     talker.error('Failed to switch camera', error, stack);
     if (context.mounted) {
-      TouchFishSnackbarService.instance.show(l10n.callCameraSwitchFailed);
+      TouchFishSnackbarService.instance.show(
+        callCameraSwitchFailureText(l10n, error),
+      );
     }
   }
 }
@@ -781,7 +779,7 @@ class _RoundActionButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final bool? toggled;
 
-  /// 窗口很小时只留图标（语义标签 / Tooltip 仍在），保证按钮塞得下
+  /// 窗口很小时只留图标
   final bool compact;
 
   const _RoundActionButton({

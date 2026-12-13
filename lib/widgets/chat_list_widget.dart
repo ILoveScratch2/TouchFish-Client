@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import '../models/settings_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,6 +14,7 @@ import '../services/chat_data_service.dart';
 import '../services/snackbar_service.dart';
 import '../theme/tokens.dart';
 import '../utils/haptics.dart';
+import '../utils/talker.dart';
 import '../utils/message_text.dart';
 import 'app_context_menu.dart';
 import 'optimized_image.dart';
@@ -236,8 +238,22 @@ class _ChatRoomTileState extends ConsumerState<_ChatRoomTile> {
             ),
         ],
       ),
-      onTap: () {
-        context.go('/chat/${room.id}');
+      onTap: () async {
+        final target = '/chat/${room.id}';
+        final router = GoRouter.of(context);
+        final from = GoRouterState.of(context).uri.toString();
+        talker.info('chat list tap: $from -> $target');
+        context.go(target);
+        if (!kDebugMode) return;
+        await Future<void>.delayed(const Duration(milliseconds: 400));
+        if (!mounted) {
+          talker.info('chat list tap: navigated away, ok');
+          return;
+        }
+        talker.warning(
+          'chat list tap did not navigate: still at '
+          '${router.routerDelegate.currentConfiguration.uri} (wanted $target)',
+        );
       },
     );
 

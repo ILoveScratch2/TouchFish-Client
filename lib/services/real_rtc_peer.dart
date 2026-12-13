@@ -7,10 +7,8 @@ import 'package:flutter/widgets.dart';
 import 'rtc_peer.dart';
 import '../utils/talker.dart';
 
-/// 依据枚举出的设备与用户是否要视频，决定 getUserMedia 该请求哪些媒体。
-///
-/// Windows 原生 GetUserAudio 在 `audio:true` 且无任何录音设备时越界崩溃，
-/// 因此必须仅在确有对应输入设备时才请求，绝不能盲传 `audio:true`。
+/// 依据枚举出的设备与用户是否要视频
+/// 决定请求媒体
 @visibleForTesting
 ({bool audio, bool video}) resolveMediaAvailability(
   Iterable<String> deviceKinds, {
@@ -44,7 +42,11 @@ class RealRtcPeer implements RtcPeer {
   rtc.MediaStream? _remoteStream;
   final rtc.RTCVideoRenderer _localRenderer = rtc.RTCVideoRenderer();
   final rtc.RTCVideoRenderer _remoteRenderer = rtc.RTCVideoRenderer();
-  final bool _hasVideo;
+  /// 当前是否真的有视频轨
+  bool _hasVideo;
+
+  /// 本次通话是否请求过视频
+  final bool _videoRequested;
   final dynamic _navigator;
   bool _disposed = false;
   rtc.RTCRtpSender? _videoSender;
@@ -52,12 +54,21 @@ class RealRtcPeer implements RtcPeer {
   rtc.MediaStreamTrack? _videoTrack;
   final List<rtc.MediaStream> _replacementStreams = [];
 
+  /// 远端画面是否真的出过一帧
+  bool _remoteHasFrame = false;
+
   final _candidateController =
       StreamController<Map<String, dynamic>>.broadcast();
   final _stateController = StreamController<String>.broadcast();
   final _remoteTrackController = StreamController<void>.broadcast();
 
-  RealRtcPeer._(this._pc, this._localStream, this._hasVideo, this._navigator) {
+  RealRtcPeer._(
+    this._pc,
+    this._localStream,
+    this._hasVideo,
+    this._navigator,
+    this._videoRequested,
+  ) {
     _pc.onIceCandidate = (candidate) {
       final value = candidate.candidate;
       if (value == null || value.isEmpty) return;
@@ -74,8 +85,17 @@ class RealRtcPeer implements RtcPeer {
           : normalized.endsWith('disconnected')
           ? 'disconnected'
           : normalized;
+      if (value == 'connected' || value == 'completed' || value == 'failed') {
+        talker.info(
+          'RTC state=$value: local video=${_localStream.getVideoTracks().length} '
+          'audio=${_localStream.getAudioTracks().length}, '
+          'remote video=${_remoteStream?.getVideoTracks().length ?? 0} '
+          'audio=${_remoteStream?.getAudioTracks().length ?? 0}',
+        );
+      }
       _stateController.add(value);
     };
+    _remoteRenderer.addListener(_onRemoteRendererValue);
     _pc.onTrack = (event) async {
       if (_disposed) return;
       final stream = event.streams.isNotEmpty
@@ -83,6 +103,10 @@ class RealRtcPeer implements RtcPeer {
           : (_remoteStream ??= await rtc.createLocalMediaStream('remote'));
       if (event.streams.isEmpty) {
         await stream.addTrack(event.track);
+      }
+      if (!identical(_remoteStream, stream)) {
+        // 远端流重置
+        _remoteHasFrame = false;
       }
       _remoteStream = stream;
       _remoteRenderer.srcObject = stream;
@@ -104,7 +128,17 @@ class RealRtcPeer implements RtcPeer {
     }();
   }
 
-  /// 创建会话：获取本地音视频并建立 RTCPeerConnection。
+  void _onRemoteRendererValue() {
+    if (_disposed || _remoteHasFrame) return;
+    if (_remoteRenderer.value.width <= 0) return;
+    _remoteHasFrame = true;
+    // 远端首帧到达时界面重建
+    if (!_remoteTrackController.isClosed) {
+      _remoteTrackController.add(null);
+    }
+  }
+
+  /// 创建会话
   static Future<RealRtcPeer> create({
     required bool videoEnabled,
     List<Map<String, dynamic>>? iceServers,
@@ -119,10 +153,8 @@ class RealRtcPeer implements RtcPeer {
         ];
     final navigator = factory?.navigator ?? rtc.navigator;
 
-    // 探测真实可用的输入设备。Windows 原生 GetUserAudio 在 `audio:true` 且
-    // RecordingDevices() 为 0 时会越界读索引 0，直接段错误崩掉整个 App，
-    // 触达不到 Dart 的 catch。这里先用无副作用的 enumerateDevices 安全探测，
-    // 只在确实存在输入设备时才请求对应媒体，从根上避免原生崩溃。
+    // 探测真实可用的输入设备
+    // 微软屎山 Windows 原生 GetUserAudio 在 audio:true 且 RecordingDevices() 为 0 时会越界读索引 0
     var audioAvailable = true;
     var videoAvailable = false;
     try {
@@ -178,7 +210,18 @@ class RealRtcPeer implements RtcPeer {
     final pc = await (factory == null
         ? rtc.createPeerConnection({'iceServers': servers})
         : factory.createPeerConnection({'iceServers': servers}));
-    final peer = RealRtcPeer._(pc, stream, videoAvailable, navigator);
+    // 排查
+    talker.info(
+      'RTC local media: video=${stream.getVideoTracks().length} '
+      'audio=${stream.getAudioTracks().length} videoAvailable=$videoAvailable',
+    );
+    final peer = RealRtcPeer._(
+      pc,
+      stream,
+      videoAvailable,
+      navigator,
+      videoEnabled,
+    );
     await peer._localRenderer.initialize();
     peer._localRenderer.srcObject = stream;
     await peer._remoteRenderer.initialize();
@@ -187,11 +230,14 @@ class RealRtcPeer implements RtcPeer {
   }
 
   @override
-  Widget? get localVideo => RtcVideoPreview(_localRenderer);
+  Widget? get localVideo => _hasVideo ? RtcVideoPreview(_localRenderer) : null;
 
   @override
   Widget? get remoteVideo {
-    return _remoteStream == null ? null : RtcVideoPreview(_remoteRenderer);
+    final stream = _remoteStream;
+    if (stream == null || stream.getVideoTracks().isEmpty) return null;
+    if (!_remoteHasFrame) return null;
+    return RtcVideoPreview(_remoteRenderer);
   }
 
   @override
@@ -203,10 +249,26 @@ class RealRtcPeer implements RtcPeer {
 
   @override
   Stream<void> get onRemoteTrack => _remoteTrackController.stream;
+  Future<void> _reserveVideoMline() async {
+    if (_videoSender != null || !_videoRequested || _disposed) return;
+    try {
+      final transceiver = await _pc.addTransceiver(
+        kind: rtc.RTCRtpMediaType.RTCRtpMediaTypeVideo,
+        init: rtc.RTCRtpTransceiverInit(
+          direction: rtc.TransceiverDirection.SendRecv,
+        ),
+      );
+      _videoSender = transceiver.sender;
+      talker.info('Reserved an empty video m-line for a late camera switch');
+    } catch (error, stackTrace) {
+      talker.error('Failed to reserve a video m-line', error, stackTrace);
+    }
+  }
 
   @override
   Future<Map<String, dynamic>> createOffer() async {
     await _videoSenderReady;
+    await _reserveVideoMline();
     final desc = await _pc.createOffer();
     await _pc.setLocalDescription(desc);
     await _logTransceiverDirections('offer');
@@ -267,8 +329,9 @@ class RealRtcPeer implements RtcPeer {
 
   @override
   Future<void> setCameraEnabled(bool enabled) async {
-    if (!_hasVideo) return;
-    _videoTrack?.enabled = enabled;
+    final track = _videoTrack;
+    if (track == null) return;
+    track.enabled = enabled;
   }
 
   @override
@@ -291,32 +354,154 @@ class RealRtcPeer implements RtcPeer {
     await _videoSenderReady;
     final sender = _videoSender;
     if (sender == null) {
-      throw StateError('No active video sender');
+      throw StateError('This call has no video channel to switch');
     }
-    final stream = await _navigator.mediaDevices.getUserMedia({
-      'audio': false,
-      'video': buildVideoConstraints(deviceId, isWeb: kIsWeb),
-    });
-    final nextTrack = stream.getVideoTracks().isEmpty
-        ? null
-        : stream.getVideoTracks().first;
+
+    rtc.MediaStream stream;
+    try {
+      stream = await _navigator.mediaDevices.getUserMedia({
+        'audio': false,
+        'video': buildVideoConstraints(deviceId, isWeb: kIsWeb),
+      });
+    } catch (error, stackTrace) {
+      talker.error('Opening camera "$deviceId" failed', error, stackTrace);
+      rethrow;
+    }
+
+    final nextTracks = stream.getVideoTracks();
+    final nextTrack = nextTracks.isEmpty ? null : nextTracks.first;
     if (nextTrack == null) {
-      await stream.dispose();
-      throw StateError('Selected camera has no video track');
+      await _disposeStream(stream);
+      throw StateError('Camera "$deviceId" has no video track');
     }
-    await sender.replaceTrack(nextTrack);
-    final oldTrack = _videoTrack;
-    if (oldTrack != null) {
-      await _localStream.removeTrack(oldTrack);
+
+    final actualId = (nextTrack.getSettings()['deviceId'] as String?) ?? '';
+    if (deviceId.isNotEmpty && actualId.isNotEmpty && actualId != deviceId) {
+      talker.warning(
+        'Camera switch fell back to "$actualId" (wanted "$deviceId"); '
+        'keeping the current camera',
+      );
+      await _disposeStream(stream);
+      throw StateError(
+        'Camera "$deviceId" is unavailable '
+        '(the system fell back to "$actualId")',
+      );
     }
-    await _localStream.addTrack(nextTrack);
-    _replacementStreams.add(stream);
-    _videoTrack = nextTrack;
-    _localRenderer.srcObject = _localStream;
-    if (oldTrack != null) {
+
+    final previous = _videoTrack;
+    try {
+      await sender.replaceTrack(nextTrack);
+      if (previous != null) {
+        try {
+          await _localStream.removeTrack(previous);
+        } catch (error) {
+          talker.debug('Failed to drop the old video track: $error');
+        }
+      }
+      await _localStream.addTrack(nextTrack);
+      _replacementStreams.add(stream);
+      _videoTrack = nextTrack;
+      _hasVideo = true;
+
+      // 换了轨道不等于换了画面
+      if (!await _bindAndAwaitFirstFrame(nextTrack)) {
+        throw StateError('Camera "$deviceId" produced no frames');
+      }
+    } catch (error, stackTrace) {
+      talker.error(
+        'Camera switch to "$deviceId" failed; rolling back to the previous one',
+        error,
+        stackTrace,
+      );
+      await _restoreVideoTrack(sender, previous);
+      await _disposeStream(stream);
+      rethrow;
+    }
+
+    if (previous != null) {
       try {
-        await oldTrack.stop();
+        await previous.stop();
       } catch (_) {}
+    }
+    talker.info(
+      'Camera switched: requested="$deviceId" '
+      'actual="${actualId.isEmpty ? deviceId : actualId}"',
+    );
+  }
+
+  /// 本地预览绑定
+  Future<void> _bindLocalRenderer(rtc.MediaStreamTrack? track) async {
+    try {
+      await _localRenderer.setSrcObject();
+      await _localRenderer.setSrcObject(
+        stream: track == null ? null : _localStream,
+        trackId: track?.id,
+      );
+    } catch (error, stackTrace) {
+      talker.error('Failed to bind the local preview', error, stackTrace);
+    }
+  }
+
+  /// 绑定新轨道并等首帧
+  Future<bool> _bindAndAwaitFirstFrame(rtc.MediaStreamTrack track) async {
+    final firstFrame = Completer<void>();
+    final previousCallback = _localRenderer.onFirstFrameRendered;
+    _localRenderer.onFirstFrameRendered = () {
+      previousCallback?.call();
+      if (!firstFrame.isCompleted) firstFrame.complete();
+    };
+    try {
+      await _bindLocalRenderer(track);
+      await firstFrame.future.timeout(const Duration(milliseconds: 2500));
+      return true;
+    } on TimeoutException {
+      talker.warning('No frame from the new camera within 2.5s');
+      return false;
+    } finally {
+      _localRenderer.onFirstFrameRendered = previousCallback;
+    }
+  }
+
+  /// 切换失败
+  Future<void> _restoreVideoTrack(
+    rtc.RTCRtpSender sender,
+    rtc.MediaStreamTrack? track,
+  ) async {
+    final failed = _videoTrack;
+    if (failed != null && !identical(failed, track)) {
+      try {
+        await _localStream.removeTrack(failed);
+      } catch (_) {}
+      try {
+        await failed.stop();
+      } catch (_) {}
+    }
+    if (track != null) {
+      try {
+        await _localStream.addTrack(track);
+      } catch (error) {
+        talker.debug('Failed to re-add the previous video track: $error');
+      }
+    }
+    try {
+      await sender.replaceTrack(track);
+    } catch (error, stackTrace) {
+      talker.error(
+        'Failed to restore the previous video track',
+        error,
+        stackTrace,
+      );
+    }
+    _videoTrack = track;
+    _hasVideo = track != null;
+    await _bindLocalRenderer(track);
+  }
+
+  Future<void> _disposeStream(rtc.MediaStream stream) async {
+    try {
+      await stream.dispose();
+    } catch (error) {
+      talker.debug('Failed to dispose the replaced camera stream: $error');
     }
   }
 
@@ -339,6 +524,7 @@ class RealRtcPeer implements RtcPeer {
       await _localRenderer.dispose();
     } catch (_) {}
     try {
+      _remoteRenderer.removeListener(_onRemoteRendererValue);
       await _remoteRenderer.dispose();
     } catch (_) {}
     for (final stream in _replacementStreams) {

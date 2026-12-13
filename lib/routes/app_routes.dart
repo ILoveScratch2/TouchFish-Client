@@ -1,5 +1,8 @@
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import '../utils/call_presentation.dart';
+import '../utils/talker.dart';
 import '../screens/welcome_screen.dart';
 import '../screens/login_screen.dart';
 import '../screens/permission_onboarding_screen.dart';
@@ -402,27 +405,45 @@ class AppRoutes {
       redirect: (context, state) {
         final path = state.uri.path;
         final flags = FeatureFlags.instance;
-        if (path.startsWith(forum) && !flags.forum) return main;
-        if (path.startsWith(announcement) && !flags.announcement) return main;
-        if (path.startsWith('$chat/U') && !flags.privateChat) return main;
-        if (path.startsWith('$chat/G') && !flags.groupChat) return main;
         final auth = AuthState.instance;
-        final gate = resolveRestoreGate(
-          path: path,
-          location: state.uri.toString(),
-          isAwaitingRestore: auth.isAwaitingSavedSession,
-          isLoggedIn: auth.isLoggedIn,
-          pendingLocation: pendingRestoreLocation,
-        );
-        pendingRestoreLocation = gate.pendingLocation;
-        if (gate.redirect != null) return gate.redirect;
-        final restoringSavedSession =
-            auth.hasStoredCredentials && !auth.isLoggedIn;
-        return authRedirect(
-          path: path,
-          isLoggedIn: auth.isLoggedIn,
-          isRestoringSavedSession: restoringSavedSession,
-        );
+
+        String? decide() {
+          if (path.startsWith(forum) && !flags.forum) return main;
+          if (path.startsWith(announcement) && !flags.announcement) {
+            return main;
+          }
+          if (path.startsWith('$chat/U') && !flags.privateChat) return main;
+          if (path.startsWith('$chat/G') && !flags.groupChat) return main;
+          // 桌面通话浮动面板
+          if (useFloatingCallPanel && path.startsWith('$call/')) return main;
+          final gate = resolveRestoreGate(
+            path: path,
+            location: state.uri.toString(),
+            isAwaitingRestore: auth.isAwaitingSavedSession,
+            isLoggedIn: auth.isLoggedIn,
+            pendingLocation: pendingRestoreLocation,
+          );
+          pendingRestoreLocation = gate.pendingLocation;
+          if (gate.redirect != null) return gate.redirect;
+          final restoringSavedSession =
+              auth.hasStoredCredentials && !auth.isLoggedIn;
+          return authRedirect(
+            path: path,
+            isLoggedIn: auth.isLoggedIn,
+            isRestoringSavedSession: restoringSavedSession,
+          );
+        }
+
+        final redirect = decide();
+        if (redirect != null && kDebugMode) {
+          talker.warning(
+            'router redirect: ${state.uri} -> $redirect '
+            '(loggedIn=${auth.isLoggedIn}, awaitingRestore=${auth.isAwaitingSavedSession}, '
+            'flags: private=${flags.privateChat} group=${flags.groupChat} '
+            'forum=${flags.forum} announcement=${flags.announcement})',
+          );
+        }
+        return redirect;
       },
       routes: [
         ShellRoute(

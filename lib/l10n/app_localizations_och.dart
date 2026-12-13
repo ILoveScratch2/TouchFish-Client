@@ -2043,6 +2043,9 @@ class AppLocalizationsOch extends AppLocalizations {
   String get chatJumpMessageTooFar => '跨度過大，未能至此消息';
 
   @override
+  String get essenceJumpToMessage => '跳至此訊息';
+
+  @override
   String get chatInputCollapse => '收';
 
   @override
@@ -5833,6 +5836,12 @@ class AppLocalizationsOch extends AppLocalizations {
   String get callCameraSwitchFailed => '換鏡頭失敗';
 
   @override
+  String get callCameraBusy => '該鏡頭不可用（或為他程式所佔），已留原畫面';
+
+  @override
+  String get callCameraNoChannel => '此通話未立視訊之徑（起時鏡頭不可用），請掛斷再撥';
+
+  @override
   String get callNoAvailableCameras => '冇鏡頭可用';
 
   @override
@@ -5846,6 +5855,13 @@ class AppLocalizationsOch extends AppLocalizations {
   @override
   String get settingsAllowMultiInstanceDesc =>
       '容並行多個客戶端之例。同一伺服器之同一賬號，仍祇許一例登入。重啟方為生效。';
+
+  @override
+  String get settingsCallFullScreenTitle => '桌面端用整頁通話介面';
+
+  @override
+  String get settingsCallFullScreenDesc =>
+      '閉則通話浮於主視窗之內，可拖可縮，仍可續談；開則復占滿視窗之整頁通話頁。';
 
   @override
   String get loginErrorDuplicateInstance => '此賬號已於它例登入此伺服器。';

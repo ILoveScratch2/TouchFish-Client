@@ -2047,6 +2047,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get chatJumpMessageTooFar => '跨度过大，未能定位到该消息';
 
   @override
+  String get essenceJumpToMessage => '跳到该消息';
+
+  @override
   String get chatInputCollapse => '收起';
 
   @override
@@ -5843,6 +5846,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get callCameraSwitchFailed => '切换摄像头失败';
 
   @override
+  String get callCameraBusy => '该摄像头不可用（可能正被其它程序占用），已保留原来的画面';
+
+  @override
+  String get callCameraNoChannel => '本次通话没有建立视频通道（开始时摄像头不可用），请挂断后重新拨打';
+
+  @override
   String get callNoAvailableCameras => '没有可用的摄像头';
 
   @override
@@ -5856,6 +5865,13 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get settingsAllowMultiInstanceDesc =>
       '允许同时运行多个客户端实例。同一服务器的同一账号仍只允许一个实例登录。需重启应用后生效。';
+
+  @override
+  String get settingsCallFullScreenTitle => '桌面端用整页通话界面';
+
+  @override
+  String get settingsCallFullScreenDesc =>
+      '关闭时通话在主窗口内的浮动面板里进行（可拖动、可缩放，聊天照用）；开启后回到占满窗口的整页通话页。';
 
   @override
   String get loginErrorDuplicateInstance => '该账号已在另一实例中登录此服务器。';

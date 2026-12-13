@@ -348,6 +348,10 @@ class CallService extends ChangeNotifier {
     } catch (e, stackTrace) {
       talker.error('CallService.switchCamera failed', e, stackTrace);
       rethrow;
+    } finally {
+      // 摄像头可能从没有画面变有画面
+      // UI 必须重建
+      notifyListeners();
     }
   }
 
