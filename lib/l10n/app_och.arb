@@ -2264,6 +2264,8 @@
   "callStartVideo": "視訊通話",
   "callConnecting": "方連…",
   "callIncoming": "來電 · 視訊通話",
+  "callNotificationTitle": "來電",
+  "callNotificationBody": "{name} 正呼你",
   "callWaitingForPeer": "俟彼應…",
   "callAccept": "接之",
   "callDecline": "卻之",

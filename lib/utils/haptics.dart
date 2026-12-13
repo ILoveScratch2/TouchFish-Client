@@ -6,28 +6,39 @@ abstract final class Haptics {
   const Haptics._();
 
   static bool enabled = true;
-  static bool get _supported =>
+
+  static bool get supported =>
       !kIsWeb &&
       (defaultTargetPlatform == TargetPlatform.android ||
           defaultTargetPlatform == TargetPlatform.iOS);
 
+  static bool get _supported => supported;
+
   static void selection() {
     if (!enabled || !_supported) return;
-    HapticFeedback.selectionClick();
+    _fire(HapticFeedback.selectionClick);
   }
 
   static void light() {
     if (!enabled || !_supported) return;
-    HapticFeedback.lightImpact();
+    _fire(HapticFeedback.lightImpact);
   }
 
   static void medium() {
     if (!enabled || !_supported) return;
-    HapticFeedback.mediumImpact();
+    _fire(HapticFeedback.mediumImpact);
   }
 
   static void heavy() {
     if (!enabled || !_supported) return;
-    HapticFeedback.heavyImpact();
+    _fire(HapticFeedback.heavyImpact);
+  }
+
+  static void _fire(Future<void> Function() task) {
+    try {
+      task().catchError((Object _) {});
+    } catch (_) {
+      // 没有 binding / 实现
+    }
   }
 }

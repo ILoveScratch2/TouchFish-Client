@@ -5771,6 +5771,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get callIncoming => '来电 · 视频通话';
 
   @override
+  String get callNotificationTitle => '来电';
+
+  @override
+  String callNotificationBody(String name) {
+    return '$name 正在呼叫你';
+  }
+
+  @override
   String get callWaitingForPeer => '正在等待对方…';
 
   @override

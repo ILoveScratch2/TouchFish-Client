@@ -6059,6 +6059,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get callIncoming => 'Incoming video call';
 
   @override
+  String get callNotificationTitle => 'Incoming call';
+
+  @override
+  String callNotificationBody(String name) {
+    return '$name is calling you';
+  }
+
+  @override
   String get callWaitingForPeer => 'Waiting for the peer…';
 
   @override

@@ -11062,6 +11062,18 @@ abstract class AppLocalizations {
   /// **'Incoming video call'**
   String get callIncoming;
 
+  /// No description provided for @callNotificationTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Incoming call'**
+  String get callNotificationTitle;
+
+  /// No description provided for @callNotificationBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is calling you'**
+  String callNotificationBody(String name);
+
   /// No description provided for @callWaitingForPeer.
   ///
   /// In en, this message translates to:

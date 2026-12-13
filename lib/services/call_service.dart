@@ -3,14 +3,20 @@ import 'dart:math';
 
 import 'package:flutter/widgets.dart';
 
+import '../utils/call_feedback.dart';
+import '../utils/l10n.dart';
+import '../models/settings_service.dart';
+import '../utils/call_presentation.dart';
 import '../utils/talker.dart';
+import 'app_notification_service.dart';
 import 'auth_state.dart';
+import 'chat_data_service.dart';
 import 'chat_ws_service.dart';
 import 'real_rtc_peer.dart';
 import 'rtc_peer.dart';
 import 'api/tf_api_client.dart';
 
-/// 视频通话信令 + 状态机。
+/// 视频通话信令
 ///
 /// 服务端信令中继
 class CallService extends ChangeNotifier {
@@ -43,6 +49,30 @@ class CallService extends ChangeNotifier {
 
   RtcCallState _state = RtcCallState.idle;
   RtcCallState get state => _state;
+
+  /// 接通前触感
+  final CallRingFeedback _ringFeedback = CallRingFeedback(
+    enabled: () =>
+        SettingsService.instance.getValue<bool>('notifyWithHaptic', true),
+  );
+
+  /// 当前这条来电通知的 id
+  String? _incomingNotificationId;
+
+  /// 统一状态入口
+  void _setState(RtcCallState next) {
+    if (_state == next) return;
+    _state = next;
+    _ringFeedback.sync(next);
+    if (next != RtcCallState.incoming) {
+      unawaited(
+        AppNotificationService.instance.dismissIncomingCall(
+          _incomingNotificationId,
+        ),
+      );
+      _incomingNotificationId = null;
+    }
+  }
 
   int? _peerUid;
   int? get peerUid => _peerUid;
@@ -144,7 +174,8 @@ class CallService extends ChangeNotifier {
     service._cachedIceServers = null;
     service._iceServersFetcher = _fetchDefaultIceServers;
     service._peerFactory = RealRtcPeer.create;
-    service._state = RtcCallState.idle;
+    service._setState(RtcCallState.idle);
+    service._silenceFeedback();
     service._peerUid = null;
     service._connectedAt = null;
     service._lastPeerUid = null;
@@ -172,7 +203,7 @@ class CallService extends ChangeNotifier {
     await _teardownFuture;
     _teardownFuture = null;
     _resetSession();
-    _state = RtcCallState.outgoing;
+    _setState(RtcCallState.outgoing);
     _peerUid = peerUid;
     _lastPeerUid = peerUid;
     _callId = _generateCallId();
@@ -217,7 +248,7 @@ class CallService extends ChangeNotifier {
       return false;
     }
     _cancelTimers();
-    _state = RtcCallState.connecting;
+    _setState(RtcCallState.connecting);
     notifyListeners();
     _startConnectTimer();
     final callId = _callId;
@@ -297,7 +328,7 @@ class CallService extends ChangeNotifier {
     if (_state != RtcCallState.ended && _state != RtcCallState.failed) {
       return;
     }
-    _state = RtcCallState.idle;
+    _setState(RtcCallState.idle);
     _peerUid = null;
     _callId = null;
     _incomingOffer = null;
@@ -457,13 +488,50 @@ class CallService extends ChangeNotifier {
     String callId,
     Map<String, dynamic> payload,
   ) {
-    _state = RtcCallState.incoming;
+    _setState(RtcCallState.incoming);
     _peerUid = fromUid;
     _callId = callId;
     _incomingOffer = payload;
     _incomingSince = DateTime.now();
     _startIncomingTimer();
+    _raiseIncomingCallNotification(fromUid, callId);
     notifyListeners();
+  }
+
+  /// 来电先发系统通知
+  void _raiseIncomingCallNotification(int fromUid, String callId) {
+    try {
+      _presentIncomingCallNotification(fromUid, callId);
+    } catch (error, stackTrace) {
+      talker.debug('Skipped the incoming call notification: $error');
+      talker.debug('$stackTrace');
+    }
+  }
+
+  void _presentIncomingCallNotification(int fromUid, String callId) {
+    final l10n = currentAppLocalizations();
+    final roomId = 'U$fromUid';
+    final name = ChatDataService.instance.displayNameForRoom(
+      roomId,
+      l10n.chatUserFallback('$fromUid'),
+    );
+    final id = 'call-incoming-$callId';
+    // 同一通电话被重新邀请
+    final stale = _incomingNotificationId;
+    if (stale != null && stale != id) {
+      unawaited(AppNotificationService.instance.dismissIncomingCall(stale));
+    }
+    _incomingNotificationId = id;
+    unawaited(
+      AppNotificationService.instance.presentIncomingCall(
+        id: id,
+        title: l10n.callNotificationTitle,
+        body: l10n.callNotificationBody(name),
+        subtitle: l10n.callIncoming,
+        // 不带头像
+        route: useFloatingCallPanel ? '/main' : '/call/$fromUid',
+      ),
+    );
   }
 
   void _onAnswer(Map<String, dynamic> data) {
@@ -477,7 +545,7 @@ class CallService extends ChangeNotifier {
       return;
     }
     _cancelRingTimer();
-    _state = RtcCallState.connecting;
+    _setState(RtcCallState.connecting);
     notifyListeners();
     _startConnectTimer();
     _applyRemote(payload);
@@ -590,7 +658,7 @@ class CallService extends ChangeNotifier {
       case 'completed':
         _cancelConnectTimer();
         if (_state == RtcCallState.connecting) {
-          _state = RtcCallState.connected;
+          _setState(RtcCallState.connected);
           _connectedAt ??= DateTime.now();
           notifyListeners();
         }
@@ -637,6 +705,16 @@ class CallService extends ChangeNotifier {
     _cancelConnectTimer();
   }
 
+  void _silenceFeedback() {
+    _ringFeedback.stop();
+    unawaited(
+      AppNotificationService.instance.dismissIncomingCall(
+        _incomingNotificationId,
+      ),
+    );
+    _incomingNotificationId = null;
+  }
+
   void _cancelRingTimer() {
     _ringTimer?.cancel();
     _ringTimer = null;
@@ -660,10 +738,11 @@ class CallService extends ChangeNotifier {
       return;
     }
     _cancelTimers();
+    _silenceFeedback();
     final peer = _peer;
     _peer = null;
     _lastPeerUid = _peerUid;
-    _state = failed ? RtcCallState.failed : RtcCallState.ended;
+    _setState(failed ? RtcCallState.failed : RtcCallState.ended);
     _endReason = reason;
     _peerUid = null;
     _callId = null;
@@ -680,6 +759,7 @@ class CallService extends ChangeNotifier {
 
   void _resetSession() {
     _cancelTimers();
+    _silenceFeedback();
     _connectedAt = null;
     final peer = _peer;
     _peer = null;

@@ -354,6 +354,60 @@ class AppNotificationService extends ChangeNotifier
     add(notification);
   }
 
+  /// 来电提示
+  Future<String?> presentIncomingCall({
+    required String title,
+    required String body,
+    required String route,
+    required String id,
+    String? subtitle,
+    String? avatarUrl,
+  }) async {
+    if (kIsWeb) return null;
+    final settings = SettingsService.instance;
+    if (!settings.getValue<bool>('systemNotifications', true) ||
+        !_localNotificationsReady) {
+      // 用户关了系统通知
+      _playNotificationFeedback();
+      add(
+        AppNotification(
+          id: id,
+          title: title,
+          body: body,
+          subtitle: subtitle,
+          avatarUrl: avatarUrl,
+          route: route,
+          topic: 'call.invite',
+        ),
+      );
+      return id;
+    }
+    await _showSystemNotification(
+      AppNotification(
+        id: id,
+        title: title,
+        body: body,
+        subtitle: subtitle,
+        avatarUrl: avatarUrl,
+        route: route,
+        topic: 'call.invite',
+      ),
+    );
+    return id;
+  }
+
+  /// 收起来电通知
+  Future<void> dismissIncomingCall(String? id) async {
+    if (id == null || id.isEmpty || kIsWeb) return;
+    remove(id);
+    if (!_localNotificationsReady) return;
+    try {
+      await _localNotifications.cancel(_stableId(id));
+    } catch (error) {
+      talker.debug('Failed to dismiss the incoming call notification: $error');
+    }
+  }
+
   Future<void> _presentOne(AppNotification notification) async {
     final settings = SettingsService.instance;
     if (await _shouldShowInApp()) {

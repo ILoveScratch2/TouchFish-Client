@@ -2340,6 +2340,15 @@
   "callStartVideo": "Video call",
   "callConnecting": "Connecting…",
   "callIncoming": "Incoming video call",
+  "callNotificationTitle": "Incoming call",
+  "callNotificationBody": "{name} is calling you",
+  "@callNotificationBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "callWaitingForPeer": "Waiting for the peer…",
   "callAccept": "Accept",
   "callDecline": "Decline",

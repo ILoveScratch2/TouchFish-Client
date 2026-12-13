@@ -5761,6 +5761,14 @@ class AppLocalizationsOch extends AppLocalizations {
   String get callIncoming => '來電 · 視訊通話';
 
   @override
+  String get callNotificationTitle => '來電';
+
+  @override
+  String callNotificationBody(String name) {
+    return '$name 正呼你';
+  }
+
+  @override
   String get callWaitingForPeer => '俟彼應…';
 
   @override
