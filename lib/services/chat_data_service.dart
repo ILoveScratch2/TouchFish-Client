@@ -173,6 +173,10 @@ class ChatDataService extends ChangeNotifier {
   final Map<String, int> _peerReadSeq = {};
   final Map<int, int> _groupReadCounts = {};
 
+  /// 群聊
+  /// mid -> 已读成员
+  final Map<int, List<TfReadReceiptReader>> _groupReaders = {};
+
   static const int _groupReadCountCap = 500;
 
   final messageCacheResetRevision = ValueNotifier<int>(0);
@@ -2720,8 +2724,25 @@ class ChatDataService extends ChangeNotifier {
       }
     } else if (roomId.startsWith('G')) {
       setGroupReadCount(mid, result.readCount);
+      if (result.readers.isNotEmpty) {
+        setGroupReaders(mid, result.readers);
+        _bumpReadReceiptRevision();
+      }
     }
   }
+
+  /// 缓存某条消息的已读成员
+  void setGroupReaders(int mid, List<TfReadReceiptReader> readers) {
+    _groupReaders.remove(mid);
+    _groupReaders[mid] = List<TfReadReceiptReader>.unmodifiable(readers);
+    while (_groupReaders.length > 64) {
+      _groupReaders.remove(_groupReaders.keys.first);
+    }
+  }
+
+  /// 已缓存的已读成员
+  List<TfReadReceiptReader> groupReadersFor(int mid) =>
+      _groupReaders[mid] ?? const [];
 
   void setGroupReadCount(int mid, int count) {
     if (count < 0 || _groupReadCounts[mid] == count) return;

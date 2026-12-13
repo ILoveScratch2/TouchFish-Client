@@ -14,6 +14,8 @@ import '../../../widgets/ui/refreshable.dart';
 import '../../../widgets/ui/skeleton.dart';
 import '../../../theme/tokens.dart';
 import '../../../providers/chat/image_gallery_provider.dart';
+import '../../../services/api/tf_api_client.dart' show TfReadReceiptReader;
+import '../../../services/chat_data_service.dart' show ChatDataService;
 import '../../../widgets/ui/flash_highlight.dart';
 
 class _MessageRowKey extends ValueKey<String> {
@@ -378,6 +380,11 @@ class MessageListView extends StatelessWidget {
                   readMarkerIndex,
                 ),
                 readReceiptAvatarUrl: _readReceiptAvatarUrlFor(message),
+                readReceiptReaders: _readReceiptReadersFor(
+                  messageIndex,
+                  message,
+                  readMarkerIndex,
+                ),
                 displayStyle: displayStyle,
               );
 
@@ -483,6 +490,19 @@ class MessageListView extends StatelessWidget {
       return l10n.chatReadReceiptCount(count);
     }
     return l10n.chatReadReceiptRead;
+  }
+
+  /// 群聊已读回执的读者
+  List<TfReadReceiptReader> _readReceiptReadersFor(
+    int index,
+    ChatMessage message,
+    int readMarkerIndex,
+  ) {
+    if (currentRoom?.type != ChatType.group) return const [];
+    if (!readReceiptEnabled || index != readMarkerIndex) return const [];
+    final mid = message.mid;
+    if (mid == null || !message.isMe || message.isDeleted) return const [];
+    return ChatDataService.instance.groupReadersFor(mid);
   }
 
   /// 私聊已读回执附上对方头像

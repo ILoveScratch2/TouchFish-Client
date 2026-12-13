@@ -111,6 +111,9 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
   /// 已划掉未读分隔线
   bool _unreadAnchorDismissed = false;
 
+  /// 本次进入后是否离开过底部
+  bool _leftBottomSinceOpen = false;
+
   /// 停在底部最新一条 mid
   int? _bottomNewestMid;
 
@@ -931,7 +934,7 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
   /// 群聊无实时推送，兼离线补拉
   void _refreshReadReceipt() {
     if (!FeatureFlags.instance.readReceipt) return;
-    final mid = _lastOwnMessageMid;
+    final mid = _readMarkerMidForGroup ?? _lastOwnMessageMid;
     if (mid == null) return;
     if (!_readReceiptThrottle.shouldQuery(mid, DateTime.now())) return;
     unawaited(
@@ -939,6 +942,18 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
           .refreshReadReceipt(_contactUid, mid)
           .whenComplete(_readReceiptThrottle.done),
     );
+  }
+
+  /// 群聊里最近一条已被人读过的自己发的消息
+  int? get _readMarkerMidForGroup {
+    if (_currentRoom?.type != ChatType.group) return null;
+    final counts = ChatDataService.instance.groupReadCounts;
+    for (final message in _messages.reversed) {
+      final mid = message.mid;
+      if (mid == null || !message.isMe || message.isDeleted) continue;
+      if ((counts[mid] ?? 0) > 0) return mid;
+    }
+    return null;
   }
 
   int? get _lastOwnMessageMid {
@@ -960,12 +975,20 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
     if (_showBackToBottom != showBackToBottom && mounted) {
       setState(() => _showBackToBottom = showBackToBottom);
     }
-    // 滚回底部
-    if (_isNearBottom) {
+    if (!_isNearBottom) {
+      _leftBottomSinceOpen = true;
+    } else {
       _bottomNewestMid ??= _latestMid();
       if (_awayNewCount != 0) {
         _bottomNewestMid = _latestMid();
         _applyAwayCount(0);
+      }
+      // 划到底部 = 已看到最新
+      if (_leftBottomSinceOpen && _unreadStartKey != null) {
+        setState(() {
+          _unreadStartKey = null;
+          _unreadAnchorDismissed = true;
+        });
       }
     }
     _follower.notePosition();
@@ -1225,6 +1248,8 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
     if (baseline == null) return;
     var count = 0;
     for (final message in messages) {
+      // 自己发出的不是新消息
+      if (message.isMe) continue;
       final mid = message.mid;
       if (mid != null && mid > baseline) count++;
     }

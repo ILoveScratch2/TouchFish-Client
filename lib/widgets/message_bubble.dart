@@ -31,6 +31,7 @@ import '../models/file_attachment.dart';
 import 'file_attachment_view.dart';
 import '../services/api/tf_api_client.dart';
 import '../services/auth_state.dart';
+import '../services/chat_data_service.dart';
 import '../services/file_download_service.dart';
 import '../services/message_clipboard_service.dart';
 import '../services/save_text_file.dart';
@@ -444,6 +445,9 @@ class MessageBubble extends HookWidget {
   /// 私聊已读回执对方头像
   final String? readReceiptAvatarUrl;
 
+  /// 群聊已读回执的读者（最多取前两个画头像，Solian 的 `_GroupReadAvatars` 形态）
+  final List<TfReadReceiptReader> readReceiptReaders;
+
   /// 当前聊天的图片条目
   final List<LightboxImageItem>? galleryItems;
 
@@ -478,6 +482,7 @@ class MessageBubble extends HookWidget {
     this.onRetry,
     this.readReceiptLabel,
     this.readReceiptAvatarUrl,
+    this.readReceiptReaders = const [],
     this.galleryItems,
     this.galleryIndex = 0,
     this.animateEntrance = false,
@@ -533,6 +538,7 @@ class MessageBubble extends HookWidget {
         onRetry: onRetry == null ? null : () => latest.value.onRetry?.call(),
         readReceiptLabel: readReceiptLabel,
         readReceiptAvatarUrl: readReceiptAvatarUrl,
+        readReceiptReaders: readReceiptReaders,
         galleryItems: galleryItems,
         galleryIndex: galleryIndex,
         isSelectionMode: isSelectionMode,
@@ -553,6 +559,7 @@ class MessageBubble extends HookWidget {
         canEssence,
         essenceEnabled,
         readReceiptLabel,
+        readReceiptReaders.length,
         galleryItems,
         galleryIndex,
         isSelectionMode,
@@ -655,6 +662,7 @@ class _MessageBubbleContent extends StatefulWidget {
   final VoidCallback? onRetry;
   final String? readReceiptLabel;
   final String? readReceiptAvatarUrl;
+  final List<TfReadReceiptReader> readReceiptReaders;
   final List<LightboxImageItem>? galleryItems;
   final int galleryIndex;
   final bool animateEntrance;
@@ -686,6 +694,7 @@ class _MessageBubbleContent extends StatefulWidget {
     this.onRetry,
     this.readReceiptLabel,
     this.readReceiptAvatarUrl,
+    this.readReceiptReaders = const [],
     this.galleryItems,
     this.galleryIndex = 0,
     this.isSelectionMode = false,
@@ -1262,6 +1271,7 @@ class _MessageBubbleState extends State<_MessageBubbleContent>
                                     _MessageReadReceipt(
                                       label: widget.readReceiptLabel!,
                                       avatarUrl: widget.readReceiptAvatarUrl,
+                                      readers: widget.readReceiptReaders,
                                       color: textColor.withValues(alpha: 0.7),
                                       style: textTheme.labelSmall,
                                     ),
@@ -2356,25 +2366,77 @@ class _ActionListTile extends StatelessWidget {
 class _MessageReadReceipt extends StatelessWidget {
   final String label;
   final String? avatarUrl;
+  final List<TfReadReceiptReader> readers;
   final Color color;
   final TextStyle? style;
+
+  /// 最多画两个头像（再多就把宽度撑开了）
+  static const int _maxAvatars = 2;
+  static const double _radius = 7;
+  static const double _overlap = 4;
 
   const _MessageReadReceipt({
     required this.label,
     required this.color,
     this.avatarUrl,
+    this.readers = const [],
     this.style,
   });
+
+  Widget _avatar(BuildContext context, TfReadReceiptReader reader) {
+    final profile = ChatDataService.instance.getUser('U${reader.uid}');
+    final url = profile?.avatar;
+    final name = profile?.username ?? reader.name;
+    return CircleAvatar(
+      radius: _radius,
+      backgroundColor: color.withValues(alpha: 0.15),
+      backgroundImage: url == null
+          ? null
+          : resizedImageProvider(
+              NetworkImage(url),
+              MediaQuery.devicePixelRatioOf(context),
+              width: _radius.toInt() * 2,
+              height: _radius.toInt() * 2,
+            ),
+      child: url != null
+          ? null
+          : Text(
+              name.isEmpty ? '?' : name.characters.first.toUpperCase(),
+              style: TextStyle(
+                fontSize: 8,
+                height: 1,
+                color: color,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final avatar = avatarUrl;
+    final visibleReaders = readers.take(_maxAvatars).toList(growable: false);
     final content = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (avatar != null)
+        if (visibleReaders.isNotEmpty) ...[
+          SizedBox(
+            width: _radius * 2 + (_radius * 2 - _overlap) * (visibleReaders.length - 1),
+            height: _radius * 2,
+            child: Stack(
+              children: [
+                for (var i = 0; i < visibleReaders.length; i++)
+                  Positioned(
+                    left: i * (_radius * 2 - _overlap),
+                    child: _avatar(context, visibleReaders[i]),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 3),
+        ] else if (avatar != null)
           CircleAvatar(
-            radius: 7,
+            radius: _radius,
             backgroundColor: color.withValues(alpha: 0.15),
             backgroundImage: resizedImageProvider(
               NetworkImage(avatar),
@@ -2385,7 +2447,7 @@ class _MessageReadReceipt extends StatelessWidget {
           )
         else
           Icon(Icons.done_all, size: 12, color: color),
-        const SizedBox(width: 3),
+        if (visibleReaders.isEmpty && avatar != null) const SizedBox(width: 3),
         Text(label, style: style?.copyWith(color: color)),
       ],
     );
