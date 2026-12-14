@@ -1922,6 +1922,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String get messageActionShowReaders => '查看已读';
 
   @override
+  String get messageActionEdit => '编辑';
+
+  @override
+  String get chatMessageEdited => '已编辑';
+
+  @override
+  String get chatEditTitle => '编辑消息';
+
+  @override
+  String get chatEditSave => '保存';
+
+  @override
+  String get chatEditFailed => '编辑失败';
+
+  @override
   String chatReadersTitle(int count) {
     return '已读 $count 人';
   }

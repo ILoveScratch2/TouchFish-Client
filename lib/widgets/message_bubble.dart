@@ -122,6 +122,7 @@ enum MessageActionKind {
   delete,
   viewOriginal,
   readers,
+  edit,
 }
 
 /// 单条消息动作
@@ -282,6 +283,7 @@ List<MessageAction> buildMessageActions(
   VoidCallback? onEssenceToggle,
   VoidCallback? onEnterSelectionMode,
   VoidCallback? onShowReaders,
+  ValueChanged<ChatMessage>? onEdit,
 }) {
   final l10n = AppLocalizations.of(context)!;
   final colorScheme = Theme.of(context).colorScheme;
@@ -324,6 +326,16 @@ List<MessageAction> buildMessageActions(
         icon: Symbols.select_all,
         label: l10n.messageActionSelectMultiple,
         onInvoke: onEnterSelectionMode,
+      ),
+    if (onEdit != null &&
+        actionable &&
+        message.isMe &&
+        message.contentType == 'plain')
+      MessageAction(
+        kind: MessageActionKind.edit,
+        icon: Symbols.edit,
+        label: l10n.messageActionEdit,
+        onInvoke: () => onEdit(message),
       ),
     if (onShowReaders != null && actionable && message.isMe)
       MessageAction(
@@ -376,6 +388,7 @@ List<MessageAction> buildMessageActions(
 
 /// 命中桌面 hover 菜单可呈现
 const Set<MessageActionKind> _hoverActionKinds = {
+  MessageActionKind.edit,
   MessageActionKind.reply,
   MessageActionKind.forward,
   MessageActionKind.readers,
@@ -396,6 +409,7 @@ const Set<MessageActionKind> _desktopMenuKinds = {
   MessageActionKind.pin,
   MessageActionKind.essence,
   MessageActionKind.readers,
+  MessageActionKind.edit,
   MessageActionKind.viewOriginal,
 };
 
@@ -435,6 +449,9 @@ class MessageBubble extends HookWidget {
 
   /// 群聊消息查看已读
   final VoidCallback? onShowReaders;
+
+  /// 编辑自己发出的文本消息
+  final ValueChanged<ChatMessage>? onEdit;
 
   /// 发送失败的消息
   final VoidCallback? onRetry;
@@ -478,6 +495,7 @@ class MessageBubble extends HookWidget {
     this.essenceEnabled = true,
     this.onPinToggle,
     this.onShowReaders,
+    this.onEdit,
     this.onEssenceToggle,
     this.onRetry,
     this.readReceiptLabel,
@@ -535,6 +553,9 @@ class MessageBubble extends HookWidget {
         onShowReaders: onShowReaders == null
             ? null
             : () => latest.value.onShowReaders?.call(),
+        onEdit: onEdit == null
+            ? null
+            : (m) => latest.value.onEdit?.call(m),
         onRetry: onRetry == null ? null : () => latest.value.onRetry?.call(),
         readReceiptLabel: readReceiptLabel,
         readReceiptAvatarUrl: readReceiptAvatarUrl,
@@ -659,6 +680,7 @@ class _MessageBubbleContent extends StatefulWidget {
   final VoidCallback? onPinToggle;
   final VoidCallback? onEssenceToggle;
   final VoidCallback? onShowReaders;
+  final ValueChanged<ChatMessage>? onEdit;
   final VoidCallback? onRetry;
   final String? readReceiptLabel;
   final String? readReceiptAvatarUrl;
@@ -691,6 +713,7 @@ class _MessageBubbleContent extends StatefulWidget {
     this.onPinToggle,
     this.onEssenceToggle,
     this.onShowReaders,
+    this.onEdit,
     this.onRetry,
     this.readReceiptLabel,
     this.readReceiptAvatarUrl,
@@ -803,6 +826,7 @@ class _MessageBubbleState extends State<_MessageBubbleContent>
       onDelete: widget.onDelete,
       onPinToggle: widget.onPinToggle,
       onShowReaders: widget.onShowReaders,
+      onEdit: widget.onEdit,
       onEssenceToggle: widget.onEssenceToggle,
     ).where((action) => _hoverActionKinds.contains(action.kind)).toList();
   }
@@ -868,6 +892,7 @@ class _MessageBubbleState extends State<_MessageBubbleContent>
       onDelete: widget.onDelete,
       onPinToggle: widget.onPinToggle,
       onShowReaders: widget.onShowReaders,
+      onEdit: widget.onEdit,
       onEssenceToggle: widget.onEssenceToggle,
       onEnterSelectionMode: widget.onEnterSelectionMode,
     );
@@ -899,6 +924,7 @@ class _MessageBubbleState extends State<_MessageBubbleContent>
       onDelete: widget.onDelete,
       onPinToggle: widget.onPinToggle,
       onShowReaders: widget.onShowReaders,
+      onEdit: widget.onEdit,
       onEssenceToggle: widget.onEssenceToggle,
     ).where((action) => _desktopMenuKinds.contains(action.kind)).toList();
     if (actions.isEmpty) return;
@@ -1026,6 +1052,15 @@ class _MessageBubbleState extends State<_MessageBubbleContent>
                       ),
                     ),
                   ),
+                  if (widget.message.editedAt != null) ...[
+                    const SizedBox(width: 4),
+                    _EditedMark(
+                      color: colorScheme.onSurfaceVariant.withValues(
+                        alpha: 0.7,
+                      ),
+                      style: textTheme.labelSmall,
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -1190,6 +1225,13 @@ class _MessageBubbleState extends State<_MessageBubbleContent>
                                     color: textColor.withValues(alpha: 0.7),
                                   ),
                                 ),
+                                if (widget.message.editedAt != null) ...[
+                                  const SizedBox(width: 4),
+                                  _EditedMark(
+                                    color: textColor.withValues(alpha: 0.7),
+                                    style: textTheme.labelSmall,
+                                  ),
+                                ],
                               ],
                             ),
                           ),
@@ -1254,19 +1296,26 @@ class _MessageBubbleState extends State<_MessageBubbleContent>
                             alignment: Alignment.centerRight,
                             child: Padding(
                               padding: const EdgeInsets.only(top: 2, right: 4),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    _formatTime(
-                                      widget.message.timestamp,
-                                      context,
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      _formatTime(
+                                        widget.message.timestamp,
+                                        context,
+                                      ),
+                                      style: textTheme.labelSmall?.copyWith(
+                                        color: textColor.withValues(alpha: 0.7),
+                                      ),
                                     ),
-                                    style: textTheme.labelSmall?.copyWith(
-                                      color: textColor.withValues(alpha: 0.7),
-                                    ),
-                                  ),
-                                  if (widget.readReceiptLabel != null) ...[
+                                    if (widget.message.editedAt != null) ...[
+                                      const SizedBox(width: 4),
+                                      _EditedMark(
+                                        color: textColor.withValues(alpha: 0.7),
+                                        style: textTheme.labelSmall,
+                                      ),
+                                    ],
+                                    if (widget.readReceiptLabel != null) ...[
                                     const SizedBox(width: 4),
                                     _MessageReadReceipt(
                                       label: widget.readReceiptLabel!,
@@ -1462,6 +1511,13 @@ class _MessageBubbleState extends State<_MessageBubbleContent>
                                           color: timeColor,
                                         ),
                                       ),
+                                      if (widget.message.editedAt != null) ...[
+                                        const SizedBox(width: 4),
+                                        _EditedMark(
+                                          color: timeColor.withValues(alpha: 0.7),
+                                          style: textTheme.labelSmall,
+                                        ),
+                                      ],
                                     ],
                                   ),
                                 ),
@@ -1894,6 +1950,7 @@ class _MessageBubbleState extends State<_MessageBubbleContent>
       onDelete: widget.onDelete,
       onPinToggle: widget.onPinToggle,
       onShowReaders: widget.onShowReaders,
+      onEdit: widget.onEdit,
       onEssenceToggle: widget.onEssenceToggle,
     ).where((action) => _desktopMenuKinds.contains(action.kind));
 
@@ -2463,6 +2520,23 @@ class _MessageReadReceipt extends StatelessWidget {
         ),
       ),
       child: content,
+    );
+  }
+}
+
+/// 已编辑
+class _EditedMark extends StatelessWidget {
+  const _EditedMark({required this.color, this.style});
+
+  final Color color;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Text(
+      l10n?.chatMessageEdited ?? '',
+      style: style?.copyWith(color: color),
     );
   }
 }

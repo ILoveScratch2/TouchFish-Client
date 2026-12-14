@@ -730,6 +730,12 @@
   "chatJumpToUnread": "跳至未讀",
 
   "messageActionShowReaders": "觀已讀",
+  "messageActionEdit": "編輯",
+  "chatMessageEdited": "已編輯",
+  "chatEditTitle": "編輯訊息",
+  "chatEditSave": "儲存",
+  "chatEditFailed": "編輯失敗",
+
   "chatReadersTitle": "已讀 {count} 人",
   "chatReadersEmpty": "尚無人讀",
   "chatReadersHidden": "該員未公開已讀",

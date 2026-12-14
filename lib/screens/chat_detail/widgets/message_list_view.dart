@@ -124,6 +124,9 @@ class MessageListView extends StatelessWidget {
   /// 群聊某条消息已读名单
   final Function(ChatMessage message)? onShowReaders;
 
+  /// 编辑自己发出的文本消息
+  final Function(ChatMessage message)? onEdit;
+
   /// 划掉以下是新消息分隔线
   final VoidCallback? onDismissUnread;
 
@@ -165,6 +168,7 @@ class MessageListView extends StatelessWidget {
     this.onLoadGap,
     this.unreadStartKey,
     this.onShowReaders,
+    this.onEdit,
     this.onDismissUnread,
     this.highlightedMid,
   });
@@ -295,6 +299,14 @@ class MessageListView extends StatelessWidget {
               final stableKey = chatMessageStableKey(message);
               final rowKey = _MessageRowKey(stableKey, messageIndex, index);
 
+              // 事件行
+              if (message.contentType == 'event') {
+                return KeyedSubtree(
+                  key: rowKey,
+                  child: const SizedBox.shrink(),
+                );
+              }
+
               // 占位消息（对方上传中）
               if (message.isPlaceholder) {
                 return KeyedSubtree(
@@ -337,6 +349,7 @@ class MessageListView extends StatelessWidget {
                     ? (_) => onDelete?.call(message)
                     : null,
                 onRetry: () => onRetry(message),
+                onEdit: onEdit == null ? null : (m) => onEdit!(m),
                 // 只有群聊、自己发的、已入库的消息才有谁读了
                 onShowReaders:
                     onShowReaders != null &&

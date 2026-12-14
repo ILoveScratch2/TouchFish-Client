@@ -453,7 +453,9 @@ class ChatWsService extends ChangeNotifier {
       return;
     }
 
-    if (type == 'MESSAGE.NEW' || type == 'MESSAGE.RECALLED') {
+    if (type == 'MESSAGE.NEW' ||
+        type == 'MESSAGE.RECALLED' ||
+        type == 'MESSAGE.EDITED') {
       final message = data['message'] as Map<String, dynamic>?;
       if (message != null) {
         _eventController.add(

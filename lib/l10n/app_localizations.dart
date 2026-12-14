@@ -3820,6 +3820,36 @@ abstract class AppLocalizations {
   /// **'Read by'**
   String get messageActionShowReaders;
 
+  /// No description provided for @messageActionEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get messageActionEdit;
+
+  /// No description provided for @chatMessageEdited.
+  ///
+  /// In en, this message translates to:
+  /// **'edited'**
+  String get chatMessageEdited;
+
+  /// No description provided for @chatEditTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit message'**
+  String get chatEditTitle;
+
+  /// No description provided for @chatEditSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get chatEditSave;
+
+  /// No description provided for @chatEditFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to edit the message'**
+  String get chatEditFailed;
+
   /// No description provided for @chatReadersTitle.
   ///
   /// In en, this message translates to:

@@ -348,6 +348,9 @@ class ChatMessage {
   final bool isDeleted;
   final DateTime? deletedAt;
   final int? deletedBy;
+
+  /// 最后一次编辑时间
+  final DateTime? editedAt;
   final int? roomSeq;
 
   /// 事件
@@ -384,6 +387,7 @@ class ChatMessage {
     this.isDeleted = false,
     this.deletedAt,
     this.deletedBy,
+    this.editedAt,
     this.roomSeq,
     this.eventKind,
     this.eventTargetMid,
@@ -455,6 +459,7 @@ class ChatMessage {
         a.ackError == b.ackError &&
         a.text == b.text &&
         a.isDeleted == b.isDeleted &&
+        a.editedAt == b.editedAt &&
         a.type == b.type &&
         a.contentType == b.contentType &&
         _sameMergedForward(a.mergedForward, b.mergedForward) &&
@@ -593,6 +598,7 @@ class ChatMessage {
     bool? isDeleted,
     DateTime? deletedAt,
     int? deletedBy,
+    DateTime? editedAt,
     int? roomSeq,
     String? eventKind,
     int? eventTargetMid,
@@ -626,6 +632,7 @@ class ChatMessage {
       isDeleted: isDeleted ?? this.isDeleted,
       deletedAt: deletedAt ?? this.deletedAt,
       deletedBy: deletedBy ?? this.deletedBy,
+      editedAt: editedAt ?? this.editedAt,
       roomSeq: roomSeq ?? this.roomSeq,
       eventKind: eventKind ?? this.eventKind,
       eventTargetMid: eventTargetMid ?? this.eventTargetMid,
@@ -761,6 +768,7 @@ class ChatMessage {
         quotePreview: quotePreview,
         forwardedMid: forwardedMid,
         forwardPreview: forwardPreview,
+        editedAt: _dateTimeFromServer(json['edited_at']),
         roomSeq: roomSeq,
       );
     }
@@ -787,6 +795,7 @@ class ChatMessage {
       isDeleted: deleted,
       deletedAt: _dateTimeFromServer(json['deleted_at']),
       deletedBy: _asInt(json['deleted_by']),
+      editedAt: _dateTimeFromServer(json['edited_at']),
       roomSeq: roomSeq,
     );
   }
@@ -1144,6 +1153,7 @@ class ChatMessage {
       if (forwardPreview != null) 'forwardPreview': forwardPreview!.toJson(),
       'isDeleted': isDeleted,
       if (deletedAt != null) 'deletedAt': deletedAt!.millisecondsSinceEpoch,
+      if (editedAt != null) 'editedAt': editedAt!.millisecondsSinceEpoch,
       'deletedBy': deletedBy,
       'roomSeq': roomSeq,
       if (media != null)
@@ -1265,6 +1275,9 @@ class ChatMessage {
           ? null
           : DateTime.fromMillisecondsSinceEpoch(_asInt(json['deletedAt'])!),
       deletedBy: _asInt(json['deletedBy']),
+      editedAt: _asInt(json['editedAt']) == null
+          ? null
+          : DateTime.fromMillisecondsSinceEpoch(_asInt(json['editedAt'])!),
       roomSeq: _asInt(json['roomSeq']),
     );
   }

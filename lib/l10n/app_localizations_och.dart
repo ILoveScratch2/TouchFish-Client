@@ -1918,6 +1918,21 @@ class AppLocalizationsOch extends AppLocalizations {
   String get messageActionShowReaders => '觀已讀';
 
   @override
+  String get messageActionEdit => '編輯';
+
+  @override
+  String get chatMessageEdited => '已編輯';
+
+  @override
+  String get chatEditTitle => '編輯訊息';
+
+  @override
+  String get chatEditSave => '儲存';
+
+  @override
+  String get chatEditFailed => '編輯失敗';
+
+  @override
   String chatReadersTitle(int count) {
     return '已讀 $count 人';
   }

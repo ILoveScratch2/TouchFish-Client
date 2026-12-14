@@ -33,6 +33,7 @@ class FeatureFlags extends ChangeNotifier {
   bool get groupCreate => _flags.groupCreate;
   bool get friendRequest => _flags.friendRequest;
   bool get readReceipt => _flags.readReceipt;
+  bool get editMessage => _flags.editMessage;
   bool get forum => _flags.forum;
   bool get sticker => _flags.sticker;
   bool get announcement => _flags.announcement;
@@ -78,6 +79,7 @@ class FeatureFlags extends ChangeNotifier {
       _flags.groupCreate == other.groupCreate &&
       _flags.friendRequest == other.friendRequest &&
       _flags.readReceipt == other.readReceipt &&
+      _flags.editMessage == other.editMessage &&
       _flags.forum == other.forum &&
       _flags.sticker == other.sticker &&
       _flags.announcement == other.announcement &&

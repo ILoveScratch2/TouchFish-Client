@@ -309,6 +309,28 @@ class MessageSyncService extends ChangeNotifier {
     _forgottenMissing.putIfAbsent(roomId, () => {}).add(seq);
   }
 
+  /// 房间的 seq 空间被服务器重编
+  void resetRoom(String roomId) {
+    _latestSeq.remove(roomId);
+    _queuedMissing.remove(roomId);
+    _inFlightMissing.remove(roomId);
+    _forgottenMissing.remove(roomId);
+    _syncingRooms.remove(roomId);
+    _retryTimers.remove(roomId)?.cancel();
+    _retryAttempts.remove(roomId);
+    _activeSyncs.remove(roomId);
+    _syncedCount.remove(roomId);
+    _batchRound.remove(roomId);
+    _completedAt.remove(roomId);
+    _phaseTimers.remove(roomId)?.cancel();
+    _pendingSynced.remove(roomId);
+    _visibleSyncs.remove(roomId);
+    _lastSyncAt.remove(roomId);
+    _silentFailures.remove(roomId);
+    _fullSyncRooms.remove(roomId);
+    notifyListeners();
+  }
+
   void clear() {
     _latestSeq.clear();
     _queuedMissing.clear();

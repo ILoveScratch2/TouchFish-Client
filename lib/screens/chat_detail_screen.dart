@@ -158,6 +158,9 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
   final GlobalKey _pinnedBarKey = GlobalKey();
   List<int> _essenceMids = [];
   bool _essenceEnabled = true;
+
+  /// 群是否允许成员编辑自己发过的消息
+  bool _groupEditAllowed = true;
   String? _fetchingEssenceRoomId;
   StreamSubscription<int>? _essenceSub;
   String? _fetchingPinsRoomId;
@@ -816,7 +819,9 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
   /// 记录第一条未读
   void _captureUnreadAnchor() {
     if (_unreadAnchorDismissed || _unreadStartKey != null) return;
-    final messages = _messages;
+    final messages = _messages
+        .where((m) => m.contentType != 'event')
+        .toList(growable: false);
     if (messages.isEmpty) return;
     final level = ChatDataService.instance.roomNotifyLevel(_contactUid);
     if (level == 2) return;
@@ -932,14 +937,120 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
 
   /// 按需查询自己最后一条消息的已读情况
   /// 群聊无实时推送，兼离线补拉
+  Future<void> _fetchGroupEditPermission() async {
+    if (_currentRoom?.type != ChatType.group) {
+      _groupEditAllowed = true;
+      return;
+    }
+    final gid = int.tryParse(_contactUid.substring(1));
+    final uid = AuthState.instance.uid;
+    final password = AuthState.instance.password;
+    if (gid == null || uid == null || password == null) return;
+    try {
+      final settings = await TfApiClient.instance.getGroupSettings(
+        uid,
+        password,
+        gid,
+      );
+      if (!mounted || _contactUid != 'G$gid') return;
+      final allowed = settings?['edit_messages'] != false;
+      if (allowed != _groupEditAllowed) {
+        setState(() => _groupEditAllowed = allowed);
+      }
+    } catch (error) {
+      talker.debug('fetchGroupEditPermission failed: $error');
+    }
+  }
+
+  /// 编辑自己发出的消息
+  Future<void> _startEditMessage(ChatMessage message) async {
+    final mid = message.mid;
+    final l10n = AppLocalizations.of(context);
+    if (mid == null || l10n == null) return;
+    final controller = TextEditingController(text: message.text);
+    try {
+      final result = await showDialog<String>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(l10n.chatEditTitle),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            minLines: 1,
+            maxLines: 8,
+            decoration: const InputDecoration(border: OutlineInputBorder()),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(l10n.commonCancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, controller.text),
+              child: Text(l10n.chatEditSave),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || result == null) return;
+      final text = result.trim();
+      if (text.isEmpty || text == message.text) return;
+      final uid = AuthState.instance.uid;
+      final password = AuthState.instance.password;
+      if (uid == null || password == null) return;
+      final updated = await TfApiClient.instance.editMessage(
+        uid,
+        password,
+        mid,
+        text,
+      );
+      if (!mounted) return;
+      if (updated == null) {
+        TouchFishSnackbarService.instance.show(l10n.chatEditFailed);
+        return;
+      }
+      // 服务端返回的是权威结果
+      ChatDataService.instance.applyMessageEdit(
+        mid,
+        content: updated.text,
+        editedAt: updated.editedAt,
+      );
+    } finally {
+      controller.dispose();
+    }
+  }
+
   void _refreshReadReceipt() {
     if (!FeatureFlags.instance.readReceipt) return;
-    final mid = _readMarkerMidForGroup ?? _lastOwnMessageMid;
+    // 总是查询**最新一条自己发的消息**：群聊标记只会随它前进。
+    // 不能优先查"当前标记消息"——一旦某条消息有了已读数，后续新消息就
+    // 永远不被查询，标记会停在原地（表现为"已读人数不更新"）。
+    final mid = _lastOwnMessageMid ?? _readMarkerMidForGroup;
     if (mid == null) return;
     if (!_readReceiptThrottle.shouldQuery(mid, DateTime.now())) return;
     unawaited(
       ChatDataService.instance
           .refreshReadReceipt(_contactUid, mid)
+          .whenComplete(() {
+            _readReceiptThrottle.done();
+            _refreshMarkerReadCount(mid);
+          }),
+    );
+  }
+
+  /// 最新自己消息还没被读时，补刷当前标记消息的人数。
+  ///
+  /// 位置由"最新一条 count>0 的自己消息"决定，不会变；但多人逐条读完到
+  /// 标记处时人数会继续增长，不刷新就停在旧数字。
+  void _refreshMarkerReadCount(int newestMid) {
+    if (_currentRoom?.type != ChatType.group) return;
+    if ((ChatDataService.instance.groupReadCount(newestMid) ?? 0) > 0) return;
+    final markerMid = _readMarkerMidForGroup;
+    if (markerMid == null || markerMid == newestMid) return;
+    if (!_readReceiptThrottle.shouldQuery(markerMid, DateTime.now())) return;
+    unawaited(
+      ChatDataService.instance
+          .refreshReadReceipt(_contactUid, markerMid)
           .whenComplete(_readReceiptThrottle.done),
     );
   }
@@ -1249,7 +1360,7 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
     var count = 0;
     for (final message in messages) {
       // 自己发出的不是新消息
-      if (message.isMe) continue;
+      if (message.isMe || message.contentType == 'event') continue;
       final mid = message.mid;
       if (mid != null && mid > baseline) count++;
     }
@@ -1277,6 +1388,7 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
       if (!mounted || !_treeActive) return;
       unawaited(_fetchPinnedMessages());
       unawaited(_fetchEssenceMessages());
+      unawaited(_fetchGroupEditPermission());
       _refreshReadReceipt();
     });
   }
@@ -3665,6 +3777,12 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
                                         unreadStartKey: _unreadStartKey,
                                         onDismissUnread: _dismissUnreadAnchor,
                                         onShowReaders: _showReaders,
+                                        onEdit: FeatureFlags.instance.editMessage &&
+                                                (_currentRoom?.type !=
+                                                    ChatType.group ||
+                                            _groupEditAllowed)
+                                            ? _startEditMessage
+                                            : null,
                                         onQuoteTap: _scrollToQuotedMessage,
                                         onPinToggle: _togglePin,
                                         onEssenceToggle: _toggleEssence,

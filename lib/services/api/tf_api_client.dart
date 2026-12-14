@@ -219,6 +219,7 @@ class TfFeatureFlags {
   final bool groupCreate;
   final bool friendRequest;
   final bool readReceipt;
+  final bool editMessage;
   final bool forum;
   final bool sticker;
   final bool announcement;
@@ -230,6 +231,7 @@ class TfFeatureFlags {
     this.groupCreate = true,
     this.friendRequest = true,
     this.readReceipt = true,
+    this.editMessage = true,
     this.forum = true,
     this.sticker = true,
     this.announcement = true,
@@ -247,6 +249,7 @@ class TfFeatureFlags {
       groupCreate: _read(chat['group_create']),
       friendRequest: _read(chat['friend_request']),
       readReceipt: _read(chat['read_receipt']),
+      editMessage: _read(chat['edit_message']),
       forum: _read(json?['forum']),
       sticker: _read(json?['sticker']),
       announcement: _read(json?['announcement']),
@@ -4641,6 +4644,8 @@ class TfApiClient {
       'after_mid': aroundMid > 0 ? 0 : afterMid,
       'around_mid': aroundMid,
       'limit': limit,
+      // 声明事件轨道
+      'capabilities': const ['event_stream_v1'],
     };
     if (groupId != null) body['group_id'] = groupId;
 
@@ -4669,6 +4674,37 @@ class TfApiClient {
     } catch (e) {
       talker.error('queryMessageHistory parse failed', e);
       return [];
+    }
+  }
+
+  /// 编辑自己发出的文本消息
+  Future<ChatMessage?> editMessage(
+    int uid,
+    String password,
+    int mid,
+    String content,
+  ) async {
+    final result = await secretPost(
+      '/message/edit',
+      {'mid': mid, 'content': content},
+      uid: uid,
+      password: password,
+    );
+    if (result == null) return null;
+    try {
+      final data = jsonDecode(result);
+      if (data is! Map<String, dynamic>) return null;
+      if (data['success'] != true || data['message'] == null) {
+        talker.warning('editMessage server error: ${data['error']}');
+        return null;
+      }
+      return ChatMessage.fromMessageRecord(
+        Map<String, dynamic>.from(data['message'] as Map),
+        uid,
+      );
+    } catch (error) {
+      talker.error('editMessage parse failed', error);
+      return null;
     }
   }
 

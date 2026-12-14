@@ -753,6 +753,12 @@
   "chatJumpToUnread": "Jump to unread",
 
   "messageActionShowReaders": "Read by",
+  "messageActionEdit": "Edit",
+  "chatMessageEdited": "edited",
+  "chatEditTitle": "Edit message",
+  "chatEditSave": "Save",
+  "chatEditFailed": "Failed to edit the message",
+
   "chatReadersTitle": "Read by {count}",
   "@chatReadersTitle": {
     "placeholders": {

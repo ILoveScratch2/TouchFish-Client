@@ -1725,6 +1725,20 @@ class ChatDataService extends ChangeNotifier {
       return;
     }
 
+    if (event.type == 'MESSAGE.EDITED') {
+      final data = event.notification;
+      final mid = (data?['mid'] as num?)?.toInt();
+      final content = data?['content'] as String?;
+      if (mid != null && content != null) {
+        applyMessageEdit(
+          mid,
+          content: content,
+          editedAt: _notificationDateTime(data?['edited_at']),
+        );
+      }
+      return;
+    }
+
     if (event.type == 'message.read') {
       // 同账号其它设备
       final data = event.notification;
@@ -1874,6 +1888,8 @@ class ChatDataService extends ChangeNotifier {
           // 事件（撤回等变更
           if (msg.contentType == 'event') {
             _applyEventMessage(roomId, msg);
+            // 事件行占用 room_seq
+            _addToCacheSilent(roomId, msg, countUnread: false);
             continue;
           }
           if (msg.isDeleted) {
@@ -2489,6 +2505,35 @@ class ChatDataService extends ChangeNotifier {
     return updatedMessage;
   }
 
+  /// 把一次编辑结果写回缓存
+  void applyMessageEdit(
+    int mid, {
+    required String content,
+    DateTime? editedAt,
+  }) {
+    final at = editedAt ?? DateTime.now();
+    var changed = false;
+    for (final roomId in _messageCache.keys.toList()) {
+      final messages = _messageCache[roomId];
+      if (messages == null) continue;
+      final index = messages.indexWhere((message) => message.mid == mid);
+      if (index < 0) continue;
+      final current = messages[index];
+      if (current.text == content && current.editedAt != null) continue;
+      final replacement = current.copyWith(text: content, editedAt: at);
+      final updated = _replaceSorted(messages, index, replacement);
+      _messageCache[roomId] = RoomMessageHistory(updated);
+      unawaited(_localStore.saveMessages(roomId, updated));
+      final roomIndex = _rooms.indexWhere((room) => room.id == roomId);
+      if (roomIndex >= 0 && _rooms[roomIndex].lastMessageMid == mid) {
+        _rooms[roomIndex] = _rooms[roomIndex].copyWith(lastMessage: content);
+      }
+      _notifyRoom(roomId);
+      changed = true;
+    }
+    if (changed) notifyListeners();
+  }
+
   void markMessageRecalled(
     int mid, {
     String? roomId,
@@ -2832,7 +2877,17 @@ class ChatDataService extends ChangeNotifier {
       }
 
       final fromServer = _fillSenderInfo(remote);
-      var merged = _mergeMessages(fromServer, local, keepBytesFrom: current);
+      // 服务器重编了 seq
+      final seqRenumbered = serverSeqRenumbered(current, fromServer);
+      final effectiveLocal = seqRenumbered ? const <ChatMessage>[] : local;
+      if (seqRenumbered) {
+        talker.warning(
+          'ChatDataService: room $roomId seq space renumbered by server, '
+          'dropping stale local history',
+        );
+        MessageSyncService.instance.resetRoom(roomId);
+      }
+      var merged = _mergeMessages(fromServer, effectiveLocal, keepBytesFrom: current);
       var persist = fromServer;
       final beforeSet = Set<ChatMessage>.identity()..addAll(before);
       final pushed = [
@@ -2877,7 +2932,7 @@ class ChatDataService extends ChangeNotifier {
         messages: visible,
         hasMore:
             remote.length == _messagePageSize ||
-            local.length == _messagePageSize,
+            (!seqRenumbered && local.length == _messagePageSize),
       );
     } finally {
       if (_activeHistoryReads[roomId] == token) {
@@ -2907,12 +2962,59 @@ class ChatDataService extends ChangeNotifier {
     return (pending: pending, failed: failed);
   }
 
+  /// 服务器端 room_seq 空间是否已重编
+  ///
+  /// 服务端 撤回错位修复迁移 按 mid 重排了 room_seq
+  @visibleForTesting
+  static bool serverSeqRenumbered(
+    List<ChatMessage> cached,
+    List<ChatMessage> fetched,
+  ) {
+    if (cached.isEmpty || fetched.isEmpty) return false;
+    final seqByMid = <int, int>{};
+    for (final m in cached) {
+      final mid = m.mid;
+      final seq = m.roomSeq;
+      if (mid != null && seq != null) seqByMid[mid] = seq;
+    }
+    if (seqByMid.isEmpty) return false;
+    for (final m in fetched) {
+      final mid = m.mid;
+      final seq = m.roomSeq;
+      if (mid == null || seq == null) continue;
+      final old = seqByMid[mid];
+      if (old != null && old != seq) return true;
+    }
+    return false;
+  }
+
+  Future<void> _rebuildAfterSeqRenumber(
+    String roomId,
+    List<ChatMessage> seed,
+  ) async {
+    talker.warning(
+      'ChatDataService: room $roomId seq space renumbered by server, '
+      'rebuilding local cache',
+    );
+    final base = List<ChatMessage>.from(seed)..sort(_compareMessages);
+    setMessages(roomId, base);
+    MessageSyncService.instance.resetRoom(roomId);
+    for (var i = 0; i < 10; i++) {
+      final added = await loadNewerMessages(roomId);
+      if (added == 0) break;
+    }
+  }
+
   /// 把一段任意方向的历史窗口并入缓存
   void mergeHistoryWindow(String roomId, List<ChatMessage> window) {
     if (window.isEmpty) return;
     final cached = _messageCache[roomId];
     if (cached == null) {
       setMessages(roomId, window);
+      return;
+    }
+    if (serverSeqRenumbered(cached, window)) {
+      unawaited(_rebuildAfterSeqRenumber(roomId, window));
       return;
     }
     final merged = _attachOlderMessages(cached, window, const []);
@@ -3043,6 +3145,14 @@ class ChatDataService extends ChangeNotifier {
         'ChatDataService: room $roomId cache evicted during loadOlder, skip',
       );
       return const MessageHistoryPage(messages: [], hasMore: false);
+    }
+    if (serverSeqRenumbered(currentCache, olderFilled)) {
+      // 缓存的 seq 空间已被服务器重编：本页不并入（防止混编号乱序），
+      // 等主加载 / 窗口合并入口触发重建。
+      talker.warning(
+        'ChatDataService: room $roomId seq renumbered, skip older merge',
+      );
+      return MessageHistoryPage(messages: currentCache, hasMore: false);
     }
     final merged = _attachOlderMessages(
       currentCache,

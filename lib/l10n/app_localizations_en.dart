@@ -2030,6 +2030,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get messageActionShowReaders => 'Read by';
 
   @override
+  String get messageActionEdit => 'Edit';
+
+  @override
+  String get chatMessageEdited => 'edited';
+
+  @override
+  String get chatEditTitle => 'Edit message';
+
+  @override
+  String get chatEditSave => 'Save';
+
+  @override
+  String get chatEditFailed => 'Failed to edit the message';
+
+  @override
   String chatReadersTitle(int count) {
     return 'Read by $count';
   }
