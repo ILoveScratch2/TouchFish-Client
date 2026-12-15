@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:touchfish_client/models/message_model.dart';
+import 'package:touchfish_client/services/api/tf_api_client.dart';
 import 'package:touchfish_client/services/message_sync_service.dart';
 
 void main() {
@@ -108,6 +109,26 @@ void main() {
           reason: 'even the only enumeration path online must have an upper limit');
       expect(cursors, isNotEmpty, reason: 'a large gap should trigger incremental sync instead of enumeration');
       expect(service.lastSeqOf('U12'), 900);
+    });
+
+    test('rate limit stops resync loop and defers remaining rooms', () async {
+      final calls = <String>[];
+      final service = MessageSyncService.forTesting(
+        fetchMessages: (request) async {
+          calls.add(request.roomId);
+          throw const TfRateLimitException(retryAfterSeconds: 30);
+        },
+        processMessages: (_, _) {},
+        saveSyncPoint: (_, _) async {},
+      );
+      addTearDown(service.clear);
+
+      service.registerRoomSeq('U1', 1);
+      service.registerRoomSeq('U2', 1);
+      await service.resyncAfterReconnect(['U1', 'U2']);
+
+      expect(calls, ['U1'], reason: '429 still forking wyf? no u should not do that!!');
+      expect(service.isRateLimited, isTrue);
     });
 
     test('oversized gap does not advance cursor while a sync is in flight',

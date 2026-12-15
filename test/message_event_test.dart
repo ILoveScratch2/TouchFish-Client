@@ -94,7 +94,7 @@ void main() {
         .firstWhere((room) => room.id == roomId)
         .unreadCount;
 
-    test('recall event tombstones the target but stays out of the timeline',
+    test('recall event tombstones the target and occupies its seq in cache',
         () {
       final chatData = ChatDataService.instance;
       chatData.deliverIncomingMessage('U1', incoming(1));
@@ -106,12 +106,12 @@ void main() {
       ]);
 
       final messages = chatData.getMessages('U1');
-      expect(messages.length, 2, reason: '事件行不进入时间线');
-      expect(
-        messages.where((m) => m.contentType == 'event'),
-        isEmpty,
-        reason: '事件行不落缓存',
-      );
+      // 事件行保留在缓存里占住 room_seq
+      expect(messages.length, 3);
+      final events = messages.where((m) => m.contentType == 'event').toList();
+      expect(events.length, 1);
+      expect(events.single.roomSeq, 30);
+      expect(events.single.text, isEmpty);
       expect(messages.firstWhere((m) => m.mid == 2).isDeleted, isTrue);
       expect(unreadOf('U1'), 2, reason: '事件行不计未读');
     });
@@ -124,8 +124,9 @@ void main() {
         eventMessage(kind: 'message.pinned', targetMid: 1, seq: 30),
       ]);
 
-      expect(chatData.getMessages('U1').length, 1);
-      expect(chatData.getMessages('U1').single.isDeleted, isFalse);
+      final messages = chatData.getMessages('U1');
+      expect(messages.length, 2);
+      expect(messages.firstWhere((m) => m.mid == 1).isDeleted, isFalse);
     });
   });
 

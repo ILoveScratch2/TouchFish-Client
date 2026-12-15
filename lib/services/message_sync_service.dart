@@ -99,11 +99,20 @@ class MessageSyncService extends ChangeNotifier {
   final Map<String, Timer> _retryTimers = {};
   final Map<String, int> _retryAttempts = {};
 
+  /// HTTP 429
+  DateTime? _rateLimitedUntil;
+  Timer? _rateLimitRetryTimer;
+  final Set<String> _rateLimitPendingRooms = {};
+
+  bool get isRateLimited {
+    final until = _rateLimitedUntil;
+    return until != null && DateTime.now().isBefore(until);
+  }
+
   static const int _maxRetryAttempts = 8;
   static const Duration _maxRetryDelay = Duration(minutes: 5);
 
-  // 同步进度状态（供 UI 展示顶部的加载提示）。
-  // 同一房间的缺口同步与增量同步可能连续执行，用引用计数避免中间闪烁。
+  // 同步进度状态
   final Map<String, int> _activeSyncs = {};
   final Map<String, int> _visibleSyncs = {};
   final Map<String, int> _syncedCount = {};
@@ -111,13 +120,9 @@ class MessageSyncService extends ChangeNotifier {
   final Map<String, DateTime> _completedAt = {};
   final Map<String, Timer> _phaseTimers = {};
 
-  /// 同步会话进行中缓冲的补拉消息，结束时一次性合并，
-  /// 避免分页的每一批都触发一次 ChatDataService 通知（整列表重建）。
+  /// 同步会话进行中缓冲的补拉消息
   final Map<String, List<ChatMessage>> _pendingSynced = {};
 
-  /// 每个房间最近一次"手动进入聊天触发的显式同步"时间与静默拉取的连续失败次数。
-  /// 静默补拉与启动/重连同步不计入；进入聊天时：冷却期内静默补拉（无指示器），
-  /// 超时/有缺口/强制开关才可见同步。
   final Map<String, DateTime> _lastSyncAt = {};
   final Map<String, int> _silentFailures = {};
 
@@ -126,22 +131,20 @@ class MessageSyncService extends ChangeNotifier {
 
   String? activeRoomId;
 
-  // 仅浏览模式下：哪些房间被显式升级为"完整同步"（持久化在 LocalMessageStore）。
   final Set<String> _fullSyncRooms = {};
   bool _fullSyncRoomsLoaded = false;
 
-  /// 全局同步模式：full（默认，完整补拉）/ browsing（仅浏览，不补拉历史）。
+  /// 全局同步模式
+  /// full（默认，完整补拉）/ browsing（仅浏览，不补拉历史）
   bool get _browsingSyncMode =>
       SettingsService.instance.getValue<String>('syncMode', 'full') == 'browsing';
 
-  /// 该房间当前是否走完整同步：非浏览模式恒为 true；浏览模式下仅已升级的房间
-  /// 或正在查看的会话为 true。
+  /// 该房间当前是否完整同步
   bool isFullSyncRoom(String roomId) {
     if (!_browsingSyncMode) return true;
     return _fullSyncRooms.contains(roomId) || roomId == activeRoomId;
   }
 
-  /// 加载持久化的"完整同步房间"集合（浏览模式启动/恢复基线时调用一次）。
   Future<void> loadFullSyncRooms() async {
     if (_fullSyncRoomsLoaded) return;
     try {
@@ -153,7 +156,6 @@ class MessageSyncService extends ChangeNotifier {
     }
   }
 
-  /// 把房间升级为完整同步（进入聊天时调用）并持久化。
   Future<void> markRoomFullySynced(String roomId) async {
     if (_fullSyncRooms.contains(roomId)) return;
     _fullSyncRooms.add(roomId);
@@ -164,21 +166,22 @@ class MessageSyncService extends ChangeNotifier {
     }
   }
 
-  /// 仅可见同步（显示指示器）计为 syncing；静默补拉不打扰 UI。
+  /// 仅可见同步
   bool isSyncingFor(String roomId) => _visibleSyncs.containsKey(roomId);
 
   int syncedCountFor(String roomId) => _syncedCount[roomId] ?? 0;
 
   int batchRoundFor(String roomId) => _batchRound[roomId] ?? 0;
 
-  /// 同步刚结束（1.5s 内的"同步完成"状态，UI 用于显示完成提示）。
+  /// 同步刚结束
   bool syncJustCompletedFor(String roomId) => _completedAt.containsKey(roomId);
 
-  /// 该房间是否有待补的 seq 缺口（即"聊天有更新"）。
+  /// 该房间是否有待补的 seq 缺口
+  /// 即聊天有更新
   bool hasPendingGapsFor(String roomId) =>
       _queuedMissing[roomId]?.isNotEmpty ?? false;
 
-  /// 距上次"手动进入聊天触发的显式同步"是否还在冷却期内。
+  /// 距上次手动进入聊天触发的显式同步
   bool isWithinSyncCooldown(
     String roomId, [
     Duration cooldown = _entrySyncCooldown,
@@ -188,12 +191,12 @@ class MessageSyncService extends ChangeNotifier {
     return DateTime.now().difference(last) < cooldown;
   }
 
-  /// 记录手动进入聊天触发的显式同步时间（刷新冷却期）。
+  /// 记录手动进入聊天触发的显式同步时间
   void recordEntrySync(String roomId) {
     _lastSyncAt[roomId] = DateTime.now();
   }
 
-  /// 冷却期内的后台静默增量补拉：不显示指示器、失败静默
+  /// 冷却期内的后台静默增量补拉
   Future<void> silentSyncRoom(
     String roomId, {
     bool ignoreBackoff = false,
@@ -207,9 +210,54 @@ class MessageSyncService extends ChangeNotifier {
     final ok = await _syncRoomIncremental(roomId, silent: true);
     if (ok) {
       _silentFailures.remove(roomId);
-    } else {
+    } else if (!isRateLimited) {
       _silentFailures[roomId] = (_silentFailures[roomId] ?? 0) + 1;
     }
+  }
+
+  void _noteRateLimited(
+    TfRateLimitException error, {
+    Iterable<String> roomIds = const [],
+  }) {
+    final seconds = (error.retryAfterSeconds ?? 10).clamp(1, 300);
+    final delay = Duration(seconds: seconds);
+    final until = DateTime.now().add(delay);
+    final previousUntil = _rateLimitedUntil;
+    if (previousUntil == null || until.isAfter(previousUntil)) {
+      _rateLimitedUntil = until;
+      _rateLimitRetryTimer?.cancel();
+      _rateLimitRetryTimer = Timer(delay, () {
+        _rateLimitRetryTimer = null;
+        _rateLimitedUntil = null;
+        final rooms = _rateLimitPendingRooms.toList();
+        _rateLimitPendingRooms.clear();
+        if (rooms.isEmpty) return;
+        unawaited(resyncAfterReconnect(rooms));
+      });
+      talker.warning(
+        'MessageSyncService: server rate limited, defer sync '
+        '${delay.inSeconds}s',
+      );
+    }
+    _rateLimitPendingRooms.addAll(roomIds);
+  }
+
+  void _scheduleRateLimitRetry(Iterable<String> roomIds) {
+    _rateLimitPendingRooms.addAll(roomIds);
+    if (_rateLimitRetryTimer?.isActive ?? false) return;
+    final until = _rateLimitedUntil;
+    final delay = until == null
+        ? const Duration(seconds: 5)
+        : until.difference(DateTime.now());
+    final wait = delay.isNegative ? Duration.zero : delay;
+    _rateLimitRetryTimer = Timer(wait, () {
+      _rateLimitRetryTimer = null;
+      _rateLimitedUntil = null;
+      final rooms = _rateLimitPendingRooms.toList();
+      _rateLimitPendingRooms.clear();
+      if (rooms.isEmpty) return;
+      unawaited(resyncAfterReconnect(rooms));
+    });
   }
 
   void _beginSync(String roomId, {bool visible = true}) {
@@ -328,6 +376,7 @@ class MessageSyncService extends ChangeNotifier {
     _lastSyncAt.remove(roomId);
     _silentFailures.remove(roomId);
     _fullSyncRooms.remove(roomId);
+    _rateLimitPendingRooms.remove(roomId);
     notifyListeners();
   }
 
@@ -356,6 +405,10 @@ class MessageSyncService extends ChangeNotifier {
     _silentFailures.clear();
     _fullSyncRooms.clear();
     _fullSyncRoomsLoaded = false;
+    _rateLimitedUntil = null;
+    _rateLimitRetryTimer?.cancel();
+    _rateLimitRetryTimer = null;
+    _rateLimitPendingRooms.clear();
     notifyListeners();
   }
 
@@ -377,8 +430,7 @@ class MessageSyncService extends ChangeNotifier {
       return;
     }
 
-    // 仅浏览模式且未升级的房间：只推进游标，不排队补拉缺口
-    // （不保证离线完整同步；进入房间会升级为完整同步）。
+    // 仅浏览模式且未升级的房间
     if (!isFullSyncRoom(roomId)) {
       _latestSeq[roomId] = seq;
       return;
@@ -399,12 +451,25 @@ class MessageSyncService extends ChangeNotifier {
       ...knownRoomIds,
       ?activeRoomId,
       ..._queuedMissing.keys,
-    };
-    for (final roomId in roomIds) {
+    }.toList();
+    for (var i = 0; i < roomIds.length; i++) {
+      final roomId = roomIds[i];
       if (!isFullSyncRoom(roomId)) continue;
+      if (isRateLimited) {
+        _scheduleRateLimitRetry(roomIds.sublist(i));
+        break;
+      }
       await _syncMissing(roomId);
+      if (isRateLimited) {
+        _scheduleRateLimitRetry(roomIds.sublist(i));
+        break;
+      }
       if (_queuedMissing[roomId]?.isNotEmpty == true) continue;
       await _syncRoomIncremental(roomId);
+      if (isRateLimited) {
+        _scheduleRateLimitRetry(roomIds.sublist(i + 1));
+        break;
+      }
     }
   }
 
@@ -416,6 +481,10 @@ class MessageSyncService extends ChangeNotifier {
     final missing = _queuedMissing[roomId];
     if (missing == null || missing.isEmpty) return;
     if (_syncingRooms.contains(roomId)) return;
+    if (isRateLimited) {
+      _scheduleRateLimitRetry([roomId]);
+      return;
+    }
 
     final uid = _uidProvider();
     final password = _passwordProvider();
@@ -484,11 +553,15 @@ class MessageSyncService extends ChangeNotifier {
             if (hasMore) await Future<void>.delayed(_pageDelay);
           }
         } catch (e, stack) {
-          talker.error(
-            'MessageSyncService gap sync failed for $roomId',
-            e,
-            stack,
-          );
+          if (e is TfRateLimitException) {
+            _noteRateLimited(e, roomIds: [roomId]);
+          } else {
+            talker.error(
+              'MessageSyncService gap sync failed for $roomId',
+              e,
+              stack,
+            );
+          }
           retry = true;
         } finally {
           _inFlightMissing.putIfAbsent(roomId, () => {}).removeAll(requested);
@@ -499,7 +572,11 @@ class MessageSyncService extends ChangeNotifier {
             remaining.removeAll(forgotten);
           }
           _queuedMissing.putIfAbsent(roomId, () => {}).addAll(remaining);
-          _scheduleRetry(roomId);
+          if (isRateLimited) {
+            _scheduleRateLimitRetry([roomId]);
+          } else {
+            _scheduleRetry(roomId);
+          }
           break;
         }
       }
@@ -544,6 +621,10 @@ class MessageSyncService extends ChangeNotifier {
       );
       return false;
     }
+    if (isRateLimited) {
+      _scheduleRateLimitRetry([roomId]);
+      return false;
+    }
 
     _syncingRooms.add(roomId);
     _beginSync(roomId, visible: !silent);
@@ -574,7 +655,8 @@ class MessageSyncService extends ChangeNotifier {
             if (seq != null) cursor = max(cursor, seq);
           }
         } else if (lastMid != null && previousCursor == 0 && !result.hasMore) {
-          // last_mid 后没有新消息时，current_seq 是该旧消息唯一可用的序号基线。
+          // last_mid 后没有新消息时
+          //current_seq 该旧消息唯一可用
           cursor = result.currentSeq;
         }
 
@@ -591,11 +673,15 @@ class MessageSyncService extends ChangeNotifier {
       }
       ok = true;
     } catch (e, stack) {
-      talker.error(
-        'MessageSyncService incremental sync failed for $roomId',
-        e,
-        stack,
-      );
+      if (e is TfRateLimitException) {
+        _noteRateLimited(e, roomIds: [roomId]);
+      } else {
+        talker.error(
+          'MessageSyncService incremental sync failed for $roomId',
+          e,
+          stack,
+        );
+      }
     } finally {
       _syncingRooms.remove(roomId);
       _endSync(roomId, visible: !silent);
@@ -615,6 +701,10 @@ class MessageSyncService extends ChangeNotifier {
     final uid = _uidProvider();
     final password = _passwordProvider();
     if (uid == null || password == null) return;
+    if (isRateLimited) {
+      _scheduleRateLimitRetry([roomId]);
+      return;
+    }
     _beginSync(roomId);
     try {
       final result = await _fetchMessages(
@@ -630,7 +720,15 @@ class MessageSyncService extends ChangeNotifier {
         await _saveSyncPoint(roomId, result.currentSeq);
       }
     } catch (e, stack) {
-      talker.error('MessageSyncService baseline failed for $roomId', e, stack);
+      if (e is TfRateLimitException) {
+        _noteRateLimited(e, roomIds: [roomId]);
+      } else {
+        talker.error(
+          'MessageSyncService baseline failed for $roomId',
+          e,
+          stack,
+        );
+      }
     } finally {
       _endSync(roomId);
     }

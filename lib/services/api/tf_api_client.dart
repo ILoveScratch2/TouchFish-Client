@@ -108,6 +108,17 @@ typedef MessageSyncResult = ({
   bool hasMore,
 });
 
+/// 429
+class TfRateLimitException implements Exception {
+  final int? retryAfterSeconds;
+
+  const TfRateLimitException({this.retryAfterSeconds});
+
+  @override
+  String toString() =>
+      'TfRateLimitException(retryAfterSeconds: $retryAfterSeconds)';
+}
+
 class TfChatListItem {
   final String roomId;
   final String roomType;
@@ -1626,6 +1637,7 @@ class TfApiClient {
     int? uid,
     String? password,
     void Function(int statusCode)? onStatus,
+    void Function(TfRateLimitException error)? onRateLimited,
   }) async {
     try {
       // 记录本次请求使用的 token
@@ -1658,6 +1670,13 @@ class TfApiClient {
         }
       }
       return result;
+    } on TfRateLimitException catch (e) {
+      talker.warning(
+        'secretPost $path rate limited'
+        '${e.retryAfterSeconds != null ? ' (retry after ${e.retryAfterSeconds}s)' : ''}',
+      );
+      onRateLimited?.call(e);
+      return null;
     } catch (e) {
       talker.error('secretPost $path failed', e);
       return null;
@@ -1701,9 +1720,29 @@ class TfApiClient {
       timeout: _secretPostTimeout,
     );
 
-    onStatus?.call(response.statusCode);
-    final plain = await _decryptSecretResponse(response.body, preparedRequest.aesKey);
+    final status = response.statusCode;
+    onStatus?.call(status);
+    final retryAfterRaw = response.headers['retry-after'];
+    final retryAfter = int.tryParse(retryAfterRaw?.trim() ?? '');
+    String plain;
+    try {
+      plain = await _decryptSecretResponse(
+        response.body,
+        preparedRequest.aesKey,
+      );
+    } catch (_) {
+      if (status == 429) {
+        throw TfRateLimitException(retryAfterSeconds: retryAfter);
+      }
+      rethrow;
+    }
     final responseData = _parseJsonMap(plain);
+    if (status == 429) {
+      final code = responseData?['error']?.toString();
+      if (code == null || code == 'rate_limited' || code == 'RATE_LIMITED') {
+        throw TfRateLimitException(retryAfterSeconds: retryAfter);
+      }
+    }
     _captureAuthNote(responseData);
     onDecoded?.call(responseData);
     return plain;
@@ -3996,6 +4035,7 @@ class TfApiClient {
     int limit = 100,
     bool throwOnFailure = false,
   }) async {
+    TfRateLimitException? rateLimited;
     final result = await secretPost(
       '/message/sync',
       {
@@ -4011,8 +4051,17 @@ class TfApiClient {
       },
       uid: uid,
       password: password,
+      onRateLimited: (e) => rateLimited = e,
     );
     if (result == null) {
+      if (rateLimited != null) {
+        if (throwOnFailure) throw rateLimited!;
+        return (
+          messages: const <ChatMessage>[],
+          currentSeq: lastSeq,
+          hasMore: false,
+        );
+      }
       if (throwOnFailure) {
         throw StateError('Message sync request failed for $roomId');
       }

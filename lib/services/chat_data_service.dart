@@ -897,6 +897,7 @@ class ChatDataService extends ChangeNotifier {
     _clearMessageIndexes();
     _rooms.clear();
     _contacts.clear();
+    _restoreSyncFuture = null;
     _initializedUid = uid;
     messageCacheResetRevision.value++;
     _cacheSelfProfile();
@@ -922,7 +923,20 @@ class ChatDataService extends ChangeNotifier {
     await _restoreSyncBaselines();
   }
 
-  Future<void> _restoreSyncBaselines() async {
+  Future<void>? _restoreSyncFuture;
+
+  Future<void> _restoreSyncBaselines() {
+    final pending = _restoreSyncFuture;
+    if (pending != null) return pending;
+    late final Future<void> future;
+    future = _restoreSyncBaselinesOnce().whenComplete(() {
+      if (identical(_restoreSyncFuture, future)) _restoreSyncFuture = null;
+    });
+    _restoreSyncFuture = future;
+    return future;
+  }
+
+  Future<void> _restoreSyncBaselinesOnce() async {
     final uid = AuthState.instance.uid;
     final password = AuthState.instance.password;
     if (uid == null || password == null) return;
@@ -990,6 +1004,7 @@ class ChatDataService extends ChangeNotifier {
     _roomPreferencesEncoded = null;
     _pendingClientMidRooms.clear();
     _pendingSentAt.clear();
+    _restoreSyncFuture = null;
     _activeHistoryReads.clear();
     _messageCache.clear();
     _cacheAccessOrder.clear();
