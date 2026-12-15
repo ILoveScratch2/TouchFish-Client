@@ -282,7 +282,8 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                   TouchFishSnackbarService.instance.show('Share ${profile.username}');
                 },
               ),
-              if (AuthState.instance.uid?.toString() != profile.uid)
+              if (AuthState.instance.uid?.toString() != profile.uid &&
+                  FeatureFlags.instance.friendBlock)
                 PopupMenuButton<String>(
                   onSelected: (value) {
                     if (value == 'block') {

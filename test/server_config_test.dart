@@ -124,15 +124,16 @@ void main() {
     });
 
     test('features toJson round-trips', () {
-      const flags = TfFeatureFlags(
-        privateChat: false,
-        groupChat: true,
-        groupCreate: false,
-        friendRequest: true,
-        forum: false,
-        sticker: true,
-        announcement: false,
-      );
+      const flags = TfFeatureFlags({
+        'chat.private_chat': false,
+        'chat.group_chat': true,
+        'chat.group_create': false,
+        'chat.friend_request': true,
+        'forum': false,
+        'sticker': true,
+        'announcement': false,
+        'forum_ops.post': false,
+      });
       final round = TfFeatureFlags.fromJson(flags.toJson());
       expect(round.privateChat, isFalse);
       expect(round.groupChat, isTrue);
@@ -141,6 +142,35 @@ void main() {
       expect(round.forum, isFalse);
       expect(round.sticker, isTrue);
       expect(round.announcement, isFalse);
+      expect(round.forumPost, isFalse);
+    });
+
+    test('parses feature_spec so the admin UI can render toggle tree', () {
+      final config = TfServerConfig.fromJson(const {
+        'server_name': 'X',
+        'feature_spec': [
+          {'key': 'forum', 'section': 'forum', 'default': true},
+          {
+            'key': 'forum_ops.post',
+            'section': 'forum',
+            'default': true,
+            'parent': 'forum',
+          },
+          {'key': 'bogus'}, // 缺 section/default 也要能容错
+        ],
+      });
+
+      expect(config.featureSpec, hasLength(3));
+      expect(config.featureSpec[0].key, 'forum');
+      expect(config.featureSpec[0].parent, isNull);
+      expect(config.featureSpec[1].parent, 'forum');
+      expect(config.featureSpec[1].section, 'forum');
+      expect(config.featureSpec[2].section, 'general');
+      expect(config.featureSpec[2].defaultValue, isTrue);
+
+      final legacy = TfServerConfig.fromJson(const {'server_name': 'X'});
+      expect(legacy.featureSpec, isEmpty);
+      expect(TfFeatureSpec.legacyDefaults, isNotEmpty);
     });
   });
 }

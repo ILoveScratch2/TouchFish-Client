@@ -6,6 +6,7 @@ import '../models/forum_model.dart';
 import '../models/support_ticket.dart';
 import '../models/user_profile.dart';
 import '../services/api/tf_api_client.dart';
+import '../services/feature_flags.dart';
 import '../services/forum_data_bus.dart';
 import '../services/snackbar_service.dart';
 import '../theme/tokens.dart';
@@ -263,10 +264,14 @@ class _ForumPostCardState extends State<ForumPostCard> {
                         value: _PostMenuAction.copy,
                         child: _menuRow(Icons.copy, l10n.forumCopyContent),
                       ),
-                      PopupMenuItem(
-                        value: _PostMenuAction.report,
-                        child: _menuRow(Icons.flag_outlined, l10n.ticketReport),
-                      ),
+                      if (FeatureFlags.instance.ticketReport)
+                        PopupMenuItem(
+                          value: _PostMenuAction.report,
+                          child: _menuRow(
+                            Icons.flag_outlined,
+                            l10n.ticketReport,
+                          ),
+                        ),
                       if (widget.canDelete)
                         PopupMenuItem(
                           value: _PostMenuAction.delete,

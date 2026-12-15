@@ -2730,6 +2730,13 @@ class ChatDataService extends ChangeNotifier {
     _bumpReadReceiptRevision();
   }
 
+  /// 服务器重编 seq
+  void _resetSeqSpaceState(String roomId) {
+    final hadPeerReceipt = _peerReadSeq.remove(roomId) != null;
+    _unreadRebaseSeq.remove(roomId);
+    if (hadPeerReceipt) _bumpReadReceiptRevision();
+  }
+
   /// 丢弃私聊对方的已读
   void clearPeerReadReceipt(String roomId) {
     if (_peerReadSeq.remove(roomId) == null) return;
@@ -2885,6 +2892,7 @@ class ChatDataService extends ChangeNotifier {
           'ChatDataService: room $roomId seq space renumbered by server, '
           'dropping stale local history',
         );
+        _resetSeqSpaceState(roomId);
         MessageSyncService.instance.resetRoom(roomId);
       }
       var merged = _mergeMessages(fromServer, effectiveLocal, keepBytesFrom: current);
@@ -2998,6 +3006,7 @@ class ChatDataService extends ChangeNotifier {
     );
     final base = List<ChatMessage>.from(seed)..sort(_compareMessages);
     setMessages(roomId, base);
+    _resetSeqSpaceState(roomId);
     MessageSyncService.instance.resetRoom(roomId);
     for (var i = 0; i < 10; i++) {
       final added = await loadNewerMessages(roomId);

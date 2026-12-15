@@ -1574,6 +1574,139 @@ class AppLocalizationsEn extends AppLocalizations {
       'Let friends see each other\'s online status and receive online / offline events.';
 
   @override
+  String get adminFeatureGroupJoin => 'Join groups';
+
+  @override
+  String get adminFeatureGroupJoinDescription =>
+      'Allow applying to groups and inviting others. Turn off to keep existing groups read-only for newcomers.';
+
+  @override
+  String get adminFeatureGroupManage => 'Group management';
+
+  @override
+  String get adminFeatureGroupManageDescription =>
+      'Allow changing group settings, admins, pinned messages, essentials, kicking members, transferring and deleting groups.';
+
+  @override
+  String get adminFeatureEditMessage => 'Edit messages';
+
+  @override
+  String get adminFeatureEditMessageDescription =>
+      'Allow senders to edit their own messages after sending.';
+
+  @override
+  String get adminFeatureRecallMessage => 'Recall messages';
+
+  @override
+  String get adminFeatureRecallMessageDescription =>
+      'Allow senders to recall messages, and others to view the original.';
+
+  @override
+  String get adminFeatureFriendBlock => 'Block users';
+
+  @override
+  String get adminFeatureFriendBlockDescription =>
+      'Allow blocking and unblocking users, and viewing the block list.';
+
+  @override
+  String get adminFeatureForumCreate => 'Create forums';
+
+  @override
+  String get adminFeatureForumCreateDescription =>
+      'Allow users to create new forum sections.';
+
+  @override
+  String get adminFeatureForumPost => 'Publish posts';
+
+  @override
+  String get adminFeatureForumPostDescription =>
+      'Allow publishing posts in forums. Turn off to keep forums read-only.';
+
+  @override
+  String get adminFeatureForumComment => 'Comment on posts';
+
+  @override
+  String get adminFeatureForumCommentDescription =>
+      'Allow commenting on forum posts.';
+
+  @override
+  String get adminFeatureForumModerate => 'Forum moderation';
+
+  @override
+  String get adminFeatureForumModerateDescription =>
+      'Allow removing posts/comments, pinning, reviewing new forums and managing forum members.';
+
+  @override
+  String get adminFeatureStickerCreate => 'Manage sticker packs';
+
+  @override
+  String get adminFeatureStickerCreateDescription =>
+      'Allow creating, renaming, deleting and reordering sticker packs and stickers.';
+
+  @override
+  String get adminFeatureStickerUpload => 'Upload sticker images';
+
+  @override
+  String get adminFeatureStickerUploadDescription =>
+      'Allow uploading sticker images to the server. Turn off when storage is provided elsewhere.';
+
+  @override
+  String get adminFeatureTicketReport => 'Report tickets';
+
+  @override
+  String get adminFeatureTicketReportDescription =>
+      'Allow users to file report tickets.';
+
+  @override
+  String get adminFeatureTicketConsult => 'Consult tickets';
+
+  @override
+  String get adminFeatureTicketConsultDescription =>
+      'Allow users to file consultation tickets.';
+
+  @override
+  String get adminFeatureTicketAppeal => 'Appeal tickets';
+
+  @override
+  String get adminFeatureTicketAppealDescription =>
+      'Allow users to file appeal tickets. Keep this on if punishments can be issued.';
+
+  @override
+  String get adminFeatureFilesUpload => 'File uploads';
+
+  @override
+  String get adminFeatureFilesUploadDescription =>
+      'Allow uploading files and attachments in chats.';
+
+  @override
+  String get adminFeatureFilesAvatar => 'Avatar uploads';
+
+  @override
+  String get adminFeatureFilesAvatarDescription =>
+      'Allow uploading user, group, forum avatars and the site logo.';
+
+  @override
+  String get adminFeatureSearchMessage => 'Message search';
+
+  @override
+  String get adminFeatureSearchMessageDescription =>
+      'Allow searching message history.';
+
+  @override
+  String get adminFeatureSearchUser => 'User search';
+
+  @override
+  String get adminFeatureSearchUserDescription =>
+      'Allow searching users by name.';
+
+  @override
+  String get adminFeatureSearchGroup => 'Group search';
+
+  @override
+  String get adminFeatureSearchGroupDescription =>
+      'Allow searching public groups.';
+
+  @override
   String get adminServerFieldMaxStickerPacks => 'Sticker packs per user';
 
   @override
@@ -6562,6 +6695,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get errorCodeFeatureDisabledAnnouncement =>
       'Announcements are disabled on this server';
+
+  @override
+  String get errorCodeFeatureDisabled =>
+      'This feature is disabled on this server';
 
   @override
   String get listNoMore => 'No more';

@@ -1486,6 +1486,123 @@ class AppLocalizationsZh extends AppLocalizations {
   String get adminFeaturePresenceDescription => '允许好友互相看到在线状态，并接收上下线事件。';
 
   @override
+  String get adminFeatureGroupJoin => '入群与邀请';
+
+  @override
+  String get adminFeatureGroupJoinDescription =>
+      '允许申请入群与邀请他人入群；关闭后新成员无法加入已有群聊。';
+
+  @override
+  String get adminFeatureGroupManage => '群管理';
+
+  @override
+  String get adminFeatureGroupManageDescription =>
+      '允许修改群设置、增减管理员、置顶、精华、移出成员、转让与解散群聊。';
+
+  @override
+  String get adminFeatureEditMessage => '编辑消息';
+
+  @override
+  String get adminFeatureEditMessageDescription => '允许发送者编辑自己已发出的消息。';
+
+  @override
+  String get adminFeatureRecallMessage => '撤回消息';
+
+  @override
+  String get adminFeatureRecallMessageDescription => '允许发送者撤回消息，并允许他人查看撤回前的原文。';
+
+  @override
+  String get adminFeatureFriendBlock => '拉黑用户';
+
+  @override
+  String get adminFeatureFriendBlockDescription => '允许拉黑、取消拉黑与查看黑名单。';
+
+  @override
+  String get adminFeatureForumCreate => '创建版块';
+
+  @override
+  String get adminFeatureForumCreateDescription => '允许用户创建新的论坛版块。';
+
+  @override
+  String get adminFeatureForumPost => '发帖';
+
+  @override
+  String get adminFeatureForumPostDescription => '允许在论坛发帖；关闭后论坛变为只读。';
+
+  @override
+  String get adminFeatureForumComment => '帖子评论';
+
+  @override
+  String get adminFeatureForumCommentDescription => '允许评论论坛帖子。';
+
+  @override
+  String get adminFeatureForumModerate => '论坛管理';
+
+  @override
+  String get adminFeatureForumModerateDescription =>
+      '允许删除帖子与评论、置顶、审核新版块以及管理版块成员。';
+
+  @override
+  String get adminFeatureStickerCreate => '管理贴图包';
+
+  @override
+  String get adminFeatureStickerCreateDescription => '允许新建、改名、删除与排序贴图包及贴图。';
+
+  @override
+  String get adminFeatureStickerUpload => '上传贴图图片';
+
+  @override
+  String get adminFeatureStickerUploadDescription => '允许向本服上传贴图图片；存储放在别处时可关闭。';
+
+  @override
+  String get adminFeatureTicketReport => '举报工单';
+
+  @override
+  String get adminFeatureTicketReportDescription => '允许用户提交举报工单。';
+
+  @override
+  String get adminFeatureTicketConsult => '咨询工单';
+
+  @override
+  String get adminFeatureTicketConsultDescription => '允许用户提交咨询工单。';
+
+  @override
+  String get adminFeatureTicketAppeal => '申诉工单';
+
+  @override
+  String get adminFeatureTicketAppealDescription => '允许用户提交申诉工单；会执行处罚时请保持开启。';
+
+  @override
+  String get adminFeatureFilesUpload => '文件上传';
+
+  @override
+  String get adminFeatureFilesUploadDescription => '允许在聊天中上传文件与附件。';
+
+  @override
+  String get adminFeatureFilesAvatar => '头像上传';
+
+  @override
+  String get adminFeatureFilesAvatarDescription => '允许上传用户、群、版块头像与站点 Logo。';
+
+  @override
+  String get adminFeatureSearchMessage => '消息搜索';
+
+  @override
+  String get adminFeatureSearchMessageDescription => '允许搜索聊天记录。';
+
+  @override
+  String get adminFeatureSearchUser => '用户搜索';
+
+  @override
+  String get adminFeatureSearchUserDescription => '允许按名称搜索用户。';
+
+  @override
+  String get adminFeatureSearchGroup => '群组搜索';
+
+  @override
+  String get adminFeatureSearchGroupDescription => '允许搜索公开群组。';
+
+  @override
   String get adminServerFieldMaxStickerPacks => '每用户贴图包上限';
 
   @override
@@ -6239,6 +6356,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get errorCodeFeatureDisabledAnnouncement => '本服务器已关闭公告';
+
+  @override
+  String get errorCodeFeatureDisabled => '本服务器已关闭该功能';
 
   @override
   String get listNoMore => '没有更多了';

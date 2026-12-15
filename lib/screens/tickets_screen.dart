@@ -301,7 +301,8 @@ class _TicketsScreenState extends State<TicketsScreen> {
               )
             : null,
       ),
-      floatingActionButton: widget.adminMode
+      floatingActionButton:
+          widget.adminMode || enabledTicketTypes().isEmpty
           ? null
           : FloatingActionButton(
               heroTag: 'tickets-fab',
@@ -482,7 +483,7 @@ class _TicketFilterSheetState extends State<_TicketFilterSheet> {
             Wrap(
               spacing: 8,
               children: [
-                for (final type in TicketType.values)
+                for (final type in enabledTicketTypes())
                   FilterChip(
                     label: Text(ticketTypeLabel(l10n, type)),
                     selected: _draft.type == type,

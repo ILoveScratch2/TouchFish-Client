@@ -150,6 +150,7 @@ class _UniversalSearchScreenState extends State<UniversalSearchScreen> {
     final localSearch = _searchLocal(query, token);
     final userSearchAllowed =
         parsed.allowsUserSearch &&
+        FeatureFlags.instance.searchUser &&
         (parsed.uid != null || query.runes.length >= _minLength);
     final usersFuture = (uid == null || password == null || !userSearchAllowed)
         ? Future<List<UserSearchEntry>>.value(const [])
@@ -161,6 +162,7 @@ class _UniversalSearchScreenState extends State<UniversalSearchScreen> {
           );
     final groupsFuture =
         (!FeatureFlags.instance.groupChat ||
+            !FeatureFlags.instance.searchGroup ||
             uid == null ||
             password == null ||
             !parsed.allowsGroupSearch)
@@ -281,16 +283,20 @@ class _UniversalSearchScreenState extends State<UniversalSearchScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final colorScheme = Theme.of(context).colorScheme;
-    final showGroups = FeatureFlags.instance.groupChat;
+    // 分别关闭用户 / 群组搜索
+    final showUsers = FeatureFlags.instance.searchUser;
+    final showGroups =
+        FeatureFlags.instance.searchGroup && FeatureFlags.instance.groupChat;
+    final tabCount = (showUsers ? 1 : 0) + (showGroups ? 1 : 0) + 1;
 
     return DefaultTabController(
-      length: showGroups ? 3 : 2,
+      length: tabCount,
       child: Scaffold(
         appBar: AppBar(
           title: Text(l10n.searchTitle),
           bottom: TabBar(
             tabs: [
-              Tab(text: l10n.searchTabUsers),
+              if (showUsers) Tab(text: l10n.searchTabUsers),
               if (showGroups) Tab(text: l10n.searchTabGroups),
               Tab(text: l10n.searchTabMessages),
             ],
@@ -314,8 +320,9 @@ class _UniversalSearchScreenState extends State<UniversalSearchScreen> {
             Expanded(
               child: TabBarView(
                 children: [
-                  _buildUsersTab(l10n, colorScheme),
+                  if (showUsers) _buildUsersTab(l10n, colorScheme),
                   if (showGroups) _buildGroupsTab(l10n, colorScheme),
+                  // 本页消息页签检索本机缓存
                   _buildLocalTab(l10n, colorScheme),
                 ],
               ),

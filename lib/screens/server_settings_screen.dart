@@ -1037,6 +1037,7 @@ class _ServerSettingsScreenState extends State<ServerSettingsScreen> {
     required bool value,
     required String title,
     String? subtitle,
+    bool enabled = true,
     required ValueChanged<bool> onChanged,
   }) {
     return SwitchListTile.adaptive(
@@ -1044,7 +1045,7 @@ class _ServerSettingsScreenState extends State<ServerSettingsScreen> {
       value: value,
       title: Text(title),
       subtitle: subtitle == null ? null : Text(subtitle),
-      onChanged: _isSaving ? null : onChanged,
+      onChanged: (_isSaving || !enabled) ? null : onChanged,
     );
   }
 
@@ -1125,6 +1126,116 @@ class _ServerSettingsScreenState extends State<ServerSettingsScreen> {
   }
 
   bool _isFieldVisible(_SettingField field) => field.visible?.call() ?? true;
+
+  /// 功能开关
+  List<TfFeatureSpec> get _featureSpec {
+    final fromServer = _settings?.featureSpec ?? const <TfFeatureSpec>[];
+    return fromServer.isEmpty ? TfFeatureSpec.legacyDefaults : fromServer;
+  }
+
+  /// 按规格生成开关项
+  List<_SettingField> _featureFields() {
+    return [
+      for (final spec in _featureSpec)
+        _SettingField(
+          key: 'feature:${spec.key}',
+          section: _SettingsSection.features,
+          label: (l10n) => _featureLabel(l10n, spec.key),
+          keywords: ['feature', ...spec.key.split('.')],
+          build: (context, l10n) => _featureSwitch(spec, l10n),
+        ),
+    ];
+  }
+
+  Widget _featureSwitch(TfFeatureSpec spec, AppLocalizations l10n) {
+    final parentOn = spec.parent == null || _features.isEnabled(spec.parent!);
+    return _switchField(
+      value: _features.isEnabled(spec.key),
+      title: _featureLabel(l10n, spec.key),
+      subtitle: _featureDescription(l10n, spec.key),
+      enabled: parentOn,
+      onChanged: (value) {
+        setState(() => _features = _features.withValue(spec.key, value));
+        _handleFieldChanged();
+      },
+    );
+  }
+
+  String _featureLabel(AppLocalizations l10n, String key) => switch (key) {
+    TfFeatureFlags.keyPrivateChat => l10n.adminFeaturePrivateChat,
+    TfFeatureFlags.keyGroupChat => l10n.adminFeatureGroupChat,
+    TfFeatureFlags.keyGroupCreate => l10n.adminFeatureGroupCreate,
+    TfFeatureFlags.keyGroupJoin => l10n.adminFeatureGroupJoin,
+    TfFeatureFlags.keyGroupManage => l10n.adminFeatureGroupManage,
+    TfFeatureFlags.keyFriendRequest => l10n.adminFeatureFriendRequest,
+    TfFeatureFlags.keyFriendBlock => l10n.adminFeatureFriendBlock,
+    TfFeatureFlags.keyReadReceipt => l10n.adminFeatureReadReceipt,
+    TfFeatureFlags.keyEditMessage => l10n.adminFeatureEditMessage,
+    TfFeatureFlags.keyRecallMessage => l10n.adminFeatureRecallMessage,
+    TfFeatureFlags.keyForum => l10n.adminFeatureForum,
+    TfFeatureFlags.keyForumCreate => l10n.adminFeatureForumCreate,
+    TfFeatureFlags.keyForumPost => l10n.adminFeatureForumPost,
+    TfFeatureFlags.keyForumComment => l10n.adminFeatureForumComment,
+    TfFeatureFlags.keyForumModerate => l10n.adminFeatureForumModerate,
+    TfFeatureFlags.keySticker => l10n.adminFeatureSticker,
+    TfFeatureFlags.keyStickerCreate => l10n.adminFeatureStickerCreate,
+    TfFeatureFlags.keyStickerUpload => l10n.adminFeatureStickerUpload,
+    TfFeatureFlags.keyAnnouncement => l10n.adminFeatureAnnouncement,
+    TfFeatureFlags.keyTicketReport => l10n.adminFeatureTicketReport,
+    TfFeatureFlags.keyTicketConsult => l10n.adminFeatureTicketConsult,
+    TfFeatureFlags.keyTicketAppeal => l10n.adminFeatureTicketAppeal,
+    TfFeatureFlags.keyFilesUpload => l10n.adminFeatureFilesUpload,
+    TfFeatureFlags.keyFilesAvatar => l10n.adminFeatureFilesAvatar,
+    TfFeatureFlags.keySearchMessage => l10n.adminFeatureSearchMessage,
+    TfFeatureFlags.keySearchUser => l10n.adminFeatureSearchUser,
+    TfFeatureFlags.keySearchGroup => l10n.adminFeatureSearchGroup,
+    TfFeatureFlags.keyPresence => l10n.adminFeaturePresence,
+    _ => _humanizeFeatureKey(key),
+  };
+
+  String _featureDescription(AppLocalizations l10n, String key) => switch (key) {
+    TfFeatureFlags.keyPrivateChat => l10n.adminFeaturePrivateChatDescription,
+    TfFeatureFlags.keyGroupChat => l10n.adminFeatureGroupChatDescription,
+    TfFeatureFlags.keyGroupCreate => l10n.adminFeatureGroupCreateDescription,
+    TfFeatureFlags.keyGroupJoin => l10n.adminFeatureGroupJoinDescription,
+    TfFeatureFlags.keyGroupManage => l10n.adminFeatureGroupManageDescription,
+    TfFeatureFlags.keyFriendRequest =>
+      l10n.adminFeatureFriendRequestDescription,
+    TfFeatureFlags.keyFriendBlock => l10n.adminFeatureFriendBlockDescription,
+    TfFeatureFlags.keyReadReceipt => l10n.adminFeatureReadReceiptDescription,
+    TfFeatureFlags.keyEditMessage => l10n.adminFeatureEditMessageDescription,
+    TfFeatureFlags.keyRecallMessage =>
+      l10n.adminFeatureRecallMessageDescription,
+    TfFeatureFlags.keyForum => l10n.adminFeatureForumDescription,
+    TfFeatureFlags.keyForumCreate => l10n.adminFeatureForumCreateDescription,
+    TfFeatureFlags.keyForumPost => l10n.adminFeatureForumPostDescription,
+    TfFeatureFlags.keyForumComment => l10n.adminFeatureForumCommentDescription,
+    TfFeatureFlags.keyForumModerate =>
+      l10n.adminFeatureForumModerateDescription,
+    TfFeatureFlags.keySticker => l10n.adminFeatureStickerDescription,
+    TfFeatureFlags.keyStickerCreate => l10n.adminFeatureStickerCreateDescription,
+    TfFeatureFlags.keyStickerUpload => l10n.adminFeatureStickerUploadDescription,
+    TfFeatureFlags.keyAnnouncement => l10n.adminFeatureAnnouncementDescription,
+    TfFeatureFlags.keyTicketReport => l10n.adminFeatureTicketReportDescription,
+    TfFeatureFlags.keyTicketConsult => l10n.adminFeatureTicketConsultDescription,
+    TfFeatureFlags.keyTicketAppeal => l10n.adminFeatureTicketAppealDescription,
+    TfFeatureFlags.keyFilesUpload => l10n.adminFeatureFilesUploadDescription,
+    TfFeatureFlags.keyFilesAvatar => l10n.adminFeatureFilesAvatarDescription,
+    TfFeatureFlags.keySearchMessage => l10n.adminFeatureSearchMessageDescription,
+    TfFeatureFlags.keySearchUser => l10n.adminFeatureSearchUserDescription,
+    TfFeatureFlags.keySearchGroup => l10n.adminFeatureSearchGroupDescription,
+    TfFeatureFlags.keyPresence => l10n.adminFeaturePresenceDescription,
+    _ => '',
+  };
+
+  static String _humanizeFeatureKey(String key) {
+    final parts = key.split('.');
+    final leaf = parts.last.replaceAll('_', ' ');
+    if (parts.length == 1) {
+      return leaf.isEmpty ? key : leaf[0].toUpperCase() + leaf.substring(1);
+    }
+    return '$leaf (${parts.take(parts.length - 1).join('.')})';
+  }
 
   /// 全部设置字段的注册表：分区视图与搜索结果共用，visible 按当前状态求值。
   List<_SettingField> _buildRegistry(AppLocalizations l10n) {
@@ -1778,141 +1889,7 @@ class _ServerSettingsScreenState extends State<ServerSettingsScreen> {
         ),
       ),
       // 功能开关
-      _SettingField(
-        key: 'featurePrivateChat',
-        section: _SettingsSection.features,
-        label: (l10n) => l10n.adminFeaturePrivateChat,
-        keywords: const ['feature', 'private', 'chat', 'dm'],
-        build: (context, l10n) => _switchField(
-          value: _features.privateChat,
-          title: l10n.adminFeaturePrivateChat,
-          subtitle: l10n.adminFeaturePrivateChatDescription,
-          onChanged: (value) {
-            setState(() => _features = _features.copyWith(privateChat: value));
-            _handleFieldChanged();
-          },
-        ),
-      ),
-      _SettingField(
-        key: 'featureGroupChat',
-        section: _SettingsSection.features,
-        label: (l10n) => l10n.adminFeatureGroupChat,
-        keywords: const ['feature', 'group', 'chat'],
-        build: (context, l10n) => _switchField(
-          value: _features.groupChat,
-          title: l10n.adminFeatureGroupChat,
-          subtitle: l10n.adminFeatureGroupChatDescription,
-          onChanged: (value) {
-            setState(() => _features = _features.copyWith(groupChat: value));
-            _handleFieldChanged();
-          },
-        ),
-      ),
-      _SettingField(
-        key: 'featureGroupCreate',
-        section: _SettingsSection.features,
-        label: (l10n) => l10n.adminFeatureGroupCreate,
-        keywords: const ['feature', 'group', 'create'],
-        build: (context, l10n) => _switchField(
-          value: _features.groupCreate,
-          title: l10n.adminFeatureGroupCreate,
-          subtitle: l10n.adminFeatureGroupCreateDescription,
-          onChanged: (value) {
-            setState(() => _features = _features.copyWith(groupCreate: value));
-            _handleFieldChanged();
-          },
-        ),
-      ),
-      _SettingField(
-        key: 'featureFriendRequest',
-        section: _SettingsSection.features,
-        label: (l10n) => l10n.adminFeatureFriendRequest,
-        keywords: const ['feature', 'friend', 'request'],
-        build: (context, l10n) => _switchField(
-          value: _features.friendRequest,
-          title: l10n.adminFeatureFriendRequest,
-          subtitle: l10n.adminFeatureFriendRequestDescription,
-          onChanged: (value) {
-            setState(() => _features = _features.copyWith(friendRequest: value));
-            _handleFieldChanged();
-          },
-        ),
-      ),
-      _SettingField(
-        key: 'featureReadReceipt',
-        section: _SettingsSection.features,
-        label: (l10n) => l10n.adminFeatureReadReceipt,
-        keywords: const ['feature', 'read', 'receipt'],
-        build: (context, l10n) => _switchField(
-          value: _features.readReceipt,
-          title: l10n.adminFeatureReadReceipt,
-          subtitle: l10n.adminFeatureReadReceiptDescription,
-          onChanged: (value) {
-            setState(() => _features = _features.copyWith(readReceipt: value));
-            _handleFieldChanged();
-          },
-        ),
-      ),
-      _SettingField(
-        key: 'featureForum',
-        section: _SettingsSection.features,
-        label: (l10n) => l10n.adminFeatureForum,
-        keywords: const ['feature', 'forum'],
-        build: (context, l10n) => _switchField(
-          value: _features.forum,
-          title: l10n.adminFeatureForum,
-          subtitle: l10n.adminFeatureForumDescription,
-          onChanged: (value) {
-            setState(() => _features = _features.copyWith(forum: value));
-            _handleFieldChanged();
-          },
-        ),
-      ),
-      _SettingField(
-        key: 'featureSticker',
-        section: _SettingsSection.features,
-        label: (l10n) => l10n.adminFeatureSticker,
-        keywords: const ['feature', 'sticker'],
-        build: (context, l10n) => _switchField(
-          value: _features.sticker,
-          title: l10n.adminFeatureSticker,
-          subtitle: l10n.adminFeatureStickerDescription,
-          onChanged: (value) {
-            setState(() => _features = _features.copyWith(sticker: value));
-            _handleFieldChanged();
-          },
-        ),
-      ),
-      _SettingField(
-        key: 'featureAnnouncement',
-        section: _SettingsSection.features,
-        label: (l10n) => l10n.adminFeatureAnnouncement,
-        keywords: const ['feature', 'announcement'],
-        build: (context, l10n) => _switchField(
-          value: _features.announcement,
-          title: l10n.adminFeatureAnnouncement,
-          subtitle: l10n.adminFeatureAnnouncementDescription,
-          onChanged: (value) {
-            setState(() => _features = _features.copyWith(announcement: value));
-            _handleFieldChanged();
-          },
-        ),
-      ),
-      _SettingField(
-        key: 'featurePresence',
-        section: _SettingsSection.features,
-        label: (l10n) => l10n.adminFeaturePresence,
-        keywords: const ['feature', 'presence', 'online'],
-        build: (context, l10n) => _switchField(
-          value: _features.presence,
-          title: l10n.adminFeaturePresence,
-          subtitle: l10n.adminFeaturePresenceDescription,
-          onChanged: (value) {
-            setState(() => _features = _features.copyWith(presence: value));
-            _handleFieldChanged();
-          },
-        ),
-      ),
+      ..._featureFields(),
       // 服务器信息（只读）
       _SettingField(
         key: 'portApi',

@@ -213,86 +213,156 @@ class TfChatListItem {
   }
 }
 
+/// 服务器功能开关
 class TfFeatureFlags {
-  final bool privateChat;
-  final bool groupChat;
-  final bool groupCreate;
-  final bool friendRequest;
-  final bool readReceipt;
-  final bool editMessage;
-  final bool forum;
-  final bool sticker;
-  final bool announcement;
-  final bool presence;
+  static const String keyPrivateChat = 'chat.private_chat';
+  static const String keyGroupChat = 'chat.group_chat';
+  static const String keyGroupCreate = 'chat.group_create';
+  static const String keyGroupJoin = 'chat.group_join';
+  static const String keyGroupManage = 'chat.group_manage';
+  static const String keyFriendRequest = 'chat.friend_request';
+  static const String keyReadReceipt = 'chat.read_receipt';
+  static const String keyEditMessage = 'chat.edit_message';
+  static const String keyRecallMessage = 'chat.recall_message';
+  static const String keyFriendBlock = 'friend.block';
+  static const String keyPresence = 'presence';
+  static const String keyForum = 'forum';
+  static const String keyForumCreate = 'forum_ops.create';
+  static const String keyForumPost = 'forum_ops.post';
+  static const String keyForumComment = 'forum_ops.comment';
+  static const String keyForumModerate = 'forum_ops.moderate';
+  static const String keySticker = 'sticker';
+  static const String keyStickerCreate = 'sticker_ops.create';
+  static const String keyStickerUpload = 'sticker_ops.upload';
+  static const String keyAnnouncement = 'announcement';
+  static const String keyTicketReport = 'tickets.report';
+  static const String keyTicketConsult = 'tickets.consult';
+  static const String keyTicketAppeal = 'tickets.appeal';
+  static const String keyFilesUpload = 'files.upload';
+  static const String keyFilesAvatar = 'files.avatar';
+  static const String keySearchMessage = 'search.message';
+  static const String keySearchUser = 'search.user';
+  static const String keySearchGroup = 'search.group';
 
-  const TfFeatureFlags({
-    this.privateChat = true,
-    this.groupChat = true,
-    this.groupCreate = true,
-    this.friendRequest = true,
-    this.readReceipt = true,
-    this.editMessage = true,
-    this.forum = true,
-    this.sticker = true,
-    this.announcement = true,
-    this.presence = true,
+  /// 点分键 开关值
+  final Map<String, bool> values;
+
+  const TfFeatureFlags([this.values = const {}]);
+
+  /// 服务器未下发的键按开启处理
+  bool isEnabled(String key) => values[key] ?? true;
+
+  bool get privateChat => isEnabled(keyPrivateChat);
+  bool get groupChat => isEnabled(keyGroupChat);
+  bool get groupCreate => isEnabled(keyGroupCreate);
+  bool get groupJoin => isEnabled(keyGroupJoin);
+  bool get groupManage => isEnabled(keyGroupManage);
+  bool get friendRequest => isEnabled(keyFriendRequest);
+  bool get readReceipt => isEnabled(keyReadReceipt);
+  bool get editMessage => isEnabled(keyEditMessage);
+  bool get recallMessage => isEnabled(keyRecallMessage);
+  bool get friendBlock => isEnabled(keyFriendBlock);
+  bool get presence => isEnabled(keyPresence);
+  bool get forum => isEnabled(keyForum);
+  bool get forumCreate => isEnabled(keyForumCreate);
+  bool get forumPost => isEnabled(keyForumPost);
+  bool get forumComment => isEnabled(keyForumComment);
+  bool get forumModerate => isEnabled(keyForumModerate);
+  bool get sticker => isEnabled(keySticker);
+  bool get stickerCreate => isEnabled(keyStickerCreate);
+  bool get stickerUpload => isEnabled(keyStickerUpload);
+  bool get announcement => isEnabled(keyAnnouncement);
+  bool get ticketReport => isEnabled(keyTicketReport);
+  bool get ticketConsult => isEnabled(keyTicketConsult);
+  bool get ticketAppeal => isEnabled(keyTicketAppeal);
+  bool get filesUpload => isEnabled(keyFilesUpload);
+  bool get filesAvatar => isEnabled(keyFilesAvatar);
+  bool get searchMessage => isEnabled(keySearchMessage);
+  bool get searchUser => isEnabled(keySearchUser);
+  bool get searchGroup => isEnabled(keySearchGroup);
+
+  factory TfFeatureFlags.fromJson(Map<String, dynamic>? json) =>
+      TfFeatureFlags(flattenFeatureTree(json));
+
+  Map<String, dynamic> toJson() => nestFeatureMap(values);
+
+  /// 只改一个开关
+  TfFeatureFlags withValue(String key, bool value) =>
+      TfFeatureFlags({...values, key: value});
+
+  bool sameAs(TfFeatureFlags other) => mapEquals(values, other.values);
+}
+
+/// 拍平
+Map<String, bool> flattenFeatureTree(dynamic node, [String prefix = '']) {
+  final out = <String, bool>{};
+  if (node is! Map) return out;
+  node.forEach((key, value) {
+    final path = prefix.isEmpty ? '$key' : '$prefix.$key';
+    if (value is bool) {
+      out[path] = value;
+    } else if (value is Map) {
+      out.addAll(flattenFeatureTree(value, path));
+    }
+  });
+  return out;
+}
+
+/// 还原
+Map<String, dynamic> nestFeatureMap(Map<String, bool> values) {
+  final keys = values.keys.toList()..sort();
+  final root = <String, dynamic>{};
+  for (final key in keys) {
+    final parts = key.split('.');
+    var cursor = root;
+    for (var i = 0; i < parts.length - 1; i++) {
+      final next = cursor[parts[i]];
+      if (next is Map<String, dynamic>) {
+        cursor = next;
+      } else {
+        final created = <String, dynamic>{};
+        cursor[parts[i]] = created;
+        cursor = created;
+      }
+    }
+    cursor[parts.last] = values[key];
+  }
+  return root;
+}
+
+class TfFeatureSpec {
+  final String key;
+  final String section;
+  final String? parent;
+  final bool defaultValue;
+
+  const TfFeatureSpec({
+    required this.key,
+    required this.section,
+    this.parent,
+    this.defaultValue = true,
   });
 
-  static bool _read(dynamic value) => value is bool ? value : true;
-
-  factory TfFeatureFlags.fromJson(Map<String, dynamic>? json) {
-    final chatRaw = json?['chat'];
-    final chat = chatRaw is Map ? chatRaw : const {};
-    return TfFeatureFlags(
-      privateChat: _read(chat['private_chat']),
-      groupChat: _read(chat['group_chat']),
-      groupCreate: _read(chat['group_create']),
-      friendRequest: _read(chat['friend_request']),
-      readReceipt: _read(chat['read_receipt']),
-      editMessage: _read(chat['edit_message']),
-      forum: _read(json?['forum']),
-      sticker: _read(json?['sticker']),
-      announcement: _read(json?['announcement']),
-      presence: _read(json?['presence']),
-    );
-  }
-
-  /// 只改指定字段
-  TfFeatureFlags copyWith({
-    bool? privateChat,
-    bool? groupChat,
-    bool? groupCreate,
-    bool? friendRequest,
-    bool? readReceipt,
-    bool? forum,
-    bool? sticker,
-    bool? announcement,
-    bool? presence,
-  }) => TfFeatureFlags(
-    privateChat: privateChat ?? this.privateChat,
-    groupChat: groupChat ?? this.groupChat,
-    groupCreate: groupCreate ?? this.groupCreate,
-    friendRequest: friendRequest ?? this.friendRequest,
-    readReceipt: readReceipt ?? this.readReceipt,
-    forum: forum ?? this.forum,
-    sticker: sticker ?? this.sticker,
-    announcement: announcement ?? this.announcement,
-    presence: presence ?? this.presence,
+  factory TfFeatureSpec.fromJson(Map<String, dynamic> json) => TfFeatureSpec(
+    key: json['key'] as String? ?? '',
+    section: json['section'] as String? ?? 'general',
+    parent: json['parent'] as String?,
+    defaultValue: json['default'] as bool? ?? true,
   );
 
-  Map<String, dynamic> toJson() => {
-    'chat': {
-      'private_chat': privateChat,
-      'group_chat': groupChat,
-      'group_create': groupCreate,
-      'friend_request': friendRequest,
-      'read_receipt': readReceipt,
-    },
-    'forum': forum,
-    'sticker': sticker,
-    'announcement': announcement,
-    'presence': presence,
-  };
+  /// v5 早期开关
+  static const List<TfFeatureSpec> legacyDefaults = [
+    TfFeatureSpec(key: TfFeatureFlags.keyPrivateChat, section: 'chat'),
+    TfFeatureSpec(key: TfFeatureFlags.keyGroupChat, section: 'chat'),
+    TfFeatureSpec(key: TfFeatureFlags.keyGroupCreate, section: 'chat'),
+    TfFeatureSpec(key: TfFeatureFlags.keyFriendRequest, section: 'friend'),
+    TfFeatureSpec(key: TfFeatureFlags.keyReadReceipt, section: 'chat'),
+    TfFeatureSpec(key: TfFeatureFlags.keyEditMessage, section: 'chat'),
+    TfFeatureSpec(key: TfFeatureFlags.keyForum, section: 'forum'),
+    TfFeatureSpec(key: TfFeatureFlags.keySticker, section: 'sticker'),
+    TfFeatureSpec(key: TfFeatureFlags.keyAnnouncement, section: 'announcement'),
+    TfFeatureSpec(key: TfFeatureFlags.keyPresence, section: 'presence'),
+  ];
 }
 
 /// 已读名单里的一位读者
@@ -636,6 +706,8 @@ class TfServerConfig {
   final bool mediaFeatures;
   final List<Map<String, dynamic>> iceServers;
   final TfFeatureFlags features;
+  /// 开关元数据；旧服务器不下发时为空，管理端回落到 [TfFeatureSpec.legacyDefaults]。
+  final List<TfFeatureSpec> featureSpec;
   final List<TfSettingSpec> settingsSpec;
 
   const TfServerConfig({
@@ -692,6 +764,7 @@ class TfServerConfig {
     this.mediaFeatures = true,
     this.iceServers = const [],
     this.features = const TfFeatureFlags(),
+    this.featureSpec = const [],
     this.settingsSpec = const [],
   });
 
@@ -845,6 +918,11 @@ class TfServerConfig {
             ? Map<String, dynamic>.from(json['features'] as Map)
             : null,
       ),
+      featureSpec: (json['feature_spec'] as List<dynamic>? ?? const [])
+          .whereType<Map>()
+          .map((raw) => TfFeatureSpec.fromJson(Map<String, dynamic>.from(raw)))
+          .where((spec) => spec.key.isNotEmpty)
+          .toList(),
       settingsSpec: (json['settings_spec'] as List<dynamic>? ?? const [])
           .whereType<Map>()
           .map((raw) => TfSettingSpec.fromJson(Map<String, dynamic>.from(raw)))

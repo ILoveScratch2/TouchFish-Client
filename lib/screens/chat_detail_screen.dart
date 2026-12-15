@@ -1703,6 +1703,8 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
   }
 
   bool _canRecall(ChatMessage message) {
+    // 服务器关掉撤回时
+    if (!FeatureFlags.instance.recallMessage) return false;
     if (message.mid == null || message.isDeleted) return false;
     if (message.isMe) return true;
     if (AuthState.instance.currentUser?.hasAdminAccess == true) return true;

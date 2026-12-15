@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:share_plus/share_plus.dart';
 import '../l10n/app_localizations.dart';
 import '../models/support_ticket.dart';
+import '../services/feature_flags.dart';
 import '../widgets/support/ticket_compose_sheet.dart';
 import '../models/forum_model.dart';
 import '../models/user_profile.dart';
@@ -348,18 +349,18 @@ class _ForumPostDetailScreenState extends State<ForumPostDetailScreen> {
         actions: [
           ..._buildFullScreenActions(context, l10n),
           // 举报入口
-          // 帖子详情
-          IconButton(
-            tooltip: l10n.ticketReport,
-            icon: const Icon(Icons.flag_outlined),
-            onPressed: () => showTicketComposeSheet(
-              context,
-              type: TicketType.report,
-              targetType: 'post',
-              targetId: '${widget.forumId}:${widget.postId}',
-              initialTitle: l10n.ticketReport,
+          if (FeatureFlags.instance.ticketReport)
+            IconButton(
+              tooltip: l10n.ticketReport,
+              icon: const Icon(Icons.flag_outlined),
+              onPressed: () => showTicketComposeSheet(
+                context,
+                type: TicketType.report,
+                targetType: 'post',
+                targetId: '${widget.forumId}:${widget.postId}',
+                initialTitle: l10n.ticketReport,
+              ),
             ),
-          ),
           if (_canDeletePost(post))
             IconButton(
               tooltip: l10n.forumPostDelete,
@@ -807,6 +808,8 @@ class _ForumPostDetailScreenState extends State<ForumPostDetailScreen> {
   }
 
   Widget _buildQuickReplyBar(BuildContext context, AppLocalizations l10n) {
+    // 服务器关闭 posts 评论时
+    if (!FeatureFlags.instance.forumComment) return const SizedBox.shrink();
     final colorScheme = Theme.of(context).colorScheme;
     final currentUser = AuthState.instance.currentUser;
 

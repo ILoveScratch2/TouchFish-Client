@@ -207,7 +207,9 @@ class _ChatInputBarState extends State<ChatInputBar> {
         controlOrMeta &&
         !keyboard.isShiftPressed &&
         !keyboard.isAltPressed) {
-      if (widget.enableClipboardUpload && widget.onFilePicked != null) {
+      if (FeatureFlags.instance.filesUpload &&
+          widget.enableClipboardUpload &&
+          widget.onFilePicked != null) {
         _handleClipboardPaste();
         return KeyEventResult.handled;
       }
@@ -313,6 +315,7 @@ class _ChatInputBarState extends State<ChatInputBar> {
     final colorScheme = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context)!;
     final showSticker = FeatureFlags.instance.sticker;
+    final showFiles = FeatureFlags.instance.filesUpload;
 
     return Container(
       margin: const EdgeInsets.all(TFSpace.lg),
@@ -370,7 +373,7 @@ class _ChatInputBarState extends State<ChatInputBar> {
                       });
                     },
                   ),
-                  if (!_isVoiceMode)
+                  if (!_isVoiceMode && FeatureFlags.instance.filesUpload)
                     IconButton(
                       icon: const Icon(Symbols.attach_file),
                       tooltip: l10n.chatInputAttachment,
@@ -419,6 +422,7 @@ class _ChatInputBarState extends State<ChatInputBar> {
                           ),
                   ),
                   if (!_isVoiceMode &&
+                      FeatureFlags.instance.filesUpload &&
                       widget.onVoiceRecorded != null &&
                       SettingsService.instance.getValue<bool>(
                         'chatVoiceButtonInInputBar',
@@ -460,7 +464,7 @@ class _ChatInputBarState extends State<ChatInputBar> {
                 curve: Curves.easeInOut,
                 child: _isExpanded
                     ? DefaultTabController(
-                        length: showSticker ? 3 : 2,
+                        length: (showFiles ? 1 : 0) + (showSticker ? 1 : 0) + 1,
                         child: Container(
                           height: 300,
                           margin: const EdgeInsets.only(top: 8, bottom: 3),
@@ -479,7 +483,9 @@ class _ChatInputBarState extends State<ChatInputBar> {
                                 padding: const EdgeInsets.only(top: 4),
                                 child: TabBar(
                                   tabs: [
-                                    Tab(text: l10n.chatFunctionTabFiles),
+                                    // 服务器关闭文件上传
+                                    if (showFiles)
+                                      Tab(text: l10n.chatFunctionTabFiles),
                                     if (showSticker)
                                       Tab(text: l10n.chatFunctionTabEmoji),
                                     Tab(text: l10n.chatFunctionTabSpecial),
@@ -507,7 +513,8 @@ class _ChatInputBarState extends State<ChatInputBar> {
                               Expanded(
                                 child: TabBarView(
                                   children: [
-                                    _buildFilesTab(colorScheme, l10n),
+                                    if (showFiles)
+                                      _buildFilesTab(colorScheme, l10n),
                                     if (showSticker) _buildEmojiTab(),
                                     _buildSpecialMessagesTab(colorScheme, l10n),
                                   ],
@@ -762,7 +769,8 @@ class _ChatInputBarState extends State<ChatInputBar> {
             l10n.chatFunctionTabSpecialHint,
             style: TextStyle(color: colorScheme.onSurfaceVariant, fontSize: 13),
           ),
-          if (widget.onVoiceRecorded != null) ...[
+          if (widget.onVoiceRecorded != null &&
+              FeatureFlags.instance.filesUpload) ...[
             const SizedBox(height: 16),
             FilledButton.tonalIcon(
               onPressed: _enterVoiceMode,
@@ -776,6 +784,7 @@ class _ChatInputBarState extends State<ChatInputBar> {
   }
 
   Future<void> _showAttachmentSheet() async {
+    if (!FeatureFlags.instance.filesUpload) return;
     final l10n = AppLocalizations.of(context)!;
     final selected = await showModalBottomSheet<String>(
       context: context,

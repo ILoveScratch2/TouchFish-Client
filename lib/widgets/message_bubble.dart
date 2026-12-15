@@ -23,6 +23,7 @@ import '../widgets/media/audio_player.dart';
 import '../widgets/media/voice_message_bubble.dart';
 import '../widgets/markdown_renderer.dart';
 import '../models/settings_service.dart';
+import '../services/feature_flags.dart';
 import '../utils/haptics.dart';
 import 'package:exif/exif.dart';
 import '../utils/message_text.dart';
@@ -376,7 +377,7 @@ List<MessageAction> buildMessageActions(
         color: colorScheme.error,
         onInvoke: () => onDelete(message),
       ),
-    if (message.isDeleted && isRoot)
+    if (message.isDeleted && isRoot && FeatureFlags.instance.recallMessage)
       MessageAction(
         kind: MessageActionKind.viewOriginal,
         icon: Symbols.history,

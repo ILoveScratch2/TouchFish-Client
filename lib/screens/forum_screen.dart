@@ -5,6 +5,7 @@ import '../models/forum_model.dart';
 import '../routes/app_routes.dart';
 import '../services/api/tf_api_client.dart';
 import '../services/auth_state.dart';
+import '../services/feature_flags.dart';
 import '../widgets/account/profile_picture.dart';
 import '../utils/talker.dart';
 import '../services/notification_service.dart';
@@ -308,7 +309,7 @@ class _ForumScreenState extends State<ForumScreen> {
             ],
           ),
         ),
-        floatingActionButton: isLoggedIn
+        floatingActionButton: isLoggedIn && FeatureFlags.instance.forumCreate
             ? FloatingActionButton(
                 heroTag: 'forum-fab',
                 onPressed: () => _showCreateForumDialog(context, l10n),
@@ -341,7 +342,7 @@ class _ForumScreenState extends State<ForumScreen> {
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              if (isLoggedIn)
+              if (isLoggedIn && FeatureFlags.instance.forumCreate)
                 IconButton(
                   tooltip: l10n.forumCreateTitle,
                   onPressed: () => _showCreateForumDialog(context, l10n),

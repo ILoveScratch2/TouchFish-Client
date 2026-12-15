@@ -8,6 +8,7 @@ import '../l10n/app_localizations.dart';
 import '../models/group_join_policy.dart';
 import '../services/api/tf_api_client.dart';
 import '../services/auth_state.dart';
+import '../services/feature_flags.dart';
 import '../services/chat_data_service.dart';
 import '../services/snackbar_service.dart';
 import '../routes/app_routes.dart';
@@ -526,22 +527,23 @@ class _GroupManagementScreenState extends State<GroupManagementScreen> {
                           color: Colors.white54,
                         ),
                       ),
-                      Positioned(
-                        bottom: 0,
-                        right: 0,
-                        child: InkWell(
-                          onTap: () => _uploadAvatar(l10n),
-                          child: CircleAvatar(
-                            radius: 18,
-                            backgroundColor: cs.primary,
-                            child: const Icon(
-                              Icons.camera_alt,
-                              size: 18,
-                              color: Colors.white,
+                      if (FeatureFlags.instance.filesAvatar)
+                        Positioned(
+                          bottom: 0,
+                          right: 0,
+                          child: InkWell(
+                            onTap: () => _uploadAvatar(l10n),
+                            child: CircleAvatar(
+                              radius: 18,
+                              backgroundColor: cs.primary,
+                              child: const Icon(
+                                Icons.camera_alt,
+                                size: 18,
+                                color: Colors.white,
+                              ),
                             ),
                           ),
                         ),
-                      ),
                     ],
                   ),
                 ),
@@ -564,10 +566,11 @@ class _GroupManagementScreenState extends State<GroupManagementScreen> {
                     FilledButton.tonalIcon(
                       // 仅管理员邀请
                       onPressed:
-                          !_isAdmin &&
-                              !TfJoinPolicy.allowsMemberInvite(
-                                _currentJoinPolicy,
-                              )
+                          !FeatureFlags.instance.groupJoin ||
+                              (!_isAdmin &&
+                                  !TfJoinPolicy.allowsMemberInvite(
+                                    _currentJoinPolicy,
+                                  ))
                           ? null
                           : () => _inviteMember(l10n),
                       icon: const Icon(Icons.person_add, size: 18),

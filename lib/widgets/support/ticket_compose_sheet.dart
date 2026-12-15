@@ -64,7 +64,13 @@ class _TicketComposeSheetState extends State<_TicketComposeSheet> {
   );
 
   /// 类型可改
-  late TicketType _type = widget.type;
+  late TicketType _type = _initialType();
+
+  TicketType _initialType() {
+    if (ticketTypeEnabled(widget.type)) return widget.type;
+    final enabled = enabledTicketTypes();
+    return enabled.isEmpty ? widget.type : enabled.first;
+  }
 
   /// 举报默认高优先级
   late TicketPriority _priority =
@@ -282,7 +288,7 @@ class _TicketComposeSheetState extends State<_TicketComposeSheet> {
               width: double.infinity,
               child: SegmentedButton<TicketType>(
                 segments: [
-                  for (final type in TicketType.values)
+                  for (final type in enabledTicketTypes())
                     ButtonSegment<TicketType>(
                       value: type,
                       icon: Icon(ticketTypeIcon(type), size: 16),

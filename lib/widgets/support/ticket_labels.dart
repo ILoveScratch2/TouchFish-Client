@@ -2,8 +2,22 @@ import 'package:flutter/material.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../models/support_ticket.dart';
+import '../../services/feature_flags.dart';
 
 /// 工单的文案 / 配色 / 图标 / 标签
+
+/// 该工单类型在本服是否开放
+bool ticketTypeEnabled(TicketType type) => switch (type) {
+  TicketType.report => FeatureFlags.instance.ticketReport,
+  TicketType.consult => FeatureFlags.instance.ticketConsult,
+  TicketType.appeal => FeatureFlags.instance.ticketAppeal,
+};
+
+/// 服务器允许的工单类型
+List<TicketType> enabledTicketTypes() => [
+  for (final type in TicketType.values)
+    if (ticketTypeEnabled(type)) type,
+];
 
 String ticketPriorityLabel(AppLocalizations l10n, TicketPriority priority) {
   switch (priority) {

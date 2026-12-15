@@ -8,6 +8,7 @@ import 'package:file_picker/file_picker.dart';
 
 import '../l10n/app_localizations.dart';
 import '../models/sticker_model.dart';
+import '../services/feature_flags.dart';
 import '../providers/sticker/sticker_provider.dart';
 import '../services/api/tf_api_client.dart';
 import '../services/auth_state.dart';
@@ -642,12 +643,14 @@ class _MyStickerPacksScreenState extends State<MyStickerPacksScreen> {
     return TFPageBackdrop(
       child: Scaffold(
         appBar: AppBar(title: Text(l10n.stickerMyPacks)),
-        floatingActionButton: FloatingActionButton(
-          heroTag: 'sticker-my-packs-fab',
-          onPressed: _create,
-          tooltip: l10n.stickerCreatePack,
-          child: const Icon(Symbols.add),
-        ),
+        floatingActionButton: FeatureFlags.instance.stickerCreate
+            ? FloatingActionButton(
+                heroTag: 'sticker-my-packs-fab',
+                onPressed: _create,
+                tooltip: l10n.stickerCreatePack,
+                child: const Icon(Symbols.add),
+              )
+            : null,
         body: _loading
             ? const LoadingIndicator()
             : _loadFailed
@@ -937,18 +940,20 @@ class _StickerPackEditorScreenState extends State<StickerPackEditorScreen> {
             ),
           ],
         ),
-        floatingActionButton: FloatingActionButton(
-          heroTag: 'sticker-pack-detail-fab',
-          onPressed: _busy ? null : _addSticker,
-          tooltip: l10n.stickerAddSticker,
-          child: _busy
-              ? const SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Icon(Symbols.add),
-        ),
+        floatingActionButton: FeatureFlags.instance.stickerUpload
+            ? FloatingActionButton(
+                heroTag: 'sticker-pack-detail-fab',
+                onPressed: _busy ? null : _addSticker,
+                tooltip: l10n.stickerAddSticker,
+                child: _busy
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Symbols.add),
+              )
+            : null,
         body: Column(
           children: [
             // Meta card

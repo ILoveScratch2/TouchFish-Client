@@ -85,5 +85,9 @@ String localizeApiError(BuildContext context, ApiError error) {
       l10n.errorCodeValidationSearchKeywordTooShort,
     _ => null,
   };
-  return localized ?? error.message;
+  if (localized != null) return localized;
+  if (error.code.startsWith('FEATURE_DISABLED_')) {
+    return l10n.errorCodeFeatureDisabled;
+  }
+  return error.message;
 }

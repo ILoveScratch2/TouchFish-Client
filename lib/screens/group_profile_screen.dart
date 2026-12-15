@@ -11,6 +11,7 @@ import '../widgets/ui/loading_indicator.dart';
 import '../models/group_join_policy.dart';
 import '../services/api/tf_api_client.dart';
 import '../services/chat_data_service.dart';
+import '../services/feature_flags.dart';
 import '../services/snackbar_service.dart';
 import '../routes/app_routes.dart';
 import '../services/auth_state.dart';
@@ -894,6 +895,11 @@ class _GroupProfileScreenState extends State<GroupProfileScreen> {
     if (_joinPending) {
       label = l10n.groupProfileJoinPending;
       icon = const Icon(Symbols.hourglass);
+      onPressed = null;
+    } else if (!FeatureFlags.instance.groupJoin) {
+      // 服务器关闭入群
+      label = l10n.groupProfileJoin;
+      icon = const Icon(Symbols.lock);
       onPressed = null;
     } else if (!TfJoinPolicy.allowsSelfJoin(_joinPolicy)) {
       label = l10n.groupProfileInviteOnly;

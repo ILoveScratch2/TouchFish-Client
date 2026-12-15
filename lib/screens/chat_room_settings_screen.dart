@@ -6,6 +6,7 @@ import '../models/chat_model.dart';
 import '../models/local_message_search_result.dart';
 import '../models/message_model.dart';
 import '../services/chat_data_service.dart';
+import '../services/feature_flags.dart';
 import '../widgets/sheet_scaffold.dart';
 import 'chat_search_messages_screen.dart';
 import 'global_chat_search_screen.dart';
@@ -169,33 +170,36 @@ class _ChatRoomSettingsScreenState extends State<ChatRoomSettingsScreen> {
                 subtitle: Text(_getNotifyLevelText()),
                 onTap: _showNotifyLevelBottomSheet,
               ),
-              const Divider(height: 1),
-              ListTile(
-                contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-                leading: const Icon(Symbols.search),
-                trailing: const Icon(Symbols.chevron_right),
-                title: Text(l10n.chatSearchMessages),
-                subtitle: Text(l10n.chatSearchMessagesDescription),
-                onTap: () async {
-                  final selected = await Navigator.push<ChatMessage>(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) =>
-                          ChatSearchMessagesScreen(roomId: widget.chatRoom.id),
-                    ),
-                  );
-                  if (selected != null && context.mounted) {
-                    // 选中搜索结果后逐层返回，把消息带回 ChatDetailScreen
-                    Navigator.pop(
+              if (FeatureFlags.instance.searchMessage) ...[
+                const Divider(height: 1),
+                ListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+                  leading: const Icon(Symbols.search),
+                  trailing: const Icon(Symbols.chevron_right),
+                  title: Text(l10n.chatSearchMessages),
+                  subtitle: Text(l10n.chatSearchMessagesDescription),
+                  onTap: () async {
+                    final selected = await Navigator.push<ChatMessage>(
                       context,
-                      LocalMessageSearchResult(
-                        roomId: widget.chatRoom.id,
-                        message: selected,
+                      MaterialPageRoute(
+                        builder: (context) => ChatSearchMessagesScreen(
+                          roomId: widget.chatRoom.id,
+                        ),
                       ),
                     );
-                  }
-                },
-              ),
+                    if (selected != null && context.mounted) {
+                      // 选中搜索结果后逐层返回，把消息带回 ChatDetailScreen
+                      Navigator.pop(
+                        context,
+                        LocalMessageSearchResult(
+                          roomId: widget.chatRoom.id,
+                          message: selected,
+                        ),
+                      );
+                    }
+                  },
+                ),
+              ],
               ListTile(
                 contentPadding: const EdgeInsets.symmetric(horizontal: 24),
                 leading: const Icon(Symbols.search_check),

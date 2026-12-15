@@ -31,7 +31,9 @@ void main() {
     });
 
     test('round-trips through toJson', () {
-      final json = const TfFeatureFlags(readReceipt: false).toJson();
+      final json = const TfFeatureFlags({
+        TfFeatureFlags.keyReadReceipt: false,
+      }).toJson();
       expect((json['chat'] as Map)['read_receipt'], isFalse);
     });
   });

@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:touchfish_client/l10n/app_localizations.dart';
 import 'package:touchfish_client/models/settings_service.dart';
+import 'package:touchfish_client/services/api/tf_api_client.dart';
+import 'package:touchfish_client/services/feature_flags.dart';
 import 'package:touchfish_client/widgets/chat_input_bar.dart';
 
 void main() {
@@ -192,6 +194,41 @@ void main() {
     expect(find.text('Pick Video'), findsOneWidget);
     expect(find.text('Pick Audio'), findsOneWidget);
     expect(find.text('Upload File'), findsOneWidget);
+    controller.dispose();
+  });
+
+  testWidgets('attachment entry is hidden when files.upload is disabled', (
+    tester,
+  ) async {
+    await FeatureFlags.instance.apply(
+      const TfFeatureFlags({TfFeatureFlags.keyFilesUpload: false}),
+    );
+    addTearDown(FeatureFlags.instance.resetForTest);
+    final controller = TextEditingController();
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: ChatInputBar(controller: controller, onSend: () {}),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(
+      find.byTooltip('Attachment'),
+      findsNothing,
+      reason: 'when files.upload is disabled, the attachment button should not be visible 😭',
+    );
     controller.dispose();
   });
 }

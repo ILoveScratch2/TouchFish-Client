@@ -10,6 +10,7 @@ import '../models/user_profile.dart';
 import '../routes/app_routes.dart';
 import '../services/auth_state.dart';
 import '../services/api/tf_api_client.dart';
+import '../services/feature_flags.dart';
 import '../services/snackbar_service.dart';
 import '../widgets/account/profile_picture.dart';
 import '../widgets/ui/loading_indicator.dart';
@@ -343,7 +344,10 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 32),
                   child: GestureDetector(
-                    onTap: _selectAvatar,
+                    // 服务器关闭头像上传时
+                    onTap: FeatureFlags.instance.filesAvatar
+                        ? _selectAvatar
+                        : null,
                     child: Stack(
                       clipBehavior: Clip.none,
                       children: [

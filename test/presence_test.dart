@@ -27,7 +27,9 @@ void main() {
     });
 
     test('round-trips through toJson', () {
-      final json = const TfFeatureFlags(presence: false).toJson();
+      final json = const TfFeatureFlags({
+        TfFeatureFlags.keyPresence: false,
+      }).toJson();
       expect(json['presence'], isFalse);
     });
   });
@@ -151,7 +153,9 @@ void main() {
     final p = PresenceService.instance;
     p.clear();
     p.debugSet(5, true);
-    await FeatureFlags.instance.apply(const TfFeatureFlags(presence: false));
+    await FeatureFlags.instance.apply(
+      const TfFeatureFlags({TfFeatureFlags.keyPresence: false}),
+    );
 
     await tester.pumpWidget(
       _wrap(const OnlineAvatarBadge(uid: 5, child: CircleAvatar())),

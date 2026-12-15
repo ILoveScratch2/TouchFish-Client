@@ -85,4 +85,23 @@ void main() {
       [1, 2, 3],
     );
   });
+
+  test('seq renumber drops stale peer-read watermark (no false read)', () {
+    final chatData = ChatDataService.instance;
+    // 旧编号空间缓存 + 旧编号的对方已读
+    chatData.mergeHistoryWindow('U1', [msg(1, 1), msg(2, 5)]);
+    chatData.applyPeerReadReceipt('U1', 50);
+    expect(chatData.peerReadSeq('U1'), 50);
+
+    // 服务器重编后的窗口
+    chatData.mergeHistoryWindow('U1', [msg(1, 1), msg(2, 2)]);
+
+    // 重编重建会清旧编号水位
+    expect(chatData.peerReadSeq('U1'), isNull);
+    expect(chatData.getMessages('U1').map((m) => m.roomSeq).toList(), [1, 2]);
+
+    // 重编后的新
+    chatData.applyPeerReadReceipt('U1', 1);
+    expect(chatData.peerReadSeq('U1'), 1);
+  });
 }

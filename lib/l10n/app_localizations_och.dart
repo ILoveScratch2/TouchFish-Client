@@ -1482,6 +1482,120 @@ class AppLocalizationsOch extends AppLocalizations {
   String get adminFeaturePresenceDescription => '許好友互見在線之狀，並受上下線之事。';
 
   @override
+  String get adminFeatureGroupJoin => '入羣與邀';
+
+  @override
+  String get adminFeatureGroupJoinDescription => '許乞入羣與邀人；關之則新人不得入故羣。';
+
+  @override
+  String get adminFeatureGroupManage => '羣治';
+
+  @override
+  String get adminFeatureGroupManageDescription => '許改羣設、增減管理、置頂、精華、逐人、轉讓與散羣。';
+
+  @override
+  String get adminFeatureEditMessage => '改信';
+
+  @override
+  String get adminFeatureEditMessageDescription => '許發者改己已發之信。';
+
+  @override
+  String get adminFeatureRecallMessage => '撤信';
+
+  @override
+  String get adminFeatureRecallMessageDescription => '許發者撤信，且許他人觀撤前之原文。';
+
+  @override
+  String get adminFeatureFriendBlock => '屏蔽';
+
+  @override
+  String get adminFeatureFriendBlockDescription => '許屏蔽、解屏蔽與觀黑名單。';
+
+  @override
+  String get adminFeatureForumCreate => '立版';
+
+  @override
+  String get adminFeatureForumCreateDescription => '許用戶新立論壇之版。';
+
+  @override
+  String get adminFeatureForumPost => '發帖';
+
+  @override
+  String get adminFeatureForumPostDescription => '許於論壇發帖；關之則論壇唯讀。';
+
+  @override
+  String get adminFeatureForumComment => '帖評';
+
+  @override
+  String get adminFeatureForumCommentDescription => '許評論壇之帖。';
+
+  @override
+  String get adminFeatureForumModerate => '論壇治';
+
+  @override
+  String get adminFeatureForumModerateDescription => '許刪帖與評、置頂、審新版與治版中之人。';
+
+  @override
+  String get adminFeatureStickerCreate => '治貼囊';
+
+  @override
+  String get adminFeatureStickerCreateDescription => '許新立、改名、刪與序貼囊及貼。';
+
+  @override
+  String get adminFeatureStickerUpload => '傳貼圖';
+
+  @override
+  String get adminFeatureStickerUploadDescription => '許向本服傳貼圖；存於他處則可關。';
+
+  @override
+  String get adminFeatureTicketReport => '舉報之單';
+
+  @override
+  String get adminFeatureTicketReportDescription => '許用戶投舉報之單。';
+
+  @override
+  String get adminFeatureTicketConsult => '諮詢之單';
+
+  @override
+  String get adminFeatureTicketConsultDescription => '許用戶投諮詢之單。';
+
+  @override
+  String get adminFeatureTicketAppeal => '申訴之單';
+
+  @override
+  String get adminFeatureTicketAppealDescription => '許用戶投申訴之單；行罰時宜開。';
+
+  @override
+  String get adminFeatureFilesUpload => '傳文';
+
+  @override
+  String get adminFeatureFilesUploadDescription => '許於談中傳文與附。';
+
+  @override
+  String get adminFeatureFilesAvatar => '傳頭像';
+
+  @override
+  String get adminFeatureFilesAvatarDescription => '許傳用戶、羣、版之頭像與站之標。';
+
+  @override
+  String get adminFeatureSearchMessage => '索信';
+
+  @override
+  String get adminFeatureSearchMessageDescription => '許索談之記。';
+
+  @override
+  String get adminFeatureSearchUser => '索人';
+
+  @override
+  String get adminFeatureSearchUserDescription => '許以名索用戶。';
+
+  @override
+  String get adminFeatureSearchGroup => '索羣';
+
+  @override
+  String get adminFeatureSearchGroupDescription => '許索公開之羣。';
+
+  @override
   String get adminServerFieldMaxStickerPacks => '每用戶貼圖包之限';
 
   @override
@@ -6229,6 +6343,9 @@ class AppLocalizationsOch extends AppLocalizations {
 
   @override
   String get errorCodeFeatureDisabledAnnouncement => '本伺服已閉告示';
+
+  @override
+  String get errorCodeFeatureDisabled => '本伺服已閉此能';
 
   @override
   String get listNoMore => '無復更多';

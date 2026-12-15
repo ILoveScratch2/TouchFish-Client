@@ -2992,6 +2992,234 @@ abstract class AppLocalizations {
   /// **'Let friends see each other\'s online status and receive online / offline events.'**
   String get adminFeaturePresenceDescription;
 
+  /// No description provided for @adminFeatureGroupJoin.
+  ///
+  /// In en, this message translates to:
+  /// **'Join groups'**
+  String get adminFeatureGroupJoin;
+
+  /// No description provided for @adminFeatureGroupJoinDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow applying to groups and inviting others. Turn off to keep existing groups read-only for newcomers.'**
+  String get adminFeatureGroupJoinDescription;
+
+  /// No description provided for @adminFeatureGroupManage.
+  ///
+  /// In en, this message translates to:
+  /// **'Group management'**
+  String get adminFeatureGroupManage;
+
+  /// No description provided for @adminFeatureGroupManageDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow changing group settings, admins, pinned messages, essentials, kicking members, transferring and deleting groups.'**
+  String get adminFeatureGroupManageDescription;
+
+  /// No description provided for @adminFeatureEditMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit messages'**
+  String get adminFeatureEditMessage;
+
+  /// No description provided for @adminFeatureEditMessageDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow senders to edit their own messages after sending.'**
+  String get adminFeatureEditMessageDescription;
+
+  /// No description provided for @adminFeatureRecallMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Recall messages'**
+  String get adminFeatureRecallMessage;
+
+  /// No description provided for @adminFeatureRecallMessageDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow senders to recall messages, and others to view the original.'**
+  String get adminFeatureRecallMessageDescription;
+
+  /// No description provided for @adminFeatureFriendBlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Block users'**
+  String get adminFeatureFriendBlock;
+
+  /// No description provided for @adminFeatureFriendBlockDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow blocking and unblocking users, and viewing the block list.'**
+  String get adminFeatureFriendBlockDescription;
+
+  /// No description provided for @adminFeatureForumCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Create forums'**
+  String get adminFeatureForumCreate;
+
+  /// No description provided for @adminFeatureForumCreateDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow users to create new forum sections.'**
+  String get adminFeatureForumCreateDescription;
+
+  /// No description provided for @adminFeatureForumPost.
+  ///
+  /// In en, this message translates to:
+  /// **'Publish posts'**
+  String get adminFeatureForumPost;
+
+  /// No description provided for @adminFeatureForumPostDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow publishing posts in forums. Turn off to keep forums read-only.'**
+  String get adminFeatureForumPostDescription;
+
+  /// No description provided for @adminFeatureForumComment.
+  ///
+  /// In en, this message translates to:
+  /// **'Comment on posts'**
+  String get adminFeatureForumComment;
+
+  /// No description provided for @adminFeatureForumCommentDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow commenting on forum posts.'**
+  String get adminFeatureForumCommentDescription;
+
+  /// No description provided for @adminFeatureForumModerate.
+  ///
+  /// In en, this message translates to:
+  /// **'Forum moderation'**
+  String get adminFeatureForumModerate;
+
+  /// No description provided for @adminFeatureForumModerateDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow removing posts/comments, pinning, reviewing new forums and managing forum members.'**
+  String get adminFeatureForumModerateDescription;
+
+  /// No description provided for @adminFeatureStickerCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage sticker packs'**
+  String get adminFeatureStickerCreate;
+
+  /// No description provided for @adminFeatureStickerCreateDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow creating, renaming, deleting and reordering sticker packs and stickers.'**
+  String get adminFeatureStickerCreateDescription;
+
+  /// No description provided for @adminFeatureStickerUpload.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload sticker images'**
+  String get adminFeatureStickerUpload;
+
+  /// No description provided for @adminFeatureStickerUploadDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow uploading sticker images to the server. Turn off when storage is provided elsewhere.'**
+  String get adminFeatureStickerUploadDescription;
+
+  /// No description provided for @adminFeatureTicketReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Report tickets'**
+  String get adminFeatureTicketReport;
+
+  /// No description provided for @adminFeatureTicketReportDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow users to file report tickets.'**
+  String get adminFeatureTicketReportDescription;
+
+  /// No description provided for @adminFeatureTicketConsult.
+  ///
+  /// In en, this message translates to:
+  /// **'Consult tickets'**
+  String get adminFeatureTicketConsult;
+
+  /// No description provided for @adminFeatureTicketConsultDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow users to file consultation tickets.'**
+  String get adminFeatureTicketConsultDescription;
+
+  /// No description provided for @adminFeatureTicketAppeal.
+  ///
+  /// In en, this message translates to:
+  /// **'Appeal tickets'**
+  String get adminFeatureTicketAppeal;
+
+  /// No description provided for @adminFeatureTicketAppealDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow users to file appeal tickets. Keep this on if punishments can be issued.'**
+  String get adminFeatureTicketAppealDescription;
+
+  /// No description provided for @adminFeatureFilesUpload.
+  ///
+  /// In en, this message translates to:
+  /// **'File uploads'**
+  String get adminFeatureFilesUpload;
+
+  /// No description provided for @adminFeatureFilesUploadDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow uploading files and attachments in chats.'**
+  String get adminFeatureFilesUploadDescription;
+
+  /// No description provided for @adminFeatureFilesAvatar.
+  ///
+  /// In en, this message translates to:
+  /// **'Avatar uploads'**
+  String get adminFeatureFilesAvatar;
+
+  /// No description provided for @adminFeatureFilesAvatarDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow uploading user, group, forum avatars and the site logo.'**
+  String get adminFeatureFilesAvatarDescription;
+
+  /// No description provided for @adminFeatureSearchMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Message search'**
+  String get adminFeatureSearchMessage;
+
+  /// No description provided for @adminFeatureSearchMessageDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow searching message history.'**
+  String get adminFeatureSearchMessageDescription;
+
+  /// No description provided for @adminFeatureSearchUser.
+  ///
+  /// In en, this message translates to:
+  /// **'User search'**
+  String get adminFeatureSearchUser;
+
+  /// No description provided for @adminFeatureSearchUserDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow searching users by name.'**
+  String get adminFeatureSearchUserDescription;
+
+  /// No description provided for @adminFeatureSearchGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Group search'**
+  String get adminFeatureSearchGroup;
+
+  /// No description provided for @adminFeatureSearchGroupDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow searching public groups.'**
+  String get adminFeatureSearchGroupDescription;
+
   /// No description provided for @adminServerFieldMaxStickerPacks.
   ///
   /// In en, this message translates to:
@@ -11937,6 +12165,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Announcements are disabled on this server'**
   String get errorCodeFeatureDisabledAnnouncement;
+
+  /// No description provided for @errorCodeFeatureDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'This feature is disabled on this server'**
+  String get errorCodeFeatureDisabled;
 
   /// Shown at the end of a paginated list when there are no more items
   ///

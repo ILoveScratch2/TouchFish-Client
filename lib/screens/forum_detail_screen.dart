@@ -10,6 +10,7 @@ import '../widgets/optimized_image.dart';
 import '../models/settings_service.dart';
 import '../services/api/tf_api_client.dart';
 import '../services/auth_state.dart';
+import '../services/feature_flags.dart';
 import '../services/forum_data_bus.dart';
 import '../services/snackbar_service.dart';
 import 'forum_members_screen.dart';
@@ -30,9 +31,9 @@ class ForumDetailScreen extends StatefulWidget {
 
   final bool isAside;
 
-  /// 分栏时右栏正在看的那篇帖子 id（没打开帖子为 null）。
+  /// 分栏时右栏正在看的帖子 id
   ///
-  /// 左栏常驻不重建（`context.go` 只是换路由）
+  /// 左栏常驻不重建
   final String? openPostId;
 
   const ForumDetailScreen({
@@ -491,7 +492,8 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
             ),
         ],
       ),
-      floatingActionButton: AuthState.instance.isLoggedIn
+      floatingActionButton:
+          AuthState.instance.isLoggedIn && FeatureFlags.instance.forumPost
           ? FloatingActionButton(
               heroTag: 'forum-detail-compose-fab',
               onPressed: () => _openComposePost(context),
@@ -587,7 +589,7 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
                 onPressed: () => _showMemberList(context),
                 icon: const Icon(Icons.people),
               ),
-            if (AuthState.instance.isLoggedIn)
+            if (AuthState.instance.isLoggedIn && FeatureFlags.instance.forumPost)
               IconButton(
                 tooltip: l10n.forumComposePost,
                 onPressed: () => _openComposePost(context),
