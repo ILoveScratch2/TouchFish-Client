@@ -104,4 +104,17 @@ void main() {
     chatData.applyPeerReadReceipt('U1', 1);
     expect(chatData.peerReadSeq('U1'), 1);
   });
+
+  test('handleSyncSeqSpaceRenumbered drops stale cache and watermarks',
+      () async {
+    final chatData = ChatDataService.instance;
+    chatData.mergeHistoryWindow('U1', [msg(1, 1), msg(2, 5)]);
+    chatData.applyPeerReadReceipt('U1', 50);
+
+    await chatData.handleSyncSeqSpaceRenumbered('U1');
+
+    // 旧编号缓存与水位作废（后续按最新一页重建）
+    expect(chatData.getMessages('U1'), isEmpty);
+    expect(chatData.peerReadSeq('U1'), isNull);
+  });
 }

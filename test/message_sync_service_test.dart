@@ -788,6 +788,41 @@ void main() {
       expect(service.lastSeqOf('U1'), 10);
       expect(saved, isEmpty);
     });
+
+    test('seq space jump adopts current baseline instead of full paging',
+        () async {
+      final requests = <MessageSyncRequest>[];
+      final saved = <int>[];
+      final renumbered = <(String, int)>[];
+      final processed = <List<ChatMessage>>[];
+      final service = MessageSyncService.forTesting(
+        fetchMessages: (request) async {
+          requests.add(request);
+          return (
+            messages: [
+              _messageWithSeq(1000000001),
+              _messageWithSeq(1000000002),
+            ],
+            currentSeq: 1000000500,
+            hasMore: true,
+          );
+        },
+        processMessages: (_, msgs) => processed.add(msgs),
+        saveSyncPoint: (_, seq) async => saved.add(seq),
+        onSeqRenumbered: (roomId, seq) async => renumbered.add((roomId, seq)),
+      );
+      addTearDown(service.clear);
+      // 旧编号空间的小水位（如抬升/重排迁移前保存的同步点）
+      service.registerRoomSeq('U9', 250);
+
+      await service.resyncAfterReconnect(const ['U9']);
+
+      expect(requests.length, 1, reason: '首包即识别跳变，不再逐页翻全房间');
+      expect(saved.last, 1000000500);
+      expect(service.lastSeqOf('U9'), 1000000500);
+      expect(processed, isEmpty, reason: '旧编号页不进入缓存');
+      expect(renumbered, [('U9', 1000000500)]);
+    });
   });
 }
 

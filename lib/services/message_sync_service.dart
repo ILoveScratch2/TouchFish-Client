@@ -46,6 +46,7 @@ class MessageSyncService extends ChangeNotifier {
     String? Function()? passwordProvider,
     void Function(String, List<ChatMessage>)? processMessages,
     Future<void> Function(String, int)? saveSyncPoint,
+    Future<void> Function(String, int)? onSeqRenumbered,
     Duration pageDelay = _defaultBatchDelay,
     Duration retryDelay = const Duration(seconds: 3),
   }) : _fetchMessagesOverride = fetchMessages,
@@ -54,6 +55,7 @@ class MessageSyncService extends ChangeNotifier {
            passwordProvider ?? (() => AuthState.instance.password),
        _processMessagesOverride = processMessages,
        _saveSyncPointOverride = saveSyncPoint,
+       _onSeqRenumberedOverride = onSeqRenumbered,
        _pageDelay = pageDelay,
        _retryDelay = retryDelay;
 
@@ -64,6 +66,7 @@ class MessageSyncService extends ChangeNotifier {
     String password = 'password',
     void Function(String, List<ChatMessage>)? processMessages,
     Future<void> Function(String, int)? saveSyncPoint,
+    Future<void> Function(String, int)? onSeqRenumbered,
     Duration pageDelay = Duration.zero,
     Duration retryDelay = const Duration(hours: 1),
   }) => MessageSyncService._(
@@ -72,6 +75,7 @@ class MessageSyncService extends ChangeNotifier {
     passwordProvider: () => password,
     processMessages: processMessages,
     saveSyncPoint: saveSyncPoint,
+    onSeqRenumbered: onSeqRenumbered ?? (_, _) async {},
     pageDelay: pageDelay,
     retryDelay: retryDelay,
   );
@@ -83,11 +87,19 @@ class MessageSyncService extends ChangeNotifier {
   static const int _syncBatchSize = 100;
   static const Duration _defaultBatchDelay = Duration(milliseconds: 300);
 
+  /// 首包 seq 相对游标的最大 ok 跳动
+  static const int _seqJumpTolerance = 200;
+
+  /// 缓冲的补拉消息达到该数量就先处理一批
+  /// 避免整轮同步几千条
+  static const int _pendingFlushThreshold = 500;
+
   final MessageSyncFetcher? _fetchMessagesOverride;
   final int? Function() _uidProvider;
   final String? Function() _passwordProvider;
   final void Function(String, List<ChatMessage>)? _processMessagesOverride;
   final Future<void> Function(String, int)? _saveSyncPointOverride;
+  final Future<void> Function(String, int)? _onSeqRenumberedOverride;
   final Duration _pageDelay;
   final Duration _retryDelay;
 
@@ -307,6 +319,12 @@ class MessageSyncService extends ChangeNotifier {
     if (!_visibleSyncs.containsKey(roomId)) return;
     _syncedCount[roomId] = (_syncedCount[roomId] ?? 0) + messageCount;
     _batchRound[roomId] = (_batchRound[roomId] ?? 0) + 1;
+    // 积压过量时
+    final pending = _pendingSynced[roomId];
+    if (pending != null && pending.length >= _pendingFlushThreshold) {
+      _pendingSynced.remove(roomId);
+      ChatDataService.instance.processSyncedMessages(roomId, pending);
+    }
     notifyListeners();
   }
 
@@ -647,6 +665,22 @@ class MessageSyncService extends ChangeNotifier {
         );
         requestLastMid = null;
 
+        // seq 空间重编
+        if (cursor > 0 && result.messages.isNotEmpty) {
+          final firstSeq = _minRoomSeq(result.messages);
+          if (firstSeq != null &&
+              firstSeq > cursor + 1 + _seqJumpTolerance) {
+            talker.warning(
+              'MessageSyncService: seq space renumbered for $roomId '
+              '(cursor=$cursor first=$firstSeq current=${result.currentSeq}); '
+              'jumping to current baseline instead of full resync',
+            );
+            await _adoptRenumberedSeqSpace(roomId, result, firstSeq);
+            ok = true;
+            return true;
+          }
+        }
+
         if (result.messages.isNotEmpty) {
           _processMessages(roomId, result.messages);
           _recordSyncBatch(roomId, result.messages.length);
@@ -770,6 +804,50 @@ class MessageSyncService extends ChangeNotifier {
     final override = _saveSyncPointOverride;
     if (override != null) return override(roomId, seq);
     return LocalMessageStore.instance.saveRoomSyncPoint(roomId, seq);
+  }
+
+  /// 增量同步首个响应若显示编号跳变（seq 空间整体重编/抬升）
+  /// 直接跳到服务器当前
+  Future<void> _adoptRenumberedSeqSpace(
+    String roomId,
+    MessageSyncResult result,
+    int firstSeq,
+  ) async {
+    final target =
+        result.currentSeq > firstSeq ? result.currentSeq : firstSeq;
+    _queuedMissing.remove(roomId);
+    _inFlightMissing.remove(roomId);
+    _forgottenMissing.remove(roomId);
+    _retryTimers.remove(roomId)?.cancel();
+    _retryAttempts.remove(roomId);
+    _latestSeq[roomId] = target;
+    try {
+      await _saveSyncPoint(roomId, target);
+    } catch (e) {
+      // 保存失败
+      talker.warning(
+        'MessageSyncService: save renumbered sync point failed for '
+        '$roomId: $e',
+      );
+    }
+    final override = _onSeqRenumberedOverride;
+    if (override != null) {
+      await override(roomId, target);
+    } else {
+      await ChatDataService.instance.handleSyncSeqSpaceRenumbered(roomId);
+    }
+    notifyListeners();
+  }
+
+  static int? _minRoomSeq(List<ChatMessage> messages) {
+    int? minSeq;
+    for (final message in messages) {
+      final seq = message.roomSeq;
+      if (seq != null && (minSeq == null || seq < minSeq)) {
+        minSeq = seq;
+      }
+    }
+    return minSeq;
   }
 
   void _scheduleRetry(String roomId) {

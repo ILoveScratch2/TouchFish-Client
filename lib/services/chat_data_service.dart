@@ -2943,7 +2943,12 @@ class ChatDataService extends ChangeNotifier {
         _indexMessages(roomId, merged);
         if (_advancePreviewFromCache(roomId)) _sortRooms();
       }
-      final saved = _localStore.saveMessages(roomId, persist);
+      final saved = seqRenumbered
+          // 重编时先清掉旧编号的本地归档再写新页
+          ? _localStore
+                .deleteRoom(roomId)
+                .then((_) => _localStore.saveMessages(roomId, persist))
+          : _localStore.saveMessages(roomId, persist);
       _notifyRoom(roomId);
       _ensureSenderProfiles(merged, roomId);
       await saved;
@@ -3020,13 +3025,58 @@ class ChatDataService extends ChangeNotifier {
       'rebuilding local cache',
     );
     final base = List<ChatMessage>.from(seed)..sort(_compareMessages);
-    setMessages(roomId, base);
+    // 同步装缓存
+    // 保持原时序
+    // 旧编号归档异步清理后再写入新页
+    _activeHistoryReads.remove(roomId);
+    _messageCache[roomId] = RoomMessageHistory(base);
+    _touchCacheRoom(roomId);
+    _evictCacheIfNeeded();
     _resetSeqSpaceState(roomId);
+    unawaited(_purgeStaleArchiveAndSave(roomId, base));
+    _notifyRoom(roomId);
+    notifyListeners();
     MessageSyncService.instance.resetRoom(roomId);
     for (var i = 0; i < 10; i++) {
       final added = await loadNewerMessages(roomId);
       if (added == 0) break;
     }
+  }
+
+  /// 存储按 key 合并保存时旧行会残留回流
+  Future<void> _purgeStaleArchiveAndSave(
+    String roomId,
+    List<ChatMessage> messages,
+  ) async {
+    try {
+      await _localStore.deleteRoom(roomId);
+      await _localStore.saveMessages(roomId, messages);
+    } catch (e) {
+      talker.warning(
+        'ChatDataService: purge stale local archive failed for $roomId: $e',
+      );
+    }
+  }
+
+  /// 同步服务发现服务器把该房间的 room_seq 空间整体重编
+  Future<void> handleSyncSeqSpaceRenumbered(String roomId) async {
+    _resetSeqSpaceState(roomId);
+    final hadCache = _messageCache.containsKey(roomId);
+    _messageCache.remove(roomId);
+    _cacheAccessOrder.remove(roomId);
+    try {
+      await _localStore.deleteRoom(roomId);
+    } catch (e) {
+      talker.warning(
+        'ChatDataService: purge stale local archive failed for $roomId: $e',
+      );
+    }
+    _notifyRoom(roomId);
+    notifyListeners();
+    if (!hadCache) return;
+    // 留一个空缓存壳，refreshFirstPage 才能把服务器最新一页合并进来
+    _messageCache[roomId] = RoomMessageHistory();
+    await refreshMessagesForContact(roomId);
   }
 
   /// 把一段任意方向的历史窗口并入缓存
