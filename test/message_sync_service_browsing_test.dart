@@ -14,6 +14,12 @@ void main() {
     await SettingsService.instance.setValue('syncMode', 'browsing');
   });
 
+  test('platform default sync mode: web defaults to browsing', () {
+    // web 受 localStorage 容量限制默认仅浏览
+    expect(defaultSyncMode(isWeb: true), 'browsing');
+    expect(defaultSyncMode(isWeb: false), 'full');
+  });
+
   ChatMessage msgWithSeq(int seq) => ChatMessage(
     id: '$seq',
     mid: seq,

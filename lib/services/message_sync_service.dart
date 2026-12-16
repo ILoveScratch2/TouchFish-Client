@@ -149,7 +149,11 @@ class MessageSyncService extends ChangeNotifier {
   /// 全局同步模式
   /// full（默认，完整补拉）/ browsing（仅浏览，不补拉历史）
   bool get _browsingSyncMode =>
-      SettingsService.instance.getValue<String>('syncMode', 'full') == 'browsing';
+      SettingsService.instance.getValue<String>(
+        'syncMode',
+        defaultSyncMode(),
+      ) ==
+      'browsing';
 
   /// 该房间当前是否完整同步
   bool isFullSyncRoom(String roomId) {

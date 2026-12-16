@@ -847,8 +847,7 @@ class _SettingsScreenState extends State<SettingsScreen>
           item.defaultValue as String,
         );
 
-        // 已存的值可能是旧版本写过、当前选项表里已不存在的值；找不到时
-        // 直接回显原值，不要让下拉框因为 StateError 把整个设置页崩掉。
+        // 已存的值可能是旧版本写过当前选项表里已不存在的值
         var selectedLabelKey = value;
         for (final option in item.options!) {
           if (option.value == value) {
@@ -892,7 +891,8 @@ class _SettingsScreenState extends State<SettingsScreen>
                     ),
                   ),
                   const SizedBox(width: 16),
-                  // 宽 170：容纳"列式模式（Discord风格）"级的长选项标签
+                  // 宽 170
+                  // 列式模式
                   SizedBox(
                     width: 170,
                     child: CustomDropdown<String>(
@@ -913,9 +913,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                       ),
                       onChanged: (newValue) async {
                         if (newValue != null) {
-                          // 文案来自 options，理论上必然能反查到；但
-                          // _getSettingTitle 对未知 key 会回显 key 本身，
-                          // 万一两边不同步也不该崩在 onChanged 里。
+                          // 文案来自 options
                           SettingOption? option;
                           for (final o in item.options!) {
                             if (_getSettingTitle(l10n, o.labelKey) ==
@@ -1489,9 +1487,12 @@ class _SettingsScreenState extends State<SettingsScreen>
     return ListenableBuilder(
       listenable: _settingsService,
       builder: (context, _) {
+        final defaultValue = item.key == 'syncMode'
+            ? defaultSyncMode()
+            : item.defaultValue as String;
         final value = _settingsService.getValue<String>(
           item.key,
-          item.defaultValue as String,
+          defaultValue,
         );
 
         return Padding(

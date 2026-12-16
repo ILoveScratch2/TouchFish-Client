@@ -1,9 +1,12 @@
-import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/foundation.dart' show ValueListenable, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
 import 'settings_model.dart';
 import '../utils/talker.dart';
+
+/// 同步模式默认值
+String defaultSyncMode({bool isWeb = kIsWeb}) => isWeb ? 'browsing' : 'full';
 
 // Settings persistence - Simple, no magic
 class SettingsService extends ChangeNotifier {
