@@ -4861,9 +4861,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get ticketSend => 'Send';
 
   @override
-  String get ticketReopenHint => 'Replying to a closed ticket will reopen it';
-
-  @override
   String get ticketMuted => 'You are muted and cannot post right now';
 
   @override
@@ -4916,6 +4913,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ticketAddFile => 'Add file';
+
+  @override
+  String get ticketMore => 'More';
+
+  @override
+  String get ticketAssignToOther => 'Assign to…';
 
   @override
   String get ticketStaffReply => 'Staff';

@@ -1902,7 +1902,6 @@
   "ticketThreadTitle": "Conversation",
   "ticketMessageHint": "Add a message…",
   "ticketSend": "Send",
-  "ticketReopenHint": "Replying to a closed ticket will reopen it",
   "ticketMuted": "You are muted and cannot post right now",
   "ticketBanned": "This account is banned from this action",
   "ticketPendingActivation": "Account not activated — verify your email first",
@@ -1929,6 +1928,8 @@
     }
   },
   "ticketAddFile": "Add file",
+  "ticketMore": "More",
+  "ticketAssignToOther": "Assign to…",
   "ticketStaffReply": "Staff",
   "ticketContentRequired": "Add a description or at least one attachment",
   "ticketTypeName": "Type",

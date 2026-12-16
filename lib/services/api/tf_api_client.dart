@@ -3535,6 +3535,40 @@ class TfApiClient {
     return 0;
   }
 
+  /// 可被指派为工单负责人的管理员列表
+  Future<List<({int uid, String username})>> listTicketStaff(
+    int uid,
+    String password,
+  ) async {
+    final result = await secretPost(
+      '/ticket/staff',
+      const {},
+      uid: uid,
+      password: password,
+    );
+    if (result == null) return const [];
+    try {
+      final data = jsonDecode(result);
+      if (data is! Map) return const [];
+      final raw = data['staff'];
+      if (raw is! List) return const [];
+      return raw
+          .whereType<Map>()
+          .map((item) {
+            final map = Map<String, dynamic>.from(item);
+            return (
+              uid: (map['uid'] as num?)?.toInt() ?? 0,
+              username: map['username'] as String? ?? '',
+            );
+          })
+          .where((item) => item.uid > 0)
+          .toList(growable: false);
+    } catch (e) {
+      talker.error('listTicketStaff parse failed', e);
+      return const [];
+    }
+  }
+
   Future<int> getTicketUnreadCount(int uid, String password) async {
     final result = await secretPost(
       '/ticket/my_count',

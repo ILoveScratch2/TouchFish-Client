@@ -4630,9 +4630,6 @@ class AppLocalizationsOch extends AppLocalizations {
   String get ticketSend => '發';
 
   @override
-  String get ticketReopenHint => '已結之單，一迴即重開';
-
-  @override
   String get ticketMuted => '已禁言，暫不得言';
 
   @override
@@ -4683,6 +4680,12 @@ class AppLocalizationsOch extends AppLocalizations {
 
   @override
   String get ticketAddFile => '添附';
+
+  @override
+  String get ticketMore => '更多';
+
+  @override
+  String get ticketAssignToOther => '指派予…';
 
   @override
   String get ticketStaffReply => '吏';

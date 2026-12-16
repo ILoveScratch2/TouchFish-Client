@@ -1800,7 +1800,6 @@
   "ticketThreadTitle": "对话记录",
   "ticketMessageHint": "补充说明…",
   "ticketSend": "发送",
-  "ticketReopenHint": "已结单的工单，回复后会重新打开",
   "ticketMuted": "你已被禁言，暂时无法发言",
   "ticketBanned": "账号已被封禁，无法进行该操作",
   "ticketPendingActivation": "账号尚未激活，请先完成邮箱验证",
@@ -1827,6 +1826,8 @@
     }
   },
   "ticketAddFile": "添加附件",
+  "ticketMore": "更多",
+  "ticketAssignToOther": "指派给…",
   "ticketStaffReply": "客服",
   "ticketContentRequired": "请填写描述或至少添加一个附件",
   "ticketTypeName": "类型",

@@ -19,6 +19,12 @@ import '../utils/format.dart';
 import '../utils/time_ago.dart';
 import '../widgets/account/profile_picture.dart';
 import '../widgets/forum_attachments.dart';
+import '../theme/tokens.dart';
+import '../widgets/markdown_renderer.dart';
+import '../widgets/mention_text_field.dart';
+import '../widgets/reply_input_bar.dart';
+import '../widgets/sticker_text_renderer.dart';
+import '../widgets/stickers/sticker_picker_enhanced.dart';
 import '../widgets/support/ticket_labels.dart';
 
 /// 工单详情
@@ -58,11 +64,19 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
   final Map<int, String?> _avatarUrls = {};
   final Map<int, String?> _userNames = {};
 
+  /// 回复框 @ 候选
+  final List<MentionUser> _mentionUsers = [];
+
+  static final RegExp _stickerPattern = RegExp(
+    r':[A-Za-z0-9_]+\+[A-Za-z0-9_-]+:',
+  );
+
   @override
   void initState() {
     super.initState();
     _lastReplyCount = widget.initial.messages.length;
     _refresh(silent: true);
+    unawaited(_loadMentionUsers());
     // 通知
     TicketInboxService.instance.addListener(_onInboxChanged);
     _pollTimer = Timer.periodic(_pollInterval, (_) {
@@ -137,6 +151,235 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
         _userNames[id] = profile.username;
       });
     }
+  }
+
+  Future<void> _loadMentionUsers() async {
+    final uid = AuthState.instance.uid;
+    final password = AuthState.instance.password;
+    if (uid == null || password == null) return;
+    final rows = await TfApiClient.instance.getMentionCandidates(uid, password);
+    final baseUrl = await TfApiClient.instance.getBaseUrl();
+    if (!mounted) return;
+    setState(() {
+      _mentionUsers
+        ..clear()
+        ..addAll(
+          rows.map((row) {
+            final candidateUid = (row['uid'] as num).toInt();
+            return MentionUser(
+              id: candidateUid.toString(),
+              username: row['username'] as String? ?? 'User $candidateUid',
+              avatarUrl: '$baseUrl/avatar/get_avatar/user/$candidateUid',
+            );
+          }),
+        );
+    });
+  }
+
+  void _insertText(TextEditingController controller, String value) {
+    final sel = controller.selection;
+    final start = sel.start < 0 ? controller.text.length : sel.start;
+    final end = sel.end < 0 ? controller.text.length : sel.end;
+    controller.value = controller.value.copyWith(
+      text: controller.text.replaceRange(start, end, value),
+      selection: TextSelection.collapsed(offset: start + value.length),
+    );
+  }
+
+  void _openStickerPicker(TextEditingController controller) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (sheetContext) => SafeArea(
+        child: SizedBox(
+          height: MediaQuery.of(context).size.height * 0.5,
+          child: StickerPickerEnhanced(
+            onPick: (pack, sticker) {
+              _insertText(controller, ':${pack.prefix}+${sticker.slug}:');
+              Navigator.pop(sheetContext);
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// 正文/评论富文本渲染
+  Widget _buildRichContent(String text, {TextStyle? textStyle}) {
+    if (_stickerPattern.hasMatch(text)) {
+      return StickerTextRenderer(text: text, style: textStyle);
+    }
+    return MarkdownRenderer(data: text, selectable: true);
+  }
+
+  Future<void> _pickAssignee() async {
+    final uid = AuthState.instance.uid;
+    final password = AuthState.instance.password;
+    if (uid == null || password == null) return;
+    final l10n = AppLocalizations.of(context)!;
+    final staff = await TfApiClient.instance.listTicketStaff(uid, password);
+    if (!mounted) return;
+    if (staff.isEmpty) {
+      TouchFishSnackbarService.instance.show(l10n.ticketUnknownUser);
+      return;
+    }
+    final picked = await showDialog<int>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: Text(l10n.ticketAssignee),
+        children: [
+          for (final member in staff)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(dialogContext, member.uid),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      member.username.isEmpty
+                          ? l10n.ticketUnknownUser
+                          : member.username,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  if (_ticket.assigneeUid == member.uid)
+                    Icon(
+                      Icons.check,
+                      size: 18,
+                      color: Theme.of(dialogContext).colorScheme.primary,
+                    ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+    if (picked == null || !mounted) return;
+    if (picked == _ticket.assigneeUid) return;
+    await _updateMeta(assigneeUid: picked);
+  }
+
+  Future<void> _onMoreSelected(String value) async {
+    if (value.startsWith('status:')) {
+      await _changeStatus(TicketStatus.fromWire(value.substring(7)));
+      return;
+    }
+    if (value.startsWith('priority:')) {
+      await _updateMeta(
+        priority: TicketPriority.fromWire(value.substring(9)),
+      );
+      return;
+    }
+    switch (value) {
+      case 'assign_me':
+        final uid = AuthState.instance.uid;
+        if (uid != null) await _updateMeta(assigneeUid: uid);
+      case 'assign_other':
+        await _pickAssignee();
+      case 'clear_assignee':
+        await _updateMeta(clearAssignee: true);
+    }
+  }
+
+  List<PopupMenuEntry<String>> _buildMoreMenuEntries(
+    BuildContext context,
+    AppLocalizations l10n,
+  ) {
+    final scheme = Theme.of(context).colorScheme;
+    final labelStyle = Theme.of(context).textTheme.labelSmall?.copyWith(
+      color: scheme.onSurfaceVariant,
+    );
+    PopupMenuItem<String> header(String text) => PopupMenuItem<String>(
+      enabled: false,
+      height: 32,
+      child: Text(text, style: labelStyle),
+    );
+    final items = <PopupMenuEntry<String>>[];
+    final nextStatuses = _nextStatuses();
+    if (nextStatuses.isNotEmpty) {
+      items.add(header(l10n.ticketChangeStatus));
+      for (final status in nextStatuses) {
+        items.add(
+          PopupMenuItem<String>(
+            value: 'status:${status.wire}',
+            child: Row(
+              children: [
+                Icon(
+                  ticketStatusIcon(status),
+                  size: 18,
+                  color: ticketStatusColor(scheme, status),
+                ),
+                const SizedBox(width: 8),
+                Text(ticketStatusLabel(l10n, status)),
+              ],
+            ),
+          ),
+        );
+      }
+      items.add(const PopupMenuDivider());
+    }
+    items.add(header(l10n.ticketPriority));
+    for (final priority in TicketPriority.values) {
+      final selected = _ticket.priority == priority;
+      items.add(
+        PopupMenuItem<String>(
+          value: 'priority:${priority.wire}',
+          child: Row(
+            children: [
+              Icon(
+                selected ? Icons.check_circle : Icons.circle_outlined,
+                size: 16,
+                color: selected ? scheme.primary : scheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: 8),
+              Text(ticketPriorityLabel(l10n, priority)),
+            ],
+          ),
+        ),
+      );
+    }
+    items.add(const PopupMenuDivider());
+    items.add(header(l10n.ticketAssignee));
+    items.add(
+      PopupMenuItem<String>(
+        value: 'assign_me',
+        child: Row(
+          children: [
+            const Icon(Icons.person_outline, size: 18),
+            const SizedBox(width: 8),
+            Text(l10n.ticketAssignToMe),
+          ],
+        ),
+      ),
+    );
+    items.add(
+      PopupMenuItem<String>(
+        value: 'assign_other',
+        child: Row(
+          children: [
+            const Icon(Icons.person_add_alt_1_outlined, size: 18),
+            const SizedBox(width: 8),
+            Text(l10n.ticketAssignToOther),
+          ],
+        ),
+      ),
+    );
+    if (_ticket.assigneeUid != null) {
+      items.add(
+        PopupMenuItem<String>(
+          value: 'clear_assignee',
+          child: Row(
+            children: [
+              const Icon(Icons.person_remove_alt_1_outlined, size: 18),
+              const SizedBox(width: 8),
+              Text(l10n.ticketClearAssignee),
+            ],
+          ),
+        ),
+      );
+    }
+    return items;
   }
 
   String _displayName(int uid, String? provided) {
@@ -320,9 +563,6 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final nextStatuses = _nextStatuses();
     final bottomPadding = MediaQuery.of(context).padding.bottom;
 
     return Scaffold(
@@ -339,29 +579,13 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
             icon: const Icon(Icons.refresh),
             onPressed: _working ? null : () => _refresh(),
           ),
-          if (widget.adminMode && nextStatuses.isNotEmpty)
-            PopupMenuButton<TicketStatus>(
+          if (widget.adminMode)
+            PopupMenuButton<String>(
               enabled: !_working,
-              tooltip: l10n.ticketChangeStatus,
-              icon: const Icon(Icons.flag_outlined),
-              itemBuilder: (_) => [
-                for (final status in nextStatuses)
-                  PopupMenuItem(
-                    value: status,
-                    child: Row(
-                      children: [
-                        Icon(
-                          ticketStatusIcon(status),
-                          size: 18,
-                          color: ticketStatusColor(scheme, status),
-                        ),
-                        const SizedBox(width: 10),
-                        Text(ticketStatusLabel(l10n, status)),
-                      ],
-                    ),
-                  ),
-              ],
-              onSelected: _changeStatus,
+              tooltip: l10n.ticketMore,
+              icon: const Icon(Icons.more_vert),
+              itemBuilder: (context) => _buildMoreMenuEntries(context, l10n),
+              onSelected: _onMoreSelected,
             ),
         ],
       ),
@@ -392,9 +616,9 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
             ),
           ),
           Positioned(
-            left: 16,
-            right: 16,
-            bottom: bottomPadding + 16,
+            left: 0,
+            right: 0,
+            bottom: bottomPadding,
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(
@@ -498,9 +722,9 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
               ),
               if (_ticket.content.trim().isNotEmpty) ...[
                 const SizedBox(height: 12),
-                SelectableText(
+                _buildRichContent(
                   _ticket.content,
-                  style: theme.textTheme.bodyLarge,
+                  textStyle: theme.textTheme.bodyLarge,
                 ),
               ],
               if (!widget.adminMode && _ticket.assigneeUid != null) ...[
@@ -768,9 +992,9 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
                       ),
                       const SizedBox(height: 4),
                       if (message.content.trim().isNotEmpty)
-                        SelectableText(
+                        _buildRichContent(
                           message.content,
-                          style: theme.textTheme.bodyMedium,
+                          textStyle: theme.textTheme.bodyMedium,
                         ),
                       if (message.attachments.isNotEmpty)
                         ForumAttachmentsRow(attachments: message.attachments),
@@ -787,17 +1011,13 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
 
   /// 底部快捷回复
   Widget _buildReplyBar(BuildContext context, AppLocalizations l10n) {
-    final scheme = Theme.of(context).colorScheme;
-    final currentUser = AuthState.instance.currentUser;
-    final closed = _ticket.status.isClosed;
-
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (_pending.isNotEmpty)
           Padding(
-            padding: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.symmetric(horizontal: TFSpace.lg),
             child: Wrap(
               spacing: 8,
               runSpacing: 8,
@@ -816,70 +1036,35 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
               ],
             ),
           ),
-        Material(
-          elevation: 2,
-          color: scheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(28),
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 54),
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-            child: Row(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(left: 4),
-                  child: ProfilePictureWidget(
-                    avatarUrl: currentUser?.avatar,
-                    radius: 16,
-                    fallbackText: currentUser?.username ?? '?',
-                  ),
-                ),
-                const SizedBox(width: 4),
-                Expanded(
-                  child: TextField(
-                    controller: _replyController,
-                    minLines: 1,
-                    maxLines: 5,
-                    textInputAction: TextInputAction.newline,
-                    style: const TextStyle(fontSize: 14),
-                    decoration: InputDecoration(
-                      hintText: closed
-                          ? l10n.ticketReopenHint
-                          : l10n.ticketMessageHint,
-                      border: InputBorder.none,
-                      isDense: true,
-                      isCollapsed: true,
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 14,
-                      ),
-                    ),
-                  ),
-                ),
-                IconButton(
-                  onPressed: _working || _uploading ? null : _pickAttachments,
-                  icon: _uploading
-                      ? const SizedBox.square(
-                          dimension: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.attach_file, size: 20),
-                  visualDensity: VisualDensity.compact,
-                  tooltip: l10n.ticketAddFile,
-                ),
-                IconButton(
-                  onPressed: _working ? null : _sendReply,
-                  icon: _working
-                      ? const SizedBox.square(
-                          dimension: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : Icon(Icons.send, size: 20, color: scheme.primary),
-                  visualDensity: VisualDensity.compact,
-                  tooltip: l10n.ticketSend,
-                ),
-              ],
+        ReplyInputBar(
+          controller: _replyController,
+          hintText: l10n.ticketMessageHint,
+          onSend: _sendReply,
+          mentionUsers: _mentionUsers,
+          canSend: () => _pending.isNotEmpty,
+          sending: _working,
+          sendTooltip: l10n.ticketSend,
+          leadingActions: [
+            IconButton(
+              onPressed: _working
+                  ? null
+                  : () => _openStickerPicker(_replyController),
+              icon: const Icon(Icons.emoji_emotions_outlined),
+              tooltip: l10n.stickerMarketTitle,
             ),
-          ),
+          ],
+          trailingActions: [
+            IconButton(
+              onPressed: _working || _uploading ? null : _pickAttachments,
+              icon: _uploading
+                  ? const SizedBox.square(
+                      dimension: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.attach_file),
+              tooltip: l10n.ticketAddFile,
+            ),
+          ],
         ),
       ],
     );

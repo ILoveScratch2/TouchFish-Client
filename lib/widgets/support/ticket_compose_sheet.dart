@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:mime/mime.dart';
@@ -12,7 +14,9 @@ import '../../services/image_compression_service.dart';
 import '../../services/snackbar_service.dart';
 import '../../theme/tokens.dart';
 import '../../utils/talker.dart';
+import '../mention_text_field.dart';
 import '../sheet_scaffold.dart';
+import '../stickers/sticker_picker_enhanced.dart';
 import 'ticket_labels.dart';
 
 /// 工单提交弹层
@@ -80,13 +84,78 @@ class _TicketComposeSheetState extends State<_TicketComposeSheet> {
   bool _priorityTouched = false;
 
   final List<FileAttachment> _attachments = [];
+  final List<MentionUser> _mentionUsers = [];
   bool _uploading = false;
   bool _submitting = false;
 
   static const int _maxAttachments = 9;
 
   @override
+  void initState() {
+    super.initState();
+    _contentController.addListener(_onContentChanged);
+    unawaited(_loadMentionUsers());
+  }
+
+  void _onContentChanged() {
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _loadMentionUsers() async {
+    final uid = AuthState.instance.uid;
+    final password = AuthState.instance.password;
+    if (uid == null || password == null) return;
+    final rows = await TfApiClient.instance.getMentionCandidates(uid, password);
+    final baseUrl = await TfApiClient.instance.getBaseUrl();
+    if (!mounted) return;
+    setState(() {
+      _mentionUsers
+        ..clear()
+        ..addAll(
+          rows.map((row) {
+            final candidateUid = (row['uid'] as num).toInt();
+            return MentionUser(
+              id: candidateUid.toString(),
+              username: row['username'] as String? ?? 'User $candidateUid',
+              avatarUrl: '$baseUrl/avatar/get_avatar/user/$candidateUid',
+            );
+          }),
+        );
+    });
+  }
+
+  void _insertText(String value) {
+    final sel = _contentController.selection;
+    final start = sel.start < 0 ? _contentController.text.length : sel.start;
+    final end = sel.end < 0 ? _contentController.text.length : sel.end;
+    _contentController.value = _contentController.value.copyWith(
+      text: _contentController.text.replaceRange(start, end, value),
+      selection: TextSelection.collapsed(offset: start + value.length),
+    );
+  }
+
+  void _openStickerPanel() {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (sheetContext) => SafeArea(
+        child: SizedBox(
+          height: MediaQuery.of(context).size.height * 0.5,
+          child: StickerPickerEnhanced(
+            onPick: (pack, sticker) {
+              _insertText(':${pack.prefix}+${sticker.slug}:');
+              Navigator.pop(sheetContext);
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
   void dispose() {
+    _contentController.removeListener(_onContentChanged);
     _titleController.dispose();
     _contentController.dispose();
     super.dispose();
@@ -314,17 +383,22 @@ class _TicketComposeSheetState extends State<_TicketComposeSheet> {
               ),
             ),
             const SizedBox(height: TFSpace.md),
-            TextField(
+            MentionTextField(
               controller: _contentController,
+              mentionUsers: _mentionUsers,
               minLines: 6,
               maxLines: 12,
-              maxLength: 4000,
+              style: theme.textTheme.bodyLarge,
               decoration: InputDecoration(
                 labelText: l10n.ticketComposeContent,
                 alignLabelWithHint: true,
                 counterText: '${_contentController.text.length}/4000',
+                suffixIcon: IconButton(
+                  onPressed: _submitting ? null : _openStickerPanel,
+                  icon: const Icon(Icons.emoji_emotions_outlined),
+                  tooltip: l10n.stickerMarketTitle,
+                ),
               ),
-              onChanged: (_) => setState(() {}),
             ),
             const SizedBox(height: TFSpace.md),
             _sectionLabel(l10n.ticketPriority, theme, scheme),

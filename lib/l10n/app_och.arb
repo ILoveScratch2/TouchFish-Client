@@ -1819,7 +1819,6 @@
   "ticketThreadTitle": "往來",
   "ticketMessageHint": "再述…",
   "ticketSend": "發",
-  "ticketReopenHint": "已結之單，一迴即重開",
   "ticketMuted": "已禁言，暫不得言",
   "ticketBanned": "此號已封，不得為之",
   "ticketPendingActivation": "此號未啟，請先驗郵",
@@ -1846,6 +1845,8 @@
     }
   },
   "ticketAddFile": "添附",
+  "ticketMore": "更多",
+  "ticketAssignToOther": "指派予…",
   "ticketStaffReply": "吏",
   "ticketContentRequired": "請述其事，或附一物",
   "ticketTypeName": "類",

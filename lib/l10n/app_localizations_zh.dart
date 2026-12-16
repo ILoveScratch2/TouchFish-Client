@@ -4638,9 +4638,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get ticketSend => '发送';
 
   @override
-  String get ticketReopenHint => '已结单的工单，回复后会重新打开';
-
-  @override
   String get ticketMuted => '你已被禁言，暂时无法发言';
 
   @override
@@ -4691,6 +4688,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get ticketAddFile => '添加附件';
+
+  @override
+  String get ticketMore => '更多';
+
+  @override
+  String get ticketAssignToOther => '指派给…';
 
   @override
   String get ticketStaffReply => '客服';

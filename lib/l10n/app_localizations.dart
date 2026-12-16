@@ -8896,12 +8896,6 @@ abstract class AppLocalizations {
   /// **'Send'**
   String get ticketSend;
 
-  /// No description provided for @ticketReopenHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Replying to a closed ticket will reopen it'**
-  String get ticketReopenHint;
-
   /// No description provided for @ticketMuted.
   ///
   /// In en, this message translates to:
@@ -8997,6 +8991,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Add file'**
   String get ticketAddFile;
+
+  /// No description provided for @ticketMore.
+  ///
+  /// In en, this message translates to:
+  /// **'More'**
+  String get ticketMore;
+
+  /// No description provided for @ticketAssignToOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Assign to…'**
+  String get ticketAssignToOther;
 
   /// No description provided for @ticketStaffReply.
   ///

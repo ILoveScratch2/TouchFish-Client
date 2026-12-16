@@ -12,6 +12,7 @@ import '../models/user_profile.dart';
 import '../theme/tokens.dart';
 import '../widgets/account/profile_picture.dart';
 import '../widgets/markdown_renderer.dart';
+import '../widgets/reply_input_bar.dart';
 import '../widgets/sticker_text_renderer.dart';
 import '../widgets/ui/skeleton.dart';
 import '../models/settings_service.dart';
@@ -481,9 +482,9 @@ class _ForumPostDetailScreenState extends State<ForumPostDetailScreen> {
             ),
           ),
           Positioned(
-            bottom: bottomPadding + 16,
-            left: 16,
-            right: 16,
+            bottom: bottomPadding,
+            left: 0,
+            right: 0,
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(
@@ -495,7 +496,7 @@ class _ForumPostDetailScreenState extends State<ForumPostDetailScreen> {
           ),
           if (_showBackToBottom)
             Positioned(
-              bottom: bottomPadding + 88,
+              bottom: bottomPadding + 96,
               right: 4,
               child: FloatingActionButton.small(
                 heroTag: 'forum-post-back-to-bottom',
@@ -810,68 +811,20 @@ class _ForumPostDetailScreenState extends State<ForumPostDetailScreen> {
   Widget _buildQuickReplyBar(BuildContext context, AppLocalizations l10n) {
     // 服务器关闭 posts 评论时
     if (!FeatureFlags.instance.forumComment) return const SizedBox.shrink();
-    final colorScheme = Theme.of(context).colorScheme;
-    final currentUser = AuthState.instance.currentUser;
-
-    return Material(
-      elevation: 2,
-      color: colorScheme.surfaceContainerHighest,
-      borderRadius: BorderRadius.circular(28),
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 54),
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-        child: Row(
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(left: 4),
-              child: ProfilePictureWidget(
-                avatarUrl: currentUser?.avatar,
-                radius: 16,
-                fallbackText: currentUser?.username ?? '?',
-              ),
-            ),
-            const SizedBox(width: 4),
-            Expanded(
-              child: MentionTextField(
-                controller: _commentController,
-                mentionUsers: _mentionUsers,
-                minLines: 1,
-                maxLines: 5,
-                style: const TextStyle(fontSize: 14),
-                textInputAction: TextInputAction.newline,
-                decoration: InputDecoration(
-                  hintText: l10n.forumCommentPlaceholder,
-                  border: InputBorder.none,
-                  isDense: true,
-                  isCollapsed: true,
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 14,
-                  ),
-                ),
-              ),
-            ),
-            IconButton(
-              onPressed: _isSendingComment ? null : _openExpandedEditor,
-              icon: const Icon(Icons.open_in_new, size: 20),
-              visualDensity: VisualDensity.compact,
-              tooltip: l10n.forumExpandEditor,
-            ),
-            IconButton(
-              onPressed: _isSendingComment ? null : _submitComment,
-              icon: _isSendingComment
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : Icon(Icons.send, size: 20, color: colorScheme.primary),
-              visualDensity: VisualDensity.compact,
-              tooltip: l10n.forumCommentSend,
-            ),
-          ],
+    return ReplyInputBar(
+      controller: _commentController,
+      hintText: l10n.forumCommentPlaceholder,
+      onSend: _submitComment,
+      mentionUsers: _mentionUsers,
+      sending: _isSendingComment,
+      sendTooltip: l10n.forumCommentSend,
+      leadingActions: [
+        IconButton(
+          onPressed: _isSendingComment ? null : _openExpandedEditor,
+          icon: const Icon(Icons.open_in_new),
+          tooltip: l10n.forumExpandEditor,
         ),
-      ),
+      ],
     );
   }
 
