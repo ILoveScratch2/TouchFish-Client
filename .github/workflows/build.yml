@@ -73,8 +73,12 @@ jobs:
           if ($pubspec -match 'version:\s*(\d+\.\d+\.\d+)\+(\d+)') {
             $appVersion = $matches[1]
             $buildNumber = $matches[2]
-            Write-Host "app_version=$appVersion" >> $env:GITHUB_OUTPUT
-            Write-Host "build_number=$buildNumber" >> $env:GITHUB_OUTPUT
+            $fullVersion = "$appVersion.$buildNumber"
+            # Write-Host 写入信息流无法重定向
+            Add-Content -Path $env:GITHUB_OUTPUT -Value "app_version=$appVersion"
+            Add-Content -Path $env:GITHUB_OUTPUT -Value "build_number=$buildNumber"
+            Add-Content -Path $env:GITHUB_OUTPUT -Value "full_version=$fullVersion"
+            Write-Host "version=$fullVersion"
           } else {
             throw "Unable to parse version from pubspec.yaml"
           }
@@ -83,7 +87,7 @@ jobs:
         uses: Minionguyjpro/Inno-Setup-Action@v1.2.2
         with:
           path: setup.iss
-          options: "/DAppVersion=${{ steps.extract_version.outputs.app_version }} /DBuildNumber=${{ steps.extract_version.outputs.build_number }}"
+          options: "/DAppVersion=${{ steps.extract_version.outputs.app_version }} /DBuildNumber=${{ steps.extract_version.outputs.build_number }} /DVersionInfoVersion=${{ steps.extract_version.outputs.full_version }}"
 
       - name: Upload Windows MSIX artifact
         uses: actions/upload-artifact@v4

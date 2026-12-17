@@ -6,9 +6,10 @@
 #ifndef BuildNumber
   #define BuildNumber "52"
 #endif
+#ifndef VersionInfoVersion
+  #define VersionInfoVersion "0.5.2.52"
+#endif
 ; ==================================================
-
-#define FullVersion AppVersion + "." + BuildNumber
 
 [Setup]
 AppName=TouchFish Client
@@ -18,7 +19,7 @@ AppPublisherURL=https://ilovescratch.us.ci
 AppSupportURL=https://github.com/ILoveScratch2/TouchFish-Client/issues
 AppUpdatesURL=https://github.com/ILoveScratch2/TouchFish-Client/releases
 AppCopyright=Copyright © 2026 ILoveScratch2
-VersionInfoVersion={#FullVersion}
+VersionInfoVersion={#VersionInfoVersion}
 UninstallDisplayName=TouchFish Client
 UninstallDisplayIcon={app}\touchfish_client.exe
 
