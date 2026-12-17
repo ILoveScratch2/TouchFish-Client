@@ -1860,7 +1860,7 @@
   "punishmentEmpty": "暂无处罚记录",
   "punishmentCreateSuccess": "处罚已生效",
   "punishmentCreateFailed": "操作失败",
-  "notificationFilterAll": "所有",
+  "notificationFilterAll": "全部",
   "notificationFilterImportant": "重点",
   "notificationFilterTicket": "工单",
   "notificationPriorityEmpty": "暂无重点通知",

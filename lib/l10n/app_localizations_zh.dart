@@ -4792,7 +4792,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get punishmentCreateFailed => '操作失败';
 
   @override
-  String get notificationFilterAll => '所有';
+  String get notificationFilterAll => '全部';
 
   @override
   String get notificationFilterImportant => '重点';
