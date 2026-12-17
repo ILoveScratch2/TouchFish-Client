@@ -65,10 +65,25 @@ jobs:
       - name: Build Windows MSIX installer
         run: flutter pub global run msix:create
 
+      - name: Extract Version
+        id: extract_version
+        shell: pwsh
+        run: |
+          $pubspec = Get-Content pubspec.yaml -Raw
+          if ($pubspec -match 'version:\s*(\d+\.\d+\.\d+)\+(\d+)') {
+            $appVersion = $matches[1]
+            $buildNumber = $matches[2]
+            Write-Host "app_version=$appVersion" >> $env:GITHUB_OUTPUT
+            Write-Host "build_number=$buildNumber" >> $env:GITHUB_OUTPUT
+          } else {
+            throw "Unable to parse version from pubspec.yaml"
+          }
+
       - name: Compile Inno Setup Installer
         uses: Minionguyjpro/Inno-Setup-Action@v1.2.2
         with:
           path: setup.iss
+          options: "/DAppVersion=${{ steps.extract_version.outputs.app_version }} /DBuildNumber=${{ steps.extract_version.outputs.build_number }}"
 
       - name: Upload Windows MSIX artifact
         uses: actions/upload-artifact@v4
@@ -177,11 +192,22 @@ jobs:
           cd build/linux/x64/release/bundle
           zip -r ../../../../../touchfish-linux-x64.zip .
       
+      - name: Build Linux AppImage
+        run: bash buildtools/build-appimage.sh
+
+      - name: Package Linux AppImage
+        run: |
+          set -euo pipefail
+          ls -lh touchfish-linux-x86_64.AppImage
+          zip -j touchfish-linux-x86_64.AppImage.zip touchfish-linux-x86_64.AppImage
+
       - name: Upload Linux artifact
         uses: actions/upload-artifact@v4
         with:
           name: linux-build
-          path: touchfish-linux-x64.zip
+          path: |
+            touchfish-linux-x64.zip
+            touchfish-linux-x86_64.AppImage.zip
 
   build-android:
     needs: quality

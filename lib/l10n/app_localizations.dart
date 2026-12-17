@@ -10696,6 +10696,36 @@ abstract class AppLocalizations {
   /// **'Open release page'**
   String get updateOpenReleasePage;
 
+  /// No description provided for @updateInstalling.
+  ///
+  /// In en, this message translates to:
+  /// **'Installing update...'**
+  String get updateInstalling;
+
+  /// No description provided for @updateInstallFailedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Install failed'**
+  String get updateInstallFailedTitle;
+
+  /// No description provided for @updateInstallFailedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'The update could not be installed. Please download and install it again from the release page.'**
+  String get updateInstallFailedMessage;
+
+  /// No description provided for @updateLinuxInstalledTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Update installed'**
+  String get updateLinuxInstalledTitle;
+
+  /// No description provided for @updateLinuxInstalledMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'The new version has been installed to:\n{path}\nPlease restart the app to use it.'**
+  String updateLinuxInstalledMessage(String path);
+
   /// No description provided for @updateSetupTitle.
   ///
   /// In en, this message translates to:

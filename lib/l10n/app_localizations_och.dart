@@ -5573,6 +5573,23 @@ class AppLocalizationsOch extends AppLocalizations {
   String get updateOpenReleasePage => '開啟發佈頁';
 
   @override
+  String get updateInstalling => '正在裝新...';
+
+  @override
+  String get updateInstallFailedTitle => '安裝未成';
+
+  @override
+  String get updateInstallFailedMessage => '更新安裝未成，請至發佈頁重下而裝之。';
+
+  @override
+  String get updateLinuxInstalledTitle => '更新已裝';
+
+  @override
+  String updateLinuxInstalledMessage(String path) {
+    return '新者已置於：\n$path\n請重啟應用而用之。';
+  }
+
+  @override
   String get updateSetupTitle => '更新之設';
 
   @override

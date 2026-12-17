@@ -5585,6 +5585,23 @@ class AppLocalizationsZh extends AppLocalizations {
   String get updateOpenReleasePage => '打开发布页';
 
   @override
+  String get updateInstalling => '正在安装更新...';
+
+  @override
+  String get updateInstallFailedTitle => '安装失败';
+
+  @override
+  String get updateInstallFailedMessage => '更新安装未能完成，请到发布页重新下载并安装。';
+
+  @override
+  String get updateLinuxInstalledTitle => '更新已安装';
+
+  @override
+  String updateLinuxInstalledMessage(String path) {
+    return '新版本已安装到以下位置：\n$path\n请重新启动应用以使用新版本。';
+  }
+
+  @override
   String get updateSetupTitle => '更新设置';
 
   @override

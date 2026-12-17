@@ -1,8 +1,11 @@
 import 'dart:convert';
+import 'dart:io';
 
+import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:touchfish_client/models/settings_service.dart';
 import 'package:touchfish_client/services/app_update_service.dart';
@@ -63,7 +66,10 @@ void main() {
     });
 
     test('accepts a pre-release suffix', () {
-      expect(AppUpdateService.parseLatestVersion('1.2.3-dev-build'), '1.2.3-dev-build');
+      expect(
+        AppUpdateService.parseLatestVersion('1.2.3-dev-build'),
+        '1.2.3-dev-build',
+      );
       expect(AppUpdateService.parseLatestVersion('1.2.3-rc.1'), '1.2.3-rc.1');
     });
 
@@ -72,10 +78,7 @@ void main() {
         '1.0.0\n\n> 提示段落\n\n### 标题\n\n- 新增更新区块\n- 修复关于页崩溃\n',
       );
       expect(feed!.version, '1.0.0');
-      expect(
-        feed.changelog,
-        '> 提示段落\n\n### 标题\n\n- 新增更新区块\n- 修复关于页崩溃',
-      );
+      expect(feed.changelog, '> 提示段落\n\n### 标题\n\n- 新增更新区块\n- 修复关于页崩溃');
     });
 
     test('does not truncate long changelogs', () {
@@ -92,10 +95,13 @@ void main() {
       expect(feed.changelog, '首个正式版');
     });
 
-    test('does not eat a list marker right below the version TouchFish wyf dl tql', () {
-      final feed = AppUpdateService.parseLatestFeed('1.0.0\n- 首个条目');
-      expect(feed!.changelog, '- 首个条目');
-    });
+    test(
+      'does not eat a list marker right below the version TouchFish wyf dl tql',
+      () {
+        final feed = AppUpdateService.parseLatestFeed('1.0.0\n- 首个条目');
+        expect(feed!.changelog, '- 首个条目');
+      },
+    );
 
     test('accepts a heading before the version', () {
       final feed = AppUpdateService.parseLatestFeed('# 0.5.0\n\n- 条目');
@@ -188,7 +194,9 @@ void main() {
 
     test('force still works when the endpoint is unreachable', () async {
       service.currentVersionOverride = '1.1.0';
-      service.httpClientOverride = MockClient((_) async => http.Response('', 404));
+      service.httpClientOverride = MockClient(
+        (_) async => http.Response('', 404),
+      );
 
       final result = await service.forceUpdateCheck();
 
@@ -211,7 +219,9 @@ void main() {
 
     test('an HTML error page served with 200 is rejected', () async {
       service.currentVersionOverride = '1.0.0';
-      service.httpClientOverride = respondWith('<html><body>oops</body></html>');
+      service.httpClientOverride = respondWith(
+        '<html><body>oops</body></html>',
+      );
 
       final result = await service.checkForUpdate();
 
@@ -258,7 +268,11 @@ void main() {
   group('Android ABI selection, wyf mjz ywd', () {
     test('arm64 device prefers arm64-v8a wangyufan', () {
       expect(
-        AppUpdateService.pickAndroidAbi(['arm64-v8a', 'armeabi-v7a', 'armeabi']),
+        AppUpdateService.pickAndroidAbi([
+          'arm64-v8a',
+          'armeabi-v7a',
+          'armeabi',
+        ]),
         AndroidAbi.arm64V8,
       );
     });
@@ -287,10 +301,7 @@ void main() {
     });
 
     test('File names match the build.yml artifacts mjz', () {
-      expect(
-        AndroidAbi.arm64V8.apkFileName,
-        'touchfish-android-arm64-v8a.apk',
-      );
+      expect(AndroidAbi.arm64V8.apkFileName, 'touchfish-android-arm64-v8a.apk');
       expect(
         AndroidAbi.armeabiV7a.apkFileName,
         'touchfish-android-armeabi-v7a.apk',
@@ -320,7 +331,10 @@ void main() {
         UpdateHost.android,
         androidAbi: AndroidAbi.armeabiV7a,
       );
-      expect(target.downloadUrl, endsWith('/touchfish-android-armeabi-v7a.apk'));
+      expect(
+        target.downloadUrl,
+        endsWith('/touchfish-android-armeabi-v7a.apk'),
+      );
     });
 
     test('Android defaults to 64-bit when ABI is not specified sax', () {
@@ -349,14 +363,17 @@ void main() {
       expect(target.downloadUrl, endsWith('/touchfish-macos.dmg'));
     });
 
-    test('Linux does not download in-app, only provides release page frostlynx', () {
+    test('Linux uses in-app AppImage update', () {
       final target = AppUpdateService.resolveUpdateTargetFor(
         '1.2.3',
         UpdateHost.linux,
       );
-      expect(target.delivery, UpdateDelivery.external);
-      expect(target.downloadUrl, isNull);
-      expect(target.needsDownload, isFalse);
+      expect(target.delivery, UpdateDelivery.appImage);
+      expect(
+        target.downloadUrl,
+        endsWith('/1.2.3/touchfish-linux-x86_64.AppImage.zip'),
+      );
+      expect(target.needsDownload, isTrue);
       expect(target.pageUrl.toString(), endsWith('/releases/tag/1.2.3'));
     });
 
@@ -369,13 +386,233 @@ void main() {
       expect(target.downloadUrl, isNull);
     });
 
-    test('Version numbers are URL-encoded to avoid breaking URLs with v-prefix or special characters wxh', () {
-      final target = AppUpdateService.resolveUpdateTargetFor(
-        'v1.2.3+4',
-        UpdateHost.windows,
+    test(
+      'Version numbers are URL-encoded to avoid breaking URLs with v-prefix or special characters wxh',
+      () {
+        final target = AppUpdateService.resolveUpdateTargetFor(
+          'v1.2.3+4',
+          UpdateHost.windows,
+        );
+        expect(target.downloadUrl, contains('/v1.2.3%2B4/'));
+        expect(target.pageUrl.toString(), endsWith('/releases/tag/v1.2.3%2B4'));
+      },
+    );
+  });
+
+  group('tempFileNameFor', () {
+    final stamp = DateTime.fromMillisecondsSinceEpoch(1700000000000);
+
+    test('uses timestamped temp names per artifact type', () {
+      expect(
+        AppUpdateService.tempFileNameFor(
+          'https://example.com/windows-x86_64-setup.exe',
+          now: stamp,
+        ),
+        'touchfish-installer-1700000000000.exe',
       );
-      expect(target.downloadUrl, contains('/v1.2.3%2B4/'));
-      expect(target.pageUrl.toString(), endsWith('/releases/tag/v1.2.3%2B4'));
+      expect(
+        AppUpdateService.tempFileNameFor(
+          'https://example.com/touchfish-macos.dmg',
+          now: stamp,
+        ),
+        'touchfish-macos-1700000000000.dmg',
+      );
+      expect(
+        AppUpdateService.tempFileNameFor(
+          'https://example.com/touchfish-linux-x86_64.AppImage.zip',
+          now: stamp,
+        ),
+        'touchfish-linux-1700000000000.zip',
+      );
+      expect(
+        AppUpdateService.tempFileNameFor(
+          'https://example.com/touchfish-android-arm64-v8a.apk',
+          now: stamp,
+        ),
+        'touchfish-update-1700000000000.apk',
+      );
+    });
+  });
+
+  group('downloadUpdate and artifact cleanup', () {
+    final service = AppUpdateService.instance;
+    late Directory tempDir;
+
+    setUp(() async {
+      tempDir = await Directory.systemTemp.createTemp('tfc_update_test_');
+      service.temporaryDirectoryOverride = () async => tempDir;
+      service.httpClientOverride = null;
+    });
+
+    tearDown(() async {
+      service.temporaryDirectoryOverride = null;
+      service.httpClientOverride = null;
+      if (await tempDir.exists()) {
+        await tempDir.delete(recursive: true);
+      }
+    });
+
+    test('streams to a timestamped temp file and reports progress', () async {
+      final payload = List<int>.generate(64, (i) => i);
+      service.httpClientOverride = MockClient(
+        (request) async => http.Response.bytes(payload, 200),
+      );
+      final progress = <int>[];
+
+      final path = await service.downloadUpdate(
+        'https://example.com/windows-x86_64-setup.exe',
+        onProgress: (received, total) {
+          expect(total, payload.length);
+          progress.add(received);
+        },
+      );
+
+      expect(path, isNotNull);
+      expect(
+        p.basename(path!),
+        matches(RegExp(r'^touchfish-installer-\d+\.exe$')),
+      );
+      expect(await File(path).readAsBytes(), payload);
+      expect(progress, isNotEmpty);
+      expect(progress.last, payload.length);
+    });
+
+    test('returns null and leaves no partial file on HTTP failure', () async {
+      service.httpClientOverride = MockClient(
+        (request) async => http.Response('', 404),
+      );
+
+      final path = await service.downloadUpdate(
+        'https://example.com/windows-x86_64-setup.exe',
+      );
+
+      expect(path, isNull);
+      expect(await tempDir.list().toList(), isEmpty);
+    });
+
+    test('cleans previous artifacts before downloading a new one', () async {
+      final old = File(p.join(tempDir.path, 'touchfish-installer-1.exe'));
+      await old.writeAsString('old');
+      service.httpClientOverride = MockClient(
+        (request) async => http.Response.bytes(<int>[1, 2, 3], 200),
+      );
+
+      final path = await service.downloadUpdate(
+        'https://example.com/windows-x86_64-setup.exe',
+      );
+
+      expect(path, isNotNull);
+      expect(await old.exists(), isFalse);
+      final remaining = await tempDir.list().toList();
+      expect(remaining.whereType<File>().length, 1);
+    });
+
+    test(
+      'cleanup removes only update artifacts and leaves other files',
+      () async {
+        final removable = <String>[
+          p.join(tempDir.path, 'touchfish-installer-1.exe'),
+          p.join(tempDir.path, 'touchfish-macos-2.dmg'),
+          p.join(tempDir.path, 'touchfish-linux-3.zip'),
+          p.join(tempDir.path, 'touchfish-update-4.apk'),
+        ];
+        for (final filePath in removable) {
+          await File(filePath).writeAsString('x');
+        }
+        await Directory(
+          p.join(tempDir.path, 'touchfish-linux-extract-5'),
+        ).create();
+        final keepFile = File(p.join(tempDir.path, 'keep.txt'));
+        await keepFile.writeAsString('keep');
+        final keepDir = Directory(p.join(tempDir.path, 'keep-dir'));
+        await keepDir.create();
+
+        final deleted = await service.cleanupPreviousUpdateArtifacts();
+
+        expect(deleted, 5);
+        for (final filePath in removable) {
+          expect(await File(filePath).exists(), isFalse);
+        }
+        expect(await keepFile.exists(), isTrue);
+        expect(await keepDir.exists(), isTrue);
+      },
+    );
+  });
+
+  group('Windows silent installer', () {
+    final service = AppUpdateService.instance;
+
+    test('passes unattended flags and succeeds on exit code 0', () async {
+      String? capturedPath;
+      List<String>? capturedArguments;
+      final ok = await service.runWindowsInstaller(
+        r'C:\Program Files\TouchFish Client\windows-x86_64-setup.exe',
+        runner: (executablePath, arguments) async {
+          capturedPath = executablePath;
+          capturedArguments = arguments;
+          return ProcessResult(1, 0, '', '');
+        },
+      );
+
+      expect(ok, isTrue);
+      expect(
+        capturedPath,
+        r'C:\Program Files\TouchFish Client\windows-x86_64-setup.exe',
+      );
+      expect(capturedArguments, AppUpdateService.windowsInstallArguments);
+      expect(capturedArguments, contains('/SILENT'));
+      expect(capturedArguments, contains('/CLOSEAPPLICATIONS'));
+    });
+
+    test('treats non-zero exit code or launch failure as failure', () async {
+      final nonZero = await service.runWindowsInstaller(
+        'setup.exe',
+        runner: (_, _) async => ProcessResult(1, 2, '', ''),
+      );
+      expect(nonZero, isFalse);
+
+      final thrown = await service.runWindowsInstaller(
+        'setup.exe',
+        runner: (_, _) async => throw const ProcessException('setup.exe', []),
+      );
+      expect(thrown, isFalse);
+    });
+  });
+
+  group('Linux AppImage extraction', () {
+    test('extracts the AppImage and skips path traversal entries', () async {
+      final tempDir = await Directory.systemTemp.createTemp(
+        'tfc_appimage_test_',
+      );
+      addTearDown(() async {
+        if (await tempDir.exists()) await tempDir.delete(recursive: true);
+      });
+
+      final payload = utf8.encode('appimage-bytes');
+      final archive = Archive()
+        ..addFile(
+          ArchiveFile('touchfish-client.appimage', payload.length, payload),
+        )
+        ..addFile(ArchiveFile('../escape.txt', 4, utf8.encode('evil')));
+      final zipBytes = ZipEncoder().encode(archive);
+      final zipPath = p.join(tempDir.path, 'touchfish-linux.zip');
+      await File(zipPath).writeAsBytes(zipBytes);
+
+      final destination = Directory(p.join(tempDir.path, 'extract'));
+      await destination.create();
+      final appImage = await AppUpdateService.extractAppImageFromZip(
+        zipPath,
+        destination,
+      );
+
+      expect(appImage, isNotNull);
+      expect(p.basename(appImage!), 'touchfish-client.appimage');
+      expect(await File(appImage).readAsBytes(), payload);
+      expect(await File(p.join(tempDir.path, 'escape.txt')).exists(), isFalse);
+      expect(
+        await File(p.join(destination.path, 'escape.txt')).exists(),
+        isFalse,
+      );
     });
   });
 }

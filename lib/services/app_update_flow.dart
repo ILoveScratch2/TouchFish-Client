@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -8,6 +10,13 @@ import '../utils/talker.dart';
 import '../widgets/app_alert_dialog.dart';
 import '../widgets/changelog_view.dart';
 import 'app_update_service.dart';
+
+class _UpdateProgress {
+  const _UpdateProgress({required this.fraction, required this.message});
+
+  final double? fraction;
+  final String message;
+}
 
 class AppUpdateFlow {
   AppUpdateFlow._();
@@ -97,10 +106,8 @@ class AppUpdateFlow {
         if (!context.mounted) return;
       }
 
-      final message = l10n?.updateAvailableMessage(
-            currentVersion ?? '',
-            targetVersion,
-          ) ??
+      final message =
+          l10n?.updateAvailableMessage(currentVersion ?? '', targetVersion) ??
           'Current: $currentVersion\nLatest: $targetVersion';
 
       final shouldUpdate = await showTouchFishInfoDialog<bool>(
@@ -118,9 +125,9 @@ class AppUpdateFlow {
               const SizedBox(height: 8),
               Text(
                 l10n?.updateChangelogTitle ?? 'Changelog',
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
+                style: Theme.of(
+                  context,
+                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 8),
               ChangelogView(
@@ -157,7 +164,8 @@ class AppUpdateFlow {
     final service = AppUpdateService.instance;
     final result = await service.forceUpdateCheck();
     if (!context.mounted) return;
-    final target = version ?? result.remoteVersion ?? await service.currentVersion();
+    final target =
+        version ?? result.remoteVersion ?? await service.currentVersion();
     if (target == null || !context.mounted) return;
     await promptIfNeeded(
       context,
@@ -173,45 +181,233 @@ class AppUpdateFlow {
     String remoteVersion,
   ) async {
     if (remoteVersion.isEmpty) return;
-    final service = AppUpdateService.instance;
     final target = await AppUpdateService.resolveUpdateTarget(remoteVersion);
     if (!context.mounted) return;
 
     switch (target.delivery) {
       case UpdateDelivery.installer:
-        await _runDownloadThenExit(context, target.downloadUrl!, onComplete: () async {
-          return service.downloadUpdate(target.downloadUrl!);
-        }, afterDownload: (path) async {
-          await service.launchFile(path!);
-          exit(0);
-        });
+        await _performWindowsUpdate(context, target.downloadUrl!);
       case UpdateDelivery.diskImage:
-        await _runDownloadThenExit(context, target.downloadUrl!, onComplete: () async {
-          return service.downloadUpdate(target.downloadUrl!);
-        }, afterDownload: (path) async {
-          // 打开 DMG 会挂载卷，用户在 Finder 里把应用拖进「应用程序」即完成替换。
-          await service.revealFile(path!);
-          if (context.mounted) {
-            final l10n = AppLocalizations.of(context);
-            await showTouchFishInfoDialog<void>(
-              context,
-              title: l10n?.updateDownloadedTitle,
-              message: l10n?.updateDmgHint ??
-                  'The disk image is mounted. Drag the app into Applications '
-                      'to finish updating.',
-              actions: [
-                TouchFishDialogAction(label: l10n?.commonOk ?? 'OK'),
-              ],
-            );
-          }
-          exit(0);
-        });
+        await _performMacUpdate(context, target.downloadUrl!);
+      case UpdateDelivery.appImage:
+        await _performLinuxUpdate(context, target.downloadUrl!);
       case UpdateDelivery.apk:
-        await _performAndroidUpdateFlow(context, target.downloadUrl!);
+        await _performAndroidUpdateFlow(context, target, remoteVersion);
       case UpdateDelivery.external:
         await _openExternalUpdatePage(context, target);
     }
   }
+
+  ValueNotifier<_UpdateProgress> _newProgress(AppLocalizations? l10n) {
+    return ValueNotifier<_UpdateProgress>(
+      _UpdateProgress(
+        fraction: null,
+        message: l10n?.updateDownloading ?? 'Downloading update...',
+      ),
+    );
+  }
+
+  void _updateDownloadProgress(
+    ValueNotifier<_UpdateProgress> progress,
+    int received,
+    int total,
+  ) {
+    final fraction = total > 0
+        ? (received / total).clamp(0.0, 1.0).toDouble()
+        : null;
+    progress.value = _UpdateProgress(
+      fraction: fraction,
+      message: progress.value.message,
+    );
+  }
+
+  /// 显示不可取消的进度弹窗
+  Future<void> _runWithProgressDialog(
+    BuildContext context, {
+    required ValueNotifier<_UpdateProgress> progress,
+    required Future<void> Function() task,
+  }) async {
+    final rootNavigator = Navigator.of(context, rootNavigator: true);
+    final dialogFuture = showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => _UpdateProgressDialog(progress: progress),
+    );
+    try {
+      await task();
+    } finally {
+      if (rootNavigator.mounted) rootNavigator.pop();
+      await dialogFuture;
+    }
+  }
+
+  Future<void> _showDownloadFailedDialog(
+    BuildContext context,
+    AppLocalizations? l10n,
+  ) {
+    return showTouchFishErrorDialog<void>(
+      context,
+      title: l10n?.updateDownloadFailedTitle,
+      message:
+          l10n?.updateDownloadFailedMessage ??
+          'Update download failed. Please check your network and try again.',
+    );
+  }
+
+  Future<void> _showInstallFailedDialog(
+    BuildContext context,
+    AppLocalizations? l10n,
+  ) {
+    return showTouchFishErrorDialog<void>(
+      context,
+      title: l10n?.updateInstallFailedTitle ?? 'Install failed',
+      message:
+          l10n?.updateInstallFailedMessage ??
+          'The update could not be installed. Please download and install it '
+              'again from the release page.',
+    );
+  }
+
+  /// Windows
+  /// 流式下载安装器后静默运行
+  /// 安装完成后由 Setup 以原用户权限
+  Future<void> _performWindowsUpdate(
+    BuildContext context,
+    String downloadUrl,
+  ) async {
+    final service = AppUpdateService.instance;
+    final l10n = AppLocalizations.of(context);
+    final progress = _newProgress(l10n);
+    String? path;
+    var installed = false;
+
+    await _runWithProgressDialog(
+      context,
+      progress: progress,
+      task: () async {
+        path = await service.downloadUpdate(
+          downloadUrl,
+          onProgress: (received, total) =>
+              _updateDownloadProgress(progress, received, total),
+        );
+        if (path == null) return;
+        progress.value = _UpdateProgress(
+          fraction: null,
+          message: l10n?.updateInstalling ?? 'Installing update...',
+        );
+        installed = await service.runWindowsInstaller(path!);
+      },
+    );
+    if (!context.mounted) return;
+
+    if (path == null) {
+      await _showDownloadFailedDialog(context, l10n);
+      return;
+    }
+    if (!installed) {
+      await service.discardUpdateArtifact(path);
+      if (!context.mounted) return;
+      await _showInstallFailedDialog(context, l10n);
+      return;
+    }
+    exit(0);
+  }
+
+  /// macOS
+  /// 下载 DMG 后挂载
+  Future<void> _performMacUpdate(
+    BuildContext context,
+    String downloadUrl,
+  ) async {
+    final service = AppUpdateService.instance;
+    final l10n = AppLocalizations.of(context);
+    final progress = _newProgress(l10n);
+    String? path;
+
+    await _runWithProgressDialog(
+      context,
+      progress: progress,
+      task: () async {
+        path = await service.downloadUpdate(
+          downloadUrl,
+          onProgress: (received, total) =>
+              _updateDownloadProgress(progress, received, total),
+        );
+      },
+    );
+    if (!context.mounted) return;
+    if (path == null) {
+      await _showDownloadFailedDialog(context, l10n);
+      return;
+    }
+
+    // 打开 DMG 会挂载卷
+    await service.revealFile(path!);
+    if (!context.mounted) return;
+    await showTouchFishInfoDialog<void>(
+      context,
+      title: l10n?.updateDownloadedTitle,
+      message:
+          l10n?.updateDmgHint ??
+          'The disk image is mounted. Drag the app into Applications '
+              'to finish updating.',
+      actions: [TouchFishDialogAction(label: l10n?.commonOk ?? 'OK')],
+    );
+    exit(0);
+  }
+
+  /// Linux
+  /// 下载 AppImage，解压并原子替换
+  Future<void> _performLinuxUpdate(
+    BuildContext context,
+    String downloadUrl,
+  ) async {
+    final service = AppUpdateService.instance;
+    final l10n = AppLocalizations.of(context);
+    final progress = _newProgress(l10n);
+    String? path;
+    String? installedPath;
+
+    await _runWithProgressDialog(
+      context,
+      progress: progress,
+      task: () async {
+        path = await service.downloadUpdate(
+          downloadUrl,
+          onProgress: (received, total) =>
+              _updateDownloadProgress(progress, received, total),
+        );
+        if (path == null) return;
+        progress.value = _UpdateProgress(
+          fraction: null,
+          message: l10n?.updateInstalling ?? 'Installing update...',
+        );
+        installedPath = await service.installLinuxAppImage(path!);
+      },
+    );
+    await service.discardUpdateArtifact(path);
+    if (!context.mounted) return;
+
+    if (path == null) {
+      await _showDownloadFailedDialog(context, l10n);
+      return;
+    }
+    final targetPath = installedPath;
+    if (targetPath == null) {
+      await _showInstallFailedDialog(context, l10n);
+      return;
+    }
+    await showTouchFishInfoDialog<void>(
+      context,
+      title: l10n?.updateLinuxInstalledTitle ?? 'Update installed',
+      message:
+          l10n?.updateLinuxInstalledMessage(targetPath) ??
+          'The new version has been installed to:\n$targetPath\n'
+              'Please restart the app to use it.',
+      actions: [TouchFishDialogAction(label: l10n?.commonOk ?? 'OK')],
+    );
+  }
+
   Future<void> _openExternalUpdatePage(
     BuildContext context,
     UpdateTarget target,
@@ -253,146 +449,87 @@ class AppUpdateFlow {
     }
   }
 
-  /// Android 更新流程：
-  /// 1. 先弹确认框，展示 APK 将保存的位置
-  /// 2. 用户确认后才开始下载
-  /// 3. 下载完成后直接运行 APK（触发系统安装器）
+  String _androidApkName(String version) {
+    final safe = version.replaceAll(RegExp(r'[^A-Za-z0-9._+-]'), '_');
+    return safe.isEmpty ? 'touchfish-update.apk' : 'touchfish-update-$safe.apk';
+  }
+
+  /// Android
+  /// 原生 flutter_app_update 下载并唤起系统安装器
   Future<void> _performAndroidUpdateFlow(
     BuildContext context,
-    String downloadUrl,
+    UpdateTarget target,
+    String remoteVersion,
   ) async {
     final service = AppUpdateService.instance;
     final l10n = AppLocalizations.of(context);
-    if (!context.mounted) return;
-
-    // 预计算 APK 保存路径（供确认框展示）。
-    final String apkPath;
     try {
-      apkPath = await AppUpdateService.downloadPathFor(downloadUrl);
+      await service.installAndroidUpdate(
+        target.downloadUrl!,
+        apkName: _androidApkName(remoteVersion),
+      );
     } catch (error, stackTrace) {
-      talker.error('Failed to compute APK path', error, stackTrace);
-      if (context.mounted) {
-        await showTouchFishErrorDialog<void>(
-          context,
-          title: l10n?.updateDownloadFailedTitle,
-          message: l10n?.updateDownloadFailedMessage ??
-              'Update download failed. Please check your network and try again.',
-        );
-      }
-      return;
-    }
-    if (!context.mounted) return;
-
-    // 第一步：确认下载提示框
-    final confirmed = await showTouchFishInfoDialog<bool>(
-      context,
-      title: l10n?.updateDownloadStartTitle ?? 'Start download',
-      message: l10n?.updateApkSaveHint(apkPath) ??
-          'The APK will be downloaded to:\n$apkPath',
-      actions: [
-        TouchFishDialogAction(
-          label: l10n?.updateLater ?? 'Later',
-          result: false,
-        ),
-        TouchFishDialogAction(
-          label: l10n?.updateNow ?? 'Download now',
-          result: true,
-          isPrimary: true,
-        ),
-      ],
-    );
-    if (confirmed != true || !context.mounted) return;
-
-    // 第二步：用户确认后开始下载
-    String? path;
-    final l10nDownload = AppLocalizations.of(context);
-    showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (dialogContext) => AlertDialog(
-        content: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const SizedBox(
-              width: 28,
-              height: 28,
-              child: CircularProgressIndicator(strokeWidth: 3),
-            ),
-            const SizedBox(width: 16),
-            Flexible(
-              child: Text(
-                l10nDownload?.updateDownloading ?? 'Downloading update...',
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-    path = await service.downloadUpdate(downloadUrl);
-    if (!context.mounted) return;
-    Navigator.of(context, rootNavigator: true).pop();
-
-    if (path == null) {
-      if (context.mounted) {
-        final l10nError = AppLocalizations.of(context);
-        await showTouchFishErrorDialog<void>(
-          context,
-          title: l10nError?.updateDownloadFailedTitle,
-          message: l10nError?.updateDownloadFailedMessage ??
-              'Update download failed. Please check your network and try again.',
-        );
-      }
-      return;
-    }
-
-    // 第三步：下载完成，直接打开 APK 触发系统安装器
-    // 注意：Android 端进程不自杀退出
-    if (context.mounted) {
-      await service.revealFile(path);
+      talker.error('Android update failed to start', error, stackTrace);
+      if (!context.mounted) return;
+      await _showInstallFailedDialog(context, l10n);
     }
   }
+}
 
-  Future<void> _runDownloadThenExit(
-    BuildContext context,
-    String downloadUrl, {
-    required Future<String?> Function() onComplete,
-    required Future<void> Function(String? path) afterDownload,
-  }) async {
-    final l10n = AppLocalizations.of(context);
-    showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (dialogContext) => AlertDialog(
-        content: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const SizedBox(
-              width: 28,
-              height: 28,
-              child: CircularProgressIndicator(strokeWidth: 3),
-            ),
-            const SizedBox(width: 16),
-            Flexible(
-              child: Text(l10n?.updateDownloading ?? 'Downloading update...'),
-            ),
-          ],
+/// 下载/安装进度弹窗
+class _UpdateProgressDialog extends StatelessWidget {
+  const _UpdateProgressDialog({required this.progress});
+
+  final ValueListenable<_UpdateProgress> progress;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    return PopScope(
+      canPop: false,
+      child: AlertDialog(
+        content: ValueListenableBuilder<_UpdateProgress>(
+          valueListenable: progress,
+          builder: (context, value, _) {
+            final fraction = value.fraction;
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    SizedBox(
+                      width: 28,
+                      height: 28,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 3,
+                        value: fraction,
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(child: Text(value.message)),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                LinearProgressIndicator(value: fraction, minHeight: 4),
+                if (fraction != null) ...[
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: Text(
+                      '${(fraction * 100).clamp(0, 100).toStringAsFixed(0)}%',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            );
+          },
         ),
       ),
     );
-    final path = await onComplete();
-    if (!context.mounted) return;
-    Navigator.of(context, rootNavigator: true).pop();
-    if (path == null) {
-      if (context.mounted) {
-        final l10nError = AppLocalizations.of(context);
-        await showTouchFishErrorDialog<void>(
-          context,
-          title: l10nError?.updateDownloadFailedTitle,
-          message: l10nError?.updateDownloadFailedMessage ?? 'Update download failed.',
-        );
-      }
-      return;
-    }
-    await afterDownload(path);
   }
 }

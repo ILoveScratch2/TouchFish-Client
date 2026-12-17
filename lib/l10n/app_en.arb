@@ -2287,6 +2287,18 @@
     }
   },
   "updateOpenReleasePage": "Open release page",
+  "updateInstalling": "Installing update...",
+  "updateInstallFailedTitle": "Install failed",
+  "updateInstallFailedMessage": "The update could not be installed. Please download and install it again from the release page.",
+  "updateLinuxInstalledTitle": "Update installed",
+  "updateLinuxInstalledMessage": "The new version has been installed to:\n{path}\nPlease restart the app to use it.",
+  "@updateLinuxInstalledMessage": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
 
   "updateSetupTitle": "Update settings",
   "updateSetupHeadline": "Stay up to date",

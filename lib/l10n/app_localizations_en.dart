@@ -5872,6 +5872,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get updateOpenReleasePage => 'Open release page';
 
   @override
+  String get updateInstalling => 'Installing update...';
+
+  @override
+  String get updateInstallFailedTitle => 'Install failed';
+
+  @override
+  String get updateInstallFailedMessage =>
+      'The update could not be installed. Please download and install it again from the release page.';
+
+  @override
+  String get updateLinuxInstalledTitle => 'Update installed';
+
+  @override
+  String updateLinuxInstalledMessage(String path) {
+    return 'The new version has been installed to:\n$path\nPlease restart the app to use it.';
+  }
+
+  @override
   String get updateSetupTitle => 'Update settings';
 
   @override

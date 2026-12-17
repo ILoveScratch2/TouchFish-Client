@@ -2198,6 +2198,18 @@
     }
   },
   "updateOpenReleasePage": "開啟發佈頁",
+  "updateInstalling": "正在裝新...",
+  "updateInstallFailedTitle": "安裝未成",
+  "updateInstallFailedMessage": "更新安裝未成，請至發佈頁重下而裝之。",
+  "updateLinuxInstalledTitle": "更新已裝",
+  "updateLinuxInstalledMessage": "新者已置於：\n{path}\n請重啟應用而用之。",
+  "@updateLinuxInstalledMessage": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
 
   "updateSetupTitle": "更新之設",
   "updateSetupHeadline": "常新",

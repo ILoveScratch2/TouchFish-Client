@@ -1,0 +1,11 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=TouchFish Client
+Comment=TouchFish V5 modern chat client
+Exec=touchfish_client
+Icon=touchfish-client
+Terminal=false
+Categories=Network;Chat;InstantMessaging;
+StartupNotify=true
+StartupWMClass=touchfish_client

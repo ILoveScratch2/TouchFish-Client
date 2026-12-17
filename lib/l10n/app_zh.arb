@@ -2180,6 +2180,18 @@
     }
   },
   "updateOpenReleasePage": "打开发布页",
+  "updateInstalling": "正在安装更新...",
+  "updateInstallFailedTitle": "安装失败",
+  "updateInstallFailedMessage": "更新安装未能完成，请到发布页重新下载并安装。",
+  "updateLinuxInstalledTitle": "更新已安装",
+  "updateLinuxInstalledMessage": "新版本已安装到以下位置：\n{path}\n请重新启动应用以使用新版本。",
+  "@updateLinuxInstalledMessage": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
 
   "updateSetupTitle": "更新设置",
   "updateSetupHeadline": "保持最新",

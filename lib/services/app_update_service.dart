@@ -1,12 +1,15 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:archive/archive.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
+import 'package:flutter_app_update/flutter_app_update.dart';
+import 'package:flutter_app_update/result_model.dart';
 import 'package:http/http.dart' as http;
-import 'package:open_file/open_file.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -15,13 +18,16 @@ import 'android_abi_probe.dart';
 
 /// 更新包的投递方式
 enum UpdateDelivery {
-  /// 下载后直接运行安装器
+  /// 下载后静默运行安装器（Windows）
   installer,
 
-  /// 下载后打开磁盘映像
+  /// 下载后打开磁盘映像（macOS）
   diskImage,
 
-  /// 下载 APK 并交给系统安装器
+  /// 下载压缩包后替换 AppImage（Linux）
+  appImage,
+
+  /// 原生下载/安装器（Android）
   apk,
 
   /// 不在应用内下载，交给浏览器 / 包管理器
@@ -91,6 +97,19 @@ class LatestReleaseFeed {
   final String changelog;
 }
 
+/// Windows 静默安装器启动器
+/// Test
+typedef WindowsInstallerRunner =
+    Future<ProcessResult> Function(
+      String executablePath,
+      List<String> arguments,
+    );
+
+Future<ProcessResult> _runInstallerProcess(
+  String executablePath,
+  List<String> arguments,
+) => Process.run(executablePath, arguments);
+
 int compareVersions(String a, String b) {
   final aParts = a
       .split('+')
@@ -124,15 +143,16 @@ class AppUpdateService {
   static const String latestVersionUrl =
       'https://touchfish.xin/updates/tfc/latest';
 
-  static const String changelogUrl =
-      'https://touchfish.xin/updates/tfc/log';
+  static const String changelogUrl = 'https://touchfish.xin/updates/tfc/log';
   static const String downloadBaseUrl =
       'https://v4.gh-proxy.com/https://github.com/ILoveScratch2/TouchFish-Client/releases/download';
+  static const String releasePageBaseUrl =
+      'https://github.com/ILoveScratch2/TouchFish-Client/releases';
 
-  static const MethodChannel _channel = MethodChannel(
-    'touchfish/background_notification',
-  );
-
+  static const String _installerPrefix = 'touchfish-installer-';
+  static const String _macPrefix = 'touchfish-macos-';
+  static const String _linuxPrefix = 'touchfish-linux-';
+  static const String _apkPrefix = 'touchfish-update-';
 
   static final RegExp _versionToken = RegExp(
     r'v?([0-9]+(?:\.[0-9]+){0,3}(?:-[A-Za-z0-9._-]+)?)',
@@ -147,11 +167,20 @@ class AppUpdateService {
   @visibleForTesting
   String? currentVersionOverride;
 
+  /// 测试注入点
+  @visibleForTesting
+  Future<Directory> Function()? temporaryDirectoryOverride;
+
   /// 默认客户端延迟创建
   http.Client? _defaultClient;
 
   http.Client get _client =>
       httpClientOverride ?? (_defaultClient ??= http.Client());
+
+  Future<Directory> _tempDirectory() async {
+    final override = temporaryDirectoryOverride;
+    return override != null ? override() : getTemporaryDirectory();
+  }
 
   bool _checked = false;
   VersionCheckResult? _lastResult;
@@ -284,7 +313,8 @@ class AppUpdateService {
 
   /// 仅取版本号
   @visibleForTesting
-  static String? parseLatestVersion(String body) => parseLatestFeed(body)?.version;
+  static String? parseLatestVersion(String body) =>
+      parseLatestFeed(body)?.version;
 
   /// 拉取完整更新日志
   Future<String?> fetchChangelog() async {
@@ -305,8 +335,7 @@ class AppUpdateService {
 
   /// 发布页
   static String releasePageUrlFor(String version) =>
-      'https://github.com/ILoveScratch2/TouchFish-Client/releases/tag/'
-      '${Uri.encodeComponent(version)}';
+      '$releasePageBaseUrl/tag/${Uri.encodeComponent(version)}';
 
   static UpdateHost get currentHost {
     if (kIsWeb) return UpdateHost.other;
@@ -404,103 +433,286 @@ class AppUpdateService {
           pageUrl: pageUrl,
         );
       case UpdateHost.linux:
+        // CI 产出的 AppImage 压缩包
+        return UpdateTarget(
+          delivery: UpdateDelivery.appImage,
+          downloadUrl: direct('touchfish-linux-x86_64.AppImage.zip'),
+          pageUrl: pageUrl,
+        );
       case UpdateHost.other:
-        // Linux 的 zip 只是构建产物
-        return UpdateTarget(delivery: UpdateDelivery.external, pageUrl: pageUrl);
+        return UpdateTarget(
+          delivery: UpdateDelivery.external,
+          pageUrl: pageUrl,
+        );
     }
   }
 
-  /// 计算下载文件最终的完整保存路径
-  static Future<String> downloadPathFor(String downloadUrl) async {
-    final fileName = downloadUrl.split('/').last;
-    if (!kIsWeb && Platform.isAndroid) {
-      return '/storage/emulated/0/Download/$fileName';
-    }
-    final directory = await getApplicationSupportDirectory();
-    await directory.create(recursive: true);
-    return '${directory.path}${Platform.pathSeparator}$fileName';
+  /// 更新下载产物在临时目录中的文件名
+  @visibleForTesting
+  static String tempFileNameFor(String downloadUrl, {DateTime? now}) {
+    final urlPath = Uri.tryParse(downloadUrl)?.path ?? downloadUrl;
+    final sourceName = urlPath.split('/').last;
+    final dot = sourceName.lastIndexOf('.');
+    final extension = dot > 0 ? sourceName.substring(dot).toLowerCase() : '';
+    final prefix = switch (extension) {
+      '.dmg' => _macPrefix,
+      '.zip' => _linuxPrefix,
+      '.apk' => _apkPrefix,
+      _ => _installerPrefix,
+    };
+    final stamp = (now ?? DateTime.now()).millisecondsSinceEpoch;
+    return '$prefix$stamp$extension';
   }
 
-  /// 下载更新文件，返回最终保存路径
-  ///
-  /// Android：
-  /// 1. 先下载到应用缓存目录（一定可写，避免分区存储限制）
-  /// 2. 通过 MethodChannel 调用系统 MediaStore 写入公共 Downloads 目录
-  ///    （API 29+ 免存储权限；API <= 28 直接写公共路径）
-  /// 3. 成功返回公共路径；通道不可用时回退到缓存路径
-  Future<String?> downloadUpdate(String downloadUrl) async {
-    final fileName = downloadUrl.split('/').last;
-    final tempDir = await getTemporaryDirectory();
-    final tempFile = File(
-      '${tempDir.path}${Platform.pathSeparator}$fileName',
-    );
+  /// 清理此前遗留的更新产物
+  Future<int> cleanupPreviousUpdateArtifacts() async {
+    try {
+      final tempDir = await _tempDirectory();
+      if (!await tempDir.exists()) return 0;
+      var deleted = 0;
+      await for (final entity in tempDir.list(followLinks: false)) {
+        final name = p.basename(entity.path);
+        final lower = name.toLowerCase();
+        final removableFile =
+            entity is File &&
+            ((name.startsWith(_installerPrefix) && lower.endsWith('.exe')) ||
+                (name.startsWith(_macPrefix) && lower.endsWith('.dmg')) ||
+                (name.startsWith(_linuxPrefix) &&
+                    (lower.endsWith('.zip') || lower.endsWith('.appimage'))) ||
+                (name.startsWith(_apkPrefix) && lower.endsWith('.apk')));
+        final removableDirectory =
+            entity is Directory &&
+            (name.startsWith(_linuxPrefix) ||
+                name.startsWith(_installerPrefix));
+        if (!removableFile && !removableDirectory) continue;
+        try {
+          await entity.delete(recursive: entity is Directory);
+          deleted++;
+        } catch (error) {
+          talker.warning('Failed to clean update artifact $name: $error');
+        }
+      }
+      return deleted;
+    } catch (error) {
+      talker.warning('Failed to clean previous update artifacts: $error');
+      return 0;
+    }
+  }
+
+  /// 流式下载更新文件到临时目录
+  Future<String?> downloadUpdate(
+    String downloadUrl, {
+    void Function(int received, int total)? onProgress,
+  }) async {
+    final uri = Uri.tryParse(downloadUrl);
+    if (uri == null) return null;
+
+    final tempDir = await _tempDirectory();
+    final fileName = tempFileNameFor(downloadUrl);
+    final tempFile = File(p.join(tempDir.path, fileName));
+    IOSink? sink;
 
     try {
-      final response = await http
-          .get(Uri.parse(downloadUrl))
-          .timeout(const Duration(minutes: 60));
+      await cleanupPreviousUpdateArtifacts();
+      await tempDir.create(recursive: true);
+
+      final request = http.Request('GET', uri);
+      final response = await _client
+          .send(request)
+          .timeout(const Duration(seconds: 30));
       if (response.statusCode < 200 || response.statusCode >= 300) {
         talker.warning('Update download failed: HTTP ${response.statusCode}');
         return null;
       }
-      await tempFile.writeAsBytes(response.bodyBytes, flush: true);
+
+      final total = response.contentLength ?? -1;
+      sink = tempFile.openWrite();
+      var received = 0;
+      await for (final chunk in response.stream.timeout(
+        const Duration(seconds: 60),
+      )) {
+        sink.add(chunk);
+        received += chunk.length;
+        onProgress?.call(received, total);
+      }
+      await sink.flush();
+      await sink.close();
+      sink = null;
+      onProgress?.call(received, total > 0 ? total : received);
+      return tempFile.path;
     } catch (error, stackTrace) {
       talker.error('Update download failed', error, stackTrace);
+      try {
+        await sink?.close();
+      } catch (_) {}
+      await _deleteFile(tempFile.path);
       return null;
     }
+  }
 
-    // 非 Android：缓存目录即最终目标
-    if (kIsWeb || !Platform.isAndroid) {
-      return tempFile.path;
-    }
+  /// 删除不再需要的更新文件
+  Future<void> discardUpdateArtifact(String? filePath) => _deleteFile(filePath);
 
-    // Android：通过 MediaStore 写入公共 Downloads
+  static Future<void> _deleteFile(String? filePath) async {
+    if (filePath == null || filePath.isEmpty) return;
     try {
-      final saved = await _channel.invokeMethod<String>(
-        'saveFileToDownloads',
-        {'srcPath': tempFile.path, 'displayName': fileName},
-      );
-      if (saved != null && saved.isNotEmpty) {
-        try {
-          await tempFile.delete();
-        } catch (_) {}
-        talker.info('Update saved to public Downloads: $saved');
-        return saved;
-      }
-    } catch (error, stackTrace) {
-      talker.error(
-        'Failed to save update via MediaStore, falling back to cache',
-        error,
-        stackTrace,
-      );
+      final file = File(filePath);
+      if (await file.exists()) await file.delete();
+    } catch (error) {
+      talker.warning('Failed to delete update file $filePath: $error');
     }
-    return tempFile.path;
+  }
+
+  /// Windows 静默安装器参数
+  static const List<String> windowsInstallArguments = <String>[
+    '/SP-',
+    '/SILENT',
+    '/SUPPRESSMSGBOXES',
+    '/NORESTART',
+    '/CLOSEAPPLICATIONS',
+    '/LOG',
+  ];
+
+  /// 运行已下载的 Windows 安装器
+  Future<bool> runWindowsInstaller(
+    String executablePath, {
+    WindowsInstallerRunner? runner,
+  }) async {
+    try {
+      final result = await (runner ?? _runInstallerProcess)(
+        executablePath,
+        windowsInstallArguments,
+      );
+      return result.exitCode == 0;
+    } catch (error, stackTrace) {
+      talker.error('Failed to launch Windows installer', error, stackTrace);
+      return false;
+    }
+  }
+
+  /// 从 Linux AppImage 压缩包中安全解压
+  @visibleForTesting
+  static Future<String?> extractAppImageFromZip(
+    String zipPath,
+    Directory destination,
+  ) async {
+    final archive = ZipDecoder().decodeBytes(await File(zipPath).readAsBytes());
+    final root = p.canonicalize(destination.path);
+    String? appImage;
+    for (final entry in archive) {
+      final rawName = entry.name.replaceAll('\\', '/');
+      final relative = rawName.startsWith('/') ? rawName.substring(1) : rawName;
+      if (relative.isEmpty) continue;
+      final target = p.canonicalize(p.join(destination.path, relative));
+      if (target != root && !p.isWithin(root, target)) {
+        talker.warning('Skipping unsafe archive entry: ${entry.name}');
+        continue;
+      }
+      if (entry.isFile) {
+        final file = File(target);
+        await file.parent.create(recursive: true);
+        await file.writeAsBytes(entry.content as List<int>, flush: true);
+        if (target.toLowerCase().endsWith('.appimage')) appImage = target;
+      } else {
+        await Directory(target).create(recursive: true);
+      }
+    }
+    return appImage;
+  }
+
+  /// 安装 Linux AppImage
+  Future<String?> installLinuxAppImage(
+    String zipPath, {
+    Directory? homeOverride,
+  }) async {
+    Directory? extractDir;
+    try {
+      final tempDir = await _tempDirectory();
+      final stamp = DateTime.now().millisecondsSinceEpoch;
+      extractDir = Directory(
+        p.join(tempDir.path, '${_linuxPrefix}extract-$stamp'),
+      );
+      await extractDir.create(recursive: true);
+
+      final appImage = await extractAppImageFromZip(zipPath, extractDir);
+      if (appImage == null) {
+        talker.warning('Linux update archive contains no AppImage');
+        return null;
+      }
+
+      final homePath = homeOverride?.path ?? Platform.environment['HOME'];
+      if (homePath == null || homePath.isEmpty) return null;
+      final destinationDir = Directory(p.join(homePath, '.local', 'bin'));
+      await destinationDir.create(recursive: true);
+      final destinationPath = p.join(
+        destinationDir.path,
+        'touchfish-client.AppImage',
+      );
+      final stagingFile = File('$destinationPath.new');
+      await File(appImage).copy(stagingFile.path);
+      final chmod = await Process.run('chmod', <String>[
+        '+x',
+        stagingFile.path,
+      ]);
+      if (chmod.exitCode != 0) {
+        talker.warning('Failed to chmod AppImage: ${chmod.stderr}');
+        await _deleteFile(stagingFile.path);
+        return null;
+      }
+      await stagingFile.rename(destinationPath);
+      return destinationPath;
+    } catch (error, stackTrace) {
+      talker.error('Linux update installation failed', error, stackTrace);
+      return null;
+    } finally {
+      try {
+        if (extractDir != null && await extractDir.exists()) {
+          await extractDir.delete(recursive: true);
+        }
+      } catch (_) {}
+    }
+  }
+
+  /// Android 原生下载系统安装器
+  Future<void> installAndroidUpdate(
+    String url, {
+    required String apkName,
+  }) async {
+    if (!Platform.isAndroid) return;
+    AzhonAppUpdate.dispose();
+    AzhonAppUpdate.listener((ResultModel result) {
+      if (result.type == ResultType.done) {
+        final apkPath = result.apk;
+        unawaited(
+          Future<void>.delayed(const Duration(seconds: 10), () async {
+            await _deleteFile(apkPath);
+          }),
+        );
+      } else if (result.type == ResultType.error) {
+        talker.warning(
+          'Android update download failed: ${result.exception ?? 'unknown'}',
+        );
+      }
+    });
+    try {
+      await AzhonAppUpdate.update(
+        UpdateModel(url, apkName, 'ic_launcher', releasePageBaseUrl),
+      );
+    } catch (error, stackTrace) {
+      AzhonAppUpdate.dispose();
+      talker.error('Android update failed to start', error, stackTrace);
+      rethrow;
+    }
   }
 
   Future<void> revealFile(String filePath) async {
     try {
-      if (!kIsWeb && Platform.isAndroid) {
-        final result = await OpenFile.open(filePath);
-        if (result.type != ResultType.done) {
-          talker.warning('Failed to open update file: ${result.message}');
-        }
-        return;
-      }
-      final result = await launchUrl(Uri.file(filePath));
-      if (!result) {
-        talker.warning('Failed to reveal update file at $filePath');
+      final opened = await launchUrl(Uri.file(filePath));
+      if (!opened) {
+        talker.warning('Failed to open update file at $filePath');
       }
     } catch (error, stackTrace) {
       talker.error('Failed to reveal update file', error, stackTrace);
-    }
-  }
-
-  Future<void> launchFile(String filePath) async {
-    try {
-      final process = await Process.start(filePath, const <String>[]);
-      talker.info('Launched installer PID: ${process.pid}');
-    } catch (error, stackTrace) {
-      talker.error('Failed to launch installer', error, stackTrace);
     }
   }
 }
