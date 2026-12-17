@@ -1,3 +1,5 @@
+import 'notification_category.dart';
+
 class NotificationInfo {
   final int id;
   final double timeStamp;
@@ -295,6 +297,13 @@ class NotificationInfo {
   bool get isPunishmentEvent => event.startsWith('punishment.');
   bool get isGroupEvent => event.startsWith('group.');
   bool get isAuthEvent => event.startsWith('auth.');
+  bool get isTicketEvent => event.startsWith('ticket.');
+
+  /// 一级分类
+  NotificationCategory get category => notificationCategoryForEvent(event);
+
+  bool get isPriority => isPriorityNotificationEvent(event);
+
   bool get isInviteEvent =>
       isFriendEvent ||
       event == 'group.invited' ||

@@ -1963,6 +1963,16 @@
   "punishmentCreateSuccess": "Punishment applied",
   "punishmentCreateFailed": "Operation failed",
   "notificationFilterAll": "All",
+  "notificationFilterImportant": "Important",
+  "notificationFilterTicket": "Tickets",
+  "notificationPriorityEmpty": "No important notifications",
+  "notificationPriorityEmptyHint": "Announcements and routine updates are under All or their own pages",
+  "notificationPriorityMore": "{count, plural, =1{1 more notification} other{{count} more notifications}}",
+  "@notificationPriorityMore": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
   "notificationSummary": "{total} notifications · {unread} unread",
   "@notificationSummary": {
     "placeholders": {

@@ -86,7 +86,19 @@ void main() {
       );
       expect(
         AppNotification.routeFor(notification(event: 'friend.request')),
-        '/account',
+        '/friends/requests',
+      );
+      expect(
+        AppNotification.routeFor(
+          notification(event: 'ticket.replied', meta: const {'ticket_id': 7}),
+        ),
+        '/tickets',
+      );
+      expect(
+        AppNotification.routeFor(
+          notification(event: 'group.invited', meta: const {'gid': 8}),
+        ),
+        '/group/8',
       );
     });
   });

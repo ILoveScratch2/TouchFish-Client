@@ -5022,6 +5022,30 @@ class AppLocalizationsEn extends AppLocalizations {
   String get notificationFilterAll => 'All';
 
   @override
+  String get notificationFilterImportant => 'Important';
+
+  @override
+  String get notificationFilterTicket => 'Tickets';
+
+  @override
+  String get notificationPriorityEmpty => 'No important notifications';
+
+  @override
+  String get notificationPriorityEmptyHint =>
+      'Announcements and routine updates are under All or their own pages';
+
+  @override
+  String notificationPriorityMore(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count more notifications',
+      one: '1 more notification',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String notificationSummary(int total, int unread) {
     return '$total notifications · $unread unread';
   }

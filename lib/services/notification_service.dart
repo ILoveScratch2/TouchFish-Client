@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/notification_model.dart';
+import '../models/notification_category.dart';
 import '../models/app_notification.dart';
 import '../services/api/tf_api_client.dart';
 import '../services/auth_state.dart';
@@ -66,22 +67,29 @@ class NotificationService extends ChangeNotifier {
   int? _activeUid;
   String? _activeBaseUrl;
 
-  Iterable<NotificationInfo> get _visibleNotifications =>
-      _allNotifications.where((n) => !n.isTransientEvent);
+  /// 通知中心可见的系统事件
+  Iterable<NotificationInfo> get _visibleNotifications => _allNotifications
+      .where((n) => !n.isTransientEvent && !n.isMessageEvent);
 
   List<NotificationInfo> get allNotifications =>
       List.unmodifiable(_visibleNotifications);
+
+  List<NotificationInfo> get priorityNotifications =>
+      _visibleNotifications.where((n) => n.isPriority).toList();
 
   int get unreadCount => _unreadCount;
 
   List<NotificationInfo> get friendNotifications => _visibleNotifications
       .where(
-        (n) => n.isFriendEvent && !_handledFriendSenders.contains(n.senderUid),
+        (n) =>
+            n.category == NotificationCategory.friend &&
+            !_handledFriendSenders.contains(n.senderUid),
       )
       .toList();
 
-  List<NotificationInfo> get announcementNotifications =>
-      _visibleNotifications.where((n) => n.isAnnouncementEvent).toList();
+  List<NotificationInfo> get announcementNotifications => _visibleNotifications
+      .where((n) => n.category == NotificationCategory.announcement)
+      .toList();
 
   List<NotificationInfo> get inviteNotifications => _visibleNotifications
       .where(
@@ -91,25 +99,29 @@ class NotificationService extends ChangeNotifier {
             (!n.isFriendEvent || !_handledFriendSenders.contains(n.senderUid)),
       )
       .toList();
-  List<NotificationInfo> get forumNotifications =>
-      _visibleNotifications.where((n) => n.isForumEvent).toList();
+  List<NotificationInfo> get forumNotifications => _visibleNotifications
+      .where((n) => n.category == NotificationCategory.forum)
+      .toList();
   List<NotificationInfo> get groupNotifications => _visibleNotifications
       .where(
-        (n) => n.isGroupEvent && !_handledInviteKeys.contains(n.identityKey),
+        (n) =>
+            n.category == NotificationCategory.group &&
+            !_handledInviteKeys.contains(n.identityKey),
       )
       .toList();
 
-  /// 系统类
-  /// 不属于好友/论坛/群组的都算
-  List<NotificationInfo> get systemNotifications => _visibleNotifications
-      .where(
-        (n) =>
-            !n.isMessageEvent &&
-            !n.isFriendEvent &&
-            !n.isForumEvent &&
-            !n.isGroupEvent,
-      )
+  /// 工单通知
+  List<NotificationInfo> get ticketNotifications => _visibleNotifications
+      .where((n) => n.category == NotificationCategory.ticket)
       .toList();
+
+  /// 系统类：账号安全、处罚与未知系统事件
+  /// （好友/论坛/群组/工单/公告均有独立分类）
+  List<NotificationInfo> get systemNotifications => _visibleNotifications
+      .where((n) => n.category == NotificationCategory.system)
+      .toList();
+
+  int get priorityUnreadCount => categoryUnreadCount(priorityNotifications);
 
   int get announcementUnreadCount =>
       categoryUnreadCount(announcementNotifications);
@@ -119,6 +131,7 @@ class NotificationService extends ChangeNotifier {
   int get inviteUnreadCount => categoryUnreadCount(inviteNotifications);
   int get forumUnreadCount => categoryUnreadCount(forumNotifications);
   int get groupUnreadCount => categoryUnreadCount(groupNotifications);
+  int get ticketUnreadCount => categoryUnreadCount(ticketNotifications);
 
   @visibleForTesting
   static int categoryUnreadCount(Iterable<NotificationInfo> notifications) =>
@@ -720,6 +733,11 @@ class NotificationService extends ChangeNotifier {
 
   Future<bool> markAnnouncementRead() =>
       _markCategoryRead(announcementNotifications);
+
+  Future<bool> markPriorityRead() => _markCategoryRead(priorityNotifications);
+
+  /// 工单类
+  Future<bool> markTicketRead() => _markCategoryRead(ticketNotifications);
 
   /// 系统类
   Future<bool> markSystemRead() => _markCategoryRead(systemNotifications);

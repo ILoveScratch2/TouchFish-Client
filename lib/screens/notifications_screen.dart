@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 import '../l10n/app_localizations.dart';
 import '../models/app_notification.dart';
+import '../models/notification_category.dart';
 import '../models/notification_model.dart';
 import '../routes/app_routes.dart';
 import '../services/notification_service.dart';
@@ -13,8 +15,23 @@ import '../utils/format.dart';
 import '../widgets/ui/empty_state.dart';
 import '../widgets/ui/error_state.dart';
 import '../widgets/ui/loading_indicator.dart';
+import '../widgets/ui/page_backdrop.dart';
+import '../widgets/ui/refreshable.dart';
 
-enum NotificationFilter { all, system, forum, friend, group }
+/// 通知中心分类。
+///
+/// 顺序即页面顶部 Tab 顺序；第一项「重点」是默认落地的第一屏，
+/// 只展示需要优先关注的通知，避免公告/工单回执等常规通知淹没重点。
+enum NotificationFilter {
+  priority,
+  all,
+  system,
+  forum,
+  friend,
+  group,
+  ticket,
+  announcement,
+}
 
 /// 通知中心
 /// 独立页面
@@ -25,31 +42,55 @@ class NotificationsScreen extends StatefulWidget {
   State<NotificationsScreen> createState() => _NotificationsScreenState();
 }
 
-class _NotificationsScreenState extends State<NotificationsScreen> {
+class _NotificationsScreenState extends State<NotificationsScreen>
+    with SingleTickerProviderStateMixin {
   bool _markingAll = false;
-
-  NotificationFilter _filter = NotificationFilter.all;
 
   /// 触底补拉更早通知的距离
   static const double _loadMoreThreshold = 320;
 
   final ScrollController _scrollController = ScrollController();
 
+  late final TabController _tabController = TabController(
+    length: NotificationFilter.values.length,
+    vsync: this,
+  );
+
   AppLocalizations get l10n => AppLocalizations.of(context)!;
+
+  NotificationFilter get _filter =>
+      NotificationFilter.values[_tabController.index];
 
   @override
   void initState() {
     super.initState();
     _scrollController.addListener(_onScroll);
+    _tabController.addListener(_onTabChanged);
     // 打开时补拉
     unawaited(NotificationService.instance.fetchNotifications());
   }
 
   @override
   void dispose() {
+    _tabController.removeListener(_onTabChanged);
+    _tabController.dispose();
     _scrollController.removeListener(_onScroll);
     _scrollController.dispose();
     super.dispose();
+  }
+
+  void _onTabChanged() {
+    if (!mounted) return;
+    // 切换分类后回到列表顶部，避免沿用上一个分类的滚动位置
+    if (_scrollController.hasClients) {
+      _scrollController.jumpTo(0);
+    }
+    setState(() {});
+  }
+
+  void _selectFilter(NotificationFilter filter) {
+    if (_tabController.index == filter.index) return;
+    _tabController.animateTo(filter.index);
   }
 
   void _onScroll() {
@@ -63,9 +104,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     unawaited(NotificationService.instance.loadMoreNotifications());
   }
 
-  List<NotificationInfo> _source() {
+  List<NotificationInfo> _source(NotificationFilter filter) {
     final service = NotificationService.instance;
-    switch (_filter) {
+    switch (filter) {
+      case NotificationFilter.priority:
+        return service.priorityNotifications;
       case NotificationFilter.all:
         return service.allNotifications;
       case NotificationFilter.system:
@@ -76,24 +119,14 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         return service.friendNotifications;
       case NotificationFilter.group:
         return service.groupNotifications;
+      case NotificationFilter.ticket:
+        return service.ticketNotifications;
+      case NotificationFilter.announcement:
+        return service.announcementNotifications;
     }
   }
 
-  int _countFor(NotificationFilter filter) {
-    final service = NotificationService.instance;
-    switch (filter) {
-      case NotificationFilter.all:
-        return service.allNotifications.length;
-      case NotificationFilter.system:
-        return service.systemNotifications.length;
-      case NotificationFilter.forum:
-        return service.forumNotifications.length;
-      case NotificationFilter.friend:
-        return service.friendNotifications.length;
-      case NotificationFilter.group:
-        return service.groupNotifications.length;
-    }
-  }
+  int _countFor(NotificationFilter filter) => _source(filter).length;
 
   Future<void> _openNotification(NotificationInfo notification) async {
     final service = NotificationService.instance;
@@ -119,7 +152,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              leading: const Icon(Icons.delete_outline),
+              leading: const Icon(Symbols.delete_outline),
               title: Text(l10n.notificationDelete),
               onTap: () => Navigator.pop(sheetContext, true),
             ),
@@ -134,11 +167,13 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     final l10n = AppLocalizations.of(context)!;
     final service = NotificationService.instance;
     final filter = _filter;
-    final pending = _source().where((n) => n.readAt == null).length;
+    final pending = _source(filter).where((n) => n.readAt == null).length;
     if (mounted) setState(() => _markingAll = true);
     try {
       final bool success;
       switch (filter) {
+        case NotificationFilter.priority:
+          success = await service.markPriorityRead();
         case NotificationFilter.all:
           // 服务端整表标记
           success = await service.markAllRead();
@@ -150,6 +185,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           success = await service.markFriendRead();
         case NotificationFilter.group:
           success = await service.markGroupRead();
+        case NotificationFilter.ticket:
+          success = await service.markTicketRead();
+        case NotificationFilter.announcement:
+          success = await service.markAnnouncementRead();
       }
       if (!success && (filter == NotificationFilter.all || pending > 0)) {
         TouchFishSnackbarService.instance.show(
@@ -177,188 +216,292 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       listenable: NotificationService.instance,
       builder: (context, _) {
         final l10n = AppLocalizations.of(context)!;
+        final theme = Theme.of(context);
         final service = NotificationService.instance;
-        final notifs = _source();
+        final filter = _filter;
+        final notifs = _source(filter);
         final unread = notifs.where((n) => n.readAt == null).length;
-        // 概览用同一份
         final all = service.allNotifications;
-        final total = all.length;
-        final totalUnread = all.where((n) => n.readAt == null).length;
-        final canMarkAllRead = _filter == NotificationFilter.all
+        final canMarkAllRead = filter == NotificationFilter.all
             ? unread > 0 || service.unreadCount > 0
             : unread > 0;
 
-        return Scaffold(
-          appBar: AppBar(
-            title: Text(l10n.notificationTitle),
-            leading: IconButton(
-              icon: const Icon(Icons.arrow_back),
-              tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-              onPressed: _goBack,
+        // 页面没有卡片托底，背景图模式下与管理页同款补一层整页叠加，
+        // 否则列表项会直接浮在壁纸上。
+        return TFPageBackdrop(
+          child: Scaffold(
+            appBar: AppBar(
+              title: Text(l10n.notificationTitle),
+              leading: IconButton(
+                icon: const Icon(Symbols.arrow_back),
+                tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                onPressed: _goBack,
+              ),
+              actions: [
+                if (canMarkAllRead)
+                  TextButton(
+                    onPressed: _markingAll ? null : _markAllRead,
+                    child: _markingAll
+                        ? const SizedBox.square(
+                            dimension: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : Text(l10n.notificationMarkAllRead),
+                  ),
+                IconButton(
+                  tooltip: l10n.refresh,
+                  icon: const Icon(Symbols.refresh),
+                  onPressed: () => unawaited(
+                    NotificationService.instance.fetchNotifications(),
+                  ),
+                ),
+                const SizedBox(width: TFSpace.xs),
+              ],
+              bottom: TabBar(
+                controller: _tabController,
+                isScrollable: true,
+                tabAlignment: TabAlignment.start,
+                tabs: [
+                  for (final value in NotificationFilter.values)
+                    _buildTab(value),
+                ],
+              ),
             ),
-            actions: [
-              if (canMarkAllRead)
-                TextButton(
-                  onPressed: _markingAll ? null : _markAllRead,
-                  child: _markingAll
-                      ? const SizedBox.square(
-                          dimension: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : Text(l10n.notificationMarkAllRead),
-                ),
-              IconButton(
-                tooltip: l10n.refresh,
-                icon: const Icon(Icons.refresh),
-                onPressed: () =>
-                    unawaited(NotificationService.instance.fetchNotifications()),
-              ),
-              const SizedBox(width: TFSpace.xs),
-            ],
-          ),
-          body: Column(
-            children: [
-              // 概览
-              if (total > 0)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    TFSpace.lg,
-                    TFSpace.sm,
-                    TFSpace.lg,
-                    0,
-                  ),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      l10n.notificationSummary(total, totalUnread),
-                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
+            body: Column(
+              children: [
+                if (notifs.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      TFSpace.lg,
+                      TFSpace.md,
+                      TFSpace.lg,
+                      TFSpace.xs,
                     ),
-                  ),
-                ),
-              // 分类筛选
-              SizedBox(
-                height: 48,
-                child: ListView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: TFSpace.lg,
-                    vertical: TFSpace.sm,
-                  ),
-                  children: [
-                    _filterChip(
-                      NotificationFilter.all,
-                      l10n.notificationFilterAll,
-                    ),
-                    _filterChip(
-                      NotificationFilter.system,
-                      l10n.notificationFilterSystem,
-                    ),
-                    _filterChip(
-                      NotificationFilter.forum,
-                      l10n.notificationFilterForum,
-                    ),
-                    _filterChip(
-                      NotificationFilter.friend,
-                      l10n.notificationFilterFriend,
-                    ),
-                    _filterChip(
-                      NotificationFilter.group,
-                      l10n.notificationFilterGroup,
-                    ),
-                  ],
-                ),
-              ),
-              const Divider(height: 1),
-              Expanded(
-                child: service.isLoading && notifs.isEmpty
-                    ? const LoadingIndicator()
-                    : service.error != null && notifs.isEmpty
-                    ? ErrorState(
-                        title: l10n.commonLoadFailed,
-                        onRetry: () =>
-                            NotificationService.instance.forceRefresh(),
-                        retryLabel: l10n.retry,
-                      )
-                    : notifs.isEmpty
-                    ? EmptyState(
-                        icon: Icons.notifications_none,
-                        title: l10n.notificationEmpty,
-                        description: l10n.notificationEmptyDescription,
-                      )
-                    : ListView.separated(
-                        controller: _scrollController,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: TFSpace.md,
-                          vertical: TFSpace.sm,
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        l10n.notificationSummary(notifs.length, unread),
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
                         ),
-                        // 底部状态
-                        itemCount: notifs.length + 1,
-                        separatorBuilder: (_, _) =>
-                            const SizedBox(height: TFSpace.sm),
-                        itemBuilder: (context, index) {
-                          if (index >= notifs.length) {
-                            return _buildListFooter(context);
-                          }
-                          final notif = notifs[index];
-                          return Dismissible(
-                            key: ValueKey('notification-${notif.id}'),
-                            direction: DismissDirection.endToStart,
-                            background: _buildDeleteBackground(context),
-                            confirmDismiss: (_) => _deleteNotification(notif),
-                            child: Semantics(
-                              onDismiss: () => _deleteNotification(notif),
-                              child: GestureDetector(
-                                onLongPress: () => _showNotificationActions(notif),
-                                child: _NotificationCard(
-                                  notification: notif,
-                                  onTap: () => _openNotification(notif),
-                                ),
-                              ),
-                            ),
-                          );
-                        },
                       ),
-              ),
-            ],
+                    ),
+                  ),
+                Expanded(
+                  child: service.isLoading && notifs.isEmpty
+                      ? const LoadingIndicator()
+                      : service.error != null && notifs.isEmpty
+                      ? ErrorState(
+                          title: l10n.commonLoadFailed,
+                          onRetry: () =>
+                              NotificationService.instance.forceRefresh(),
+                          retryLabel: l10n.retry,
+                        )
+                      : notifs.isEmpty
+                      ? _buildEmptyState(context, filter, all.isEmpty)
+                      : _buildList(context, filter, notifs, all),
+                ),
+              ],
+            ),
           ),
         );
       },
     );
   }
 
+  Tab _buildTab(NotificationFilter filter) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final count = _countFor(filter);
+    final selected = _tabController.index == filter.index;
+    final foreground = selected
+        ? colorScheme.primary
+        : colorScheme.onSurfaceVariant;
+    final labelStyle = theme.textTheme.titleSmall?.copyWith(
+      color: foreground,
+      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+    );
+    return Tab(
+      height: 44,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(_labelFor(l10n, filter), style: labelStyle),
+          if (count > 0) ...[
+            const SizedBox(width: 6),
+            Text(
+              '$count',
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: foreground.withValues(alpha: 0.8),
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  String _labelFor(AppLocalizations l10n, NotificationFilter filter) {
+    switch (filter) {
+      case NotificationFilter.priority:
+        return l10n.notificationFilterImportant;
+      case NotificationFilter.all:
+        return l10n.notificationFilterAll;
+      case NotificationFilter.system:
+        return l10n.notificationFilterSystem;
+      case NotificationFilter.forum:
+        return l10n.notificationFilterForum;
+      case NotificationFilter.friend:
+        return l10n.notificationFilterFriend;
+      case NotificationFilter.group:
+        return l10n.notificationFilterGroup;
+      case NotificationFilter.ticket:
+        return l10n.notificationFilterTicket;
+      case NotificationFilter.announcement:
+        return l10n.notificationTabAnnouncements;
+    }
+  }
+
+  Widget _buildEmptyState(
+    BuildContext context,
+    NotificationFilter filter,
+    bool allEmpty,
+  ) {
+    final l10n = AppLocalizations.of(context)!;
+    final Widget empty;
+    if (filter == NotificationFilter.priority && !allEmpty) {
+      empty = EmptyState(
+        icon: Symbols.notifications_active,
+        title: l10n.notificationPriorityEmpty,
+        description: l10n.notificationPriorityEmptyHint,
+        action: FilledButton.tonal(
+          onPressed: () => _selectFilter(NotificationFilter.all),
+          child: Text(l10n.notificationViewAll),
+        ),
+      );
+    } else {
+      empty = EmptyState(
+        icon: filter == NotificationFilter.priority
+            ? Symbols.notifications_off
+            : _iconForFilter(filter),
+        title: l10n.notificationEmpty,
+        description: l10n.notificationEmptyDescription,
+      );
+    }
+    return RefreshIndicator(
+      onRefresh: () => NotificationService.instance.forceRefresh(),
+      child: ScrollableFill(child: empty),
+    );
+  }
+
+  Widget _buildList(
+    BuildContext context,
+    NotificationFilter filter,
+    List<NotificationInfo> notifs,
+    List<NotificationInfo> all,
+  ) {
+    final service = NotificationService.instance;
+    final otherCount = filter == NotificationFilter.priority
+        ? all.where((n) => !n.isPriority).length
+        : 0;
+
+    return RefreshIndicator(
+      onRefresh: () => service.forceRefresh(),
+      child: ListView.separated(
+        controller: _scrollController,
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.only(top: TFSpace.xs, bottom: TFSpace.xl),
+        itemCount: notifs.length + 1,
+        separatorBuilder: (context, index) {
+          if (index >= notifs.length - 1) return const SizedBox.shrink();
+          return const Divider(height: 1, indent: 72);
+        },
+        itemBuilder: (context, index) {
+          if (index >= notifs.length) {
+            return _buildListFooter(
+              context,
+              filter: filter,
+              otherCount: otherCount,
+            );
+          }
+          final notif = notifs[index];
+          return _NotificationTile(
+            notification: notif,
+            onTap: () => _openNotification(notif),
+            onLongPress: () => _showNotificationActions(notif),
+            confirmDismiss: () => _deleteNotification(notif),
+          );
+        },
+      ),
+    );
+  }
+
   /// 列表底部
-  Widget _buildListFooter(BuildContext context) {
+  Widget _buildListFooter(
+    BuildContext context, {
+    required NotificationFilter filter,
+    required int otherCount,
+  }) {
     final l10n = AppLocalizations.of(context)!;
     final service = NotificationService.instance;
     final theme = Theme.of(context);
-    if (service.isLoadingMore) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(vertical: TFSpace.lg),
-        child: Center(
-          child: SizedBox(
-            width: 20,
-            height: 20,
-            child: CircularProgressIndicator(strokeWidth: 2),
+    final colorScheme = theme.colorScheme;
+
+    final children = <Widget>[];
+
+    if (filter == NotificationFilter.priority && otherCount > 0) {
+      children.add(
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            TFSpace.lg,
+            TFSpace.md,
+            TFSpace.lg,
+            TFSpace.xs,
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  l10n.notificationPriorityMore(otherCount),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+              TextButton(
+                onPressed: () => _selectFilter(NotificationFilter.all),
+                child: Text(l10n.notificationViewAll),
+              ),
+            ],
           ),
         ),
       );
     }
-    if (!service.hasMore) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: TFSpace.lg),
-        child: Center(
-          child: Text(
-            l10n.notificationNoMore,
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
+
+    if (service.isLoadingMore) {
+      children.add(const InlineLoadingIndicator());
+    } else if (!service.hasMore) {
+      children.add(
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: TFSpace.xl),
+          child: Center(
+            child: Text(
+              l10n.notificationNoMore,
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
             ),
           ),
         ),
       );
     }
-    return const SizedBox(height: TFSpace.md);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: children,
+    );
   }
 
   Future<bool> _deleteNotification(NotificationInfo notification) async {
@@ -375,75 +518,40 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     return success;
   }
 
-  Widget _buildDeleteBackground(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    final colorScheme = Theme.of(context).colorScheme;
-    return Container(
-      alignment: Alignment.centerRight,
-      padding: const EdgeInsets.symmetric(horizontal: TFSpace.xl),
-      decoration: BoxDecoration(
-        color: colorScheme.errorContainer,
-        borderRadius: BorderRadius.circular(TFRadius.card),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            Icons.delete_outline,
-            size: TFSize.iconSm,
-            color: colorScheme.onErrorContainer,
-          ),
-          const SizedBox(width: TFSpace.xs),
-          Text(
-            l10n.notificationSwipeToDelete,
-            style: Theme.of(context).textTheme.labelMedium?.copyWith(
-              color: colorScheme.onErrorContainer,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _filterChip(NotificationFilter value, String label) {
-    final count = _countFor(value);
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final selected = _filter == value;
-    return Padding(
-      padding: const EdgeInsets.only(right: TFSpace.sm),
-      child: FilterChip(
-        selected: selected,
-        showCheckmark: false,
-        label: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(label),
-            if (count > 0) ...[
-              const SizedBox(width: TFSpace.xs),
-              Text(
-                '$count',
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: selected
-                      ? colorScheme.onSecondaryContainer
-                      : colorScheme.onSurfaceVariant,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ],
-        ),
-        onSelected: (_) => setState(() => _filter = value),
-      ),
-    );
+  static IconData _iconForFilter(NotificationFilter filter) {
+    switch (filter) {
+      case NotificationFilter.priority:
+        return Symbols.notifications_active;
+      case NotificationFilter.all:
+        return Symbols.notifications;
+      case NotificationFilter.system:
+        return Symbols.shield;
+      case NotificationFilter.forum:
+        return Symbols.forum;
+      case NotificationFilter.friend:
+        return Symbols.person_add;
+      case NotificationFilter.group:
+        return Symbols.group;
+      case NotificationFilter.ticket:
+        return Symbols.support_agent;
+      case NotificationFilter.announcement:
+        return Symbols.campaign;
+    }
   }
 }
 
-class _NotificationCard extends StatelessWidget {
+class _NotificationTile extends StatelessWidget {
   final NotificationInfo notification;
   final VoidCallback onTap;
+  final VoidCallback onLongPress;
+  final Future<bool> Function() confirmDismiss;
 
-  const _NotificationCard({required this.notification, required this.onTap});
+  const _NotificationTile({
+    required this.notification,
+    required this.onTap,
+    required this.onLongPress,
+    required this.confirmDismiss,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -451,116 +559,133 @@ class _NotificationCard extends StatelessWidget {
     final colorScheme = theme.colorScheme;
     final l10n = AppLocalizations.of(context)!;
     final unread = notification.readAt == null;
-    final timeLabel = _formatRelativeTime(
-      context,
-      notification.dateTime,
-    );
+    final timeLabel = _formatRelativeTime(context, notification.dateTime);
+    final dangerous =
+        notification.isPunishmentEvent || notification.isAuthEvent;
 
     final icon = _iconFor(notification);
-    final accent = _accentFor(colorScheme, notification);
+    final accentBackground = dangerous
+        ? colorScheme.errorContainer
+        : colorScheme.secondaryContainer;
+    final accentForeground = dangerous
+        ? colorScheme.onErrorContainer
+        : colorScheme.onSecondaryContainer;
     final category = _categoryLabel(l10n, notification);
-
-    final cardBase = colorScheme.surfaceContainerLow;
-    final unreadColor = Color.alphaBlend(
-      colorScheme.primaryContainer.withValues(alpha: 0.3),
-      cardBase,
+    final hasContent = notification.content.trim().isNotEmpty;
+    final unreadTint = colorScheme.primary.withValues(
+      alpha: theme.brightness == Brightness.dark ? 0.10 : 0.05,
     );
 
-    return Card(
-      margin: EdgeInsets.zero,
-      elevation: 0,
-      clipBehavior: Clip.antiAlias,
-      color: unread ? unreadColor : cardBase,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(TFRadius.card),
-        side: BorderSide(
-          color: unread
-              ? colorScheme.primary.withValues(alpha: 0.35)
-              : colorScheme.outlineVariant.withValues(alpha: 0.45),
-        ),
-      ),
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(TFSpace.md),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: TFSize.avatarMd,
-                height: TFSize.avatarMd,
-                decoration: BoxDecoration(
-                  color: accent.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(TFRadius.md),
-                ),
-                child: Icon(icon, color: accent, size: TFSize.iconMd),
+    return Dismissible(
+      key: ValueKey('notification-${notification.id}'),
+      direction: DismissDirection.endToStart,
+      background: _DeleteBackground(label: l10n.notificationSwipeToDelete),
+      confirmDismiss: (_) => confirmDismiss(),
+      child: Semantics(
+        onDismiss: () {
+          unawaited(confirmDismiss());
+        },
+        child: Material(
+          color: unread ? unreadTint : Colors.transparent,
+          child: ListTile(
+            onTap: onTap,
+            onLongPress: onLongPress,
+            isThreeLine: hasContent,
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: TFSpace.lg,
+              vertical: TFSpace.xs,
+            ),
+            leading: CircleAvatar(
+              radius: TFSize.avatarMd / 2,
+              backgroundColor: accentBackground,
+              foregroundColor: accentForeground,
+              child: Icon(icon, size: TFSize.iconMd),
+            ),
+            title: Text(
+              notification.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.titleMedium?.copyWith(
+                color: colorScheme.onSurface,
+                fontWeight: unread ? FontWeight.w600 : FontWeight.w400,
               ),
-              const SizedBox(width: TFSpace.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            notification.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.titleSmall?.copyWith(
-                              color: colorScheme.onSurface,
-                              fontWeight: unread
-                                  ? FontWeight.w700
-                                  : FontWeight.w500,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: TFSpace.sm),
-                        Text(
-                          timeLabel,
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: TFSpace.xs),
-                    Text(
+            ),
+            subtitle: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (hasContent)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(
                       notification.content,
-                      maxLines: 3,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall?.copyWith(
+                      style: theme.textTheme.bodyMedium?.copyWith(
                         color: colorScheme.onSurfaceVariant,
-                        height: 1.4,
+                        height: 1.35,
                       ),
                     ),
-                    const SizedBox(height: TFSpace.sm),
-                    Wrap(
-                      spacing: TFSpace.xs,
-                      runSpacing: TFSpace.xs,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        _Pill(
-                          label: category,
-                          color: accent,
-                        ),
-                        if (notification.locked)
-                          _Pill(
-                            label: l10n.notificationLockedBadge,
-                            color: colorScheme.error,
-                            icon: Icons.lock_outline,
-                          ),
-                        if (unread)
-                          _Pill(
-                            label: l10n.notificationUnreadBadge,
-                            color: colorScheme.primary,
-                          ),
-                      ],
+                  ),
+                const SizedBox(height: 4),
+                Wrap(
+                  spacing: TFSpace.xs,
+                  runSpacing: 2,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      category,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: unread
+                            ? colorScheme.primary
+                            : colorScheme.onSurfaceVariant,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
+                    Text(
+                      '·',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    Text(
+                      timeLabel,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    if (notification.locked) ...[
+                      const SizedBox(width: TFSpace.xs),
+                      Icon(
+                        Symbols.lock,
+                        size: TFSize.iconXs,
+                        color: colorScheme.error,
+                      ),
+                      Text(
+                        l10n.notificationLockedBadge,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: colorScheme.error,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
-              ),
-            ],
+              ],
+            ),
+            trailing: unread
+                ? Semantics(
+                    label: l10n.notificationUnreadBadge,
+                    child: Container(
+                      key: ValueKey('notification-unread-${notification.id}'),
+                      width: 10,
+                      height: 10,
+                      decoration: BoxDecoration(
+                        color: colorScheme.primary,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  )
+                : null,
           ),
         ),
       ),
@@ -568,30 +693,34 @@ class _NotificationCard extends StatelessWidget {
   }
 
   static IconData _iconFor(NotificationInfo notification) {
-    if (notification.isFriendEvent) return Icons.person_add_alt_1;
-    if (notification.isForumEvent) return Icons.forum_outlined;
-    if (notification.isGroupEvent) return Icons.group_outlined;
-    if (notification.isAnnouncementEvent) return Icons.campaign_outlined;
-    if (notification.isPunishmentEvent) return Icons.gavel;
-    if (notification.isAuthEvent) return Icons.admin_panel_settings_outlined;
-    return Icons.notifications_none;
-  }
-
-  static Color _accentFor(ColorScheme colorScheme, NotificationInfo n) {
-    if (n.isPunishmentEvent || n.isAuthEvent) return colorScheme.error;
-    if (n.isForumEvent) return colorScheme.tertiary;
-    if (n.isGroupEvent) return colorScheme.secondary;
-    return colorScheme.primary;
+    if (notification.isFriendEvent) return Symbols.person_add;
+    if (notification.isForumEvent) return Symbols.forum;
+    if (notification.isGroupEvent) return Symbols.group;
+    if (notification.isTicketEvent) return Symbols.support_agent;
+    if (notification.isAnnouncementEvent) return Symbols.campaign;
+    if (notification.isPunishmentEvent) return Symbols.gavel;
+    if (notification.isAuthEvent || notification.event == 'session_replaced') {
+      return Symbols.shield;
+    }
+    return Symbols.notifications;
   }
 
   static String _categoryLabel(AppLocalizations l10n, NotificationInfo n) {
-    if (n.isFriendEvent) return l10n.notificationFilterFriend;
-    if (n.isForumEvent) return l10n.notificationFilterForum;
-    if (n.isGroupEvent) return l10n.notificationFilterGroup;
-    if (n.isPunishmentEvent) return l10n.punishmentTitle;
-    if (n.isAnnouncementEvent) return l10n.navAnnouncement;
-    if (n.isAuthEvent) return l10n.notificationFilterSystem;
-    return l10n.notificationCategoryOther;
+    switch (n.category) {
+      case NotificationCategory.friend:
+        return l10n.notificationFilterFriend;
+      case NotificationCategory.forum:
+        return l10n.notificationFilterForum;
+      case NotificationCategory.group:
+        return l10n.notificationFilterGroup;
+      case NotificationCategory.ticket:
+        return l10n.notificationFilterTicket;
+      case NotificationCategory.announcement:
+        return l10n.notificationTabAnnouncements;
+      case NotificationCategory.system:
+        if (n.isPunishmentEvent) return l10n.punishmentTitle;
+        return l10n.notificationFilterSystem;
+    }
   }
 
   static String _formatRelativeTime(BuildContext context, DateTime dt) {
@@ -607,38 +736,33 @@ class _NotificationCard extends StatelessWidget {
   }
 }
 
-/// 小标签
-class _Pill extends StatelessWidget {
+/// 左滑删除背景（M3 全宽 errorContainer）
+class _DeleteBackground extends StatelessWidget {
   final String label;
-  final Color color;
-  final IconData? icon;
 
-  const _Pill({required this.label, required this.color, this.icon});
+  const _DeleteBackground({required this.label});
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: TFSpace.sm,
-        vertical: 2,
-      ),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(TFRadius.pill),
-      ),
+      color: colorScheme.errorContainer,
+      alignment: Alignment.centerRight,
+      padding: const EdgeInsets.symmetric(horizontal: TFSpace.xl),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (icon != null) ...[
-            Icon(icon, size: TFSize.iconXs, color: color),
-            const SizedBox(width: 3),
-          ],
+          Icon(
+            Symbols.delete_outline,
+            size: TFSize.iconMd,
+            color: colorScheme.onErrorContainer,
+          ),
+          const SizedBox(width: TFSpace.sm),
           Text(
             label,
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: color,
-              fontWeight: FontWeight.w600,
+            style: theme.textTheme.labelLarge?.copyWith(
+              color: colorScheme.onErrorContainer,
             ),
           ),
         ],

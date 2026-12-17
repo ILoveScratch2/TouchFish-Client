@@ -1861,6 +1861,16 @@
   "punishmentCreateSuccess": "处罚已生效",
   "punishmentCreateFailed": "操作失败",
   "notificationFilterAll": "所有",
+  "notificationFilterImportant": "重点",
+  "notificationFilterTicket": "工单",
+  "notificationPriorityEmpty": "暂无重点通知",
+  "notificationPriorityEmptyHint": "公告、常规回复等通知可在「全部」或对应页面查看",
+  "notificationPriorityMore": "另有 {count} 条普通通知",
+  "@notificationPriorityMore": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
   "notificationSummary": "共 {total} 条 · 未读 {unread} 条",
   "@notificationSummary": {
     "placeholders": {

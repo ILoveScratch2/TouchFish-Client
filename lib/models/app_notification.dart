@@ -111,6 +111,21 @@ class AppNotification {
       }
     }
     if (notification.isAnnouncementEvent) return '/announcement';
+    if (notification.isTicketEvent) return '/tickets';
+    if (notification.isFriendEvent) {
+      if (notification.event == 'friend.request') return '/friends/requests';
+      final senderUid = notification.senderUid;
+      if (senderUid != null) return '/user/$senderUid';
+      return '/account';
+    }
+    if (notification.isGroupEvent) {
+      final gid = notification.groupEventGid ?? notification.groupId;
+      final removedGroup =
+          notification.event == 'group.left' ||
+          notification.event == 'group.deleted';
+      if (gid != null && !removedGroup) return '/group/$gid';
+      return '/account';
+    }
     if (notification.isForumEvent) {
       if (notification.event == 'forum.review.pending') {
         return '/admin/pending-forums';

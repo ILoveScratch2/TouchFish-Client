@@ -78,7 +78,94 @@ void main() {
     );
     expect(service.groupUnreadCount, 3);
     expect(service.systemNotifications.map((n) => n.id), isNot(contains(11)));
-    expect(service.systemNotifications.map((n) => n.id), contains(14));
+    expect(service.announcementNotifications.map((n) => n.id), contains(14));
+    expect(service.systemNotifications.map((n) => n.id), isNot(contains(14)));
+
+    service.debugReplaceNotifications(const []);
+  });
+
+  test('ticket, session and unknown events fall into explicit categories', () {
+    final service = NotificationService.instance;
+    service.debugReplaceNotifications([
+      _notification(
+        id: 41,
+        timeStamp: 41,
+        readAt: null,
+        event: 'ticket.created',
+        title: '工单已提交',
+      ),
+      _notification(
+        id: 42,
+        timeStamp: 42,
+        readAt: null,
+        event: 'ticket.replied',
+        title: '工单有新回复',
+      ),
+      _notification(
+        id: 43,
+        timeStamp: 43,
+        readAt: null,
+        event: 'session_replaced',
+        title: '会话已被替换',
+      ),
+      _notification(
+        id: 44,
+        timeStamp: 44,
+        readAt: null,
+        event: 'auth.stat.changed',
+        title: '账号状态已变更',
+      ),
+      _notification(
+        id: 45,
+        timeStamp: 45,
+        readAt: null,
+        event: 'custom.thing',
+        title: '未知事件',
+      ),
+      _notification(
+        id: 46,
+        timeStamp: 46,
+        readAt: null,
+        event: 'announcement.created',
+        title: '新公告',
+      ),
+    ]);
+
+    expect(service.ticketNotifications.map((n) => n.id), [41, 42]);
+    expect(
+      service.systemNotifications.map((n) => n.id),
+      containsAll([43, 44, 45]),
+    );
+    expect(service.systemNotifications.map((n) => n.id), isNot(contains(46)));
+    expect(service.announcementNotifications.map((n) => n.id), [46]);
+    expect(service.priorityNotifications.map((n) => n.id), [42, 43, 44]);
+    expect(service.priorityUnreadCount, 3);
+
+    service.debugReplaceNotifications(const []);
+  });
+
+  test('legacy message events stay out of the notification center', () {
+    final service = NotificationService.instance;
+    service.debugReplaceNotifications([
+      _notification(
+        id: 51,
+        timeStamp: 51,
+        readAt: null,
+        event: 'message.plain',
+        title: '旧消息通知',
+      ),
+      _notification(
+        id: 52,
+        timeStamp: 52,
+        readAt: null,
+        event: 'punishment.created',
+        title: '警告',
+      ),
+    ]);
+
+    expect(service.allNotifications.map((n) => n.id), [52]);
+    expect(service.systemNotifications.map((n) => n.id), [52]);
+    expect(service.priorityNotifications.map((n) => n.id), [52]);
 
     service.debugReplaceNotifications(const []);
   });
@@ -128,13 +215,16 @@ NotificationInfo _notification({
   required int id,
   required double timeStamp,
   required double? readAt,
+  String event = 'announcement.created',
+  String title = 'title',
+  String content = 'content',
 }) => NotificationInfo(
   id: id,
   timeStamp: timeStamp,
   readAt: readAt,
-  event: 'announcement.created',
-  title: 'title',
-  content: 'content',
+  event: event,
+  title: title,
+  content: content,
 );
 
 NotificationInfo _groupNotification({

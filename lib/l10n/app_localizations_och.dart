@@ -4787,6 +4787,23 @@ class AppLocalizationsOch extends AppLocalizations {
   String get notificationFilterAll => '悉';
 
   @override
+  String get notificationFilterImportant => '要';
+
+  @override
+  String get notificationFilterTicket => '工單';
+
+  @override
+  String get notificationPriorityEmpty => '今無要訊';
+
+  @override
+  String get notificationPriorityEmptyHint => '告示、常覆等訊可於「悉」或各頁觀之';
+
+  @override
+  String notificationPriorityMore(int count) {
+    return '尚有 $count 條常訊';
+  }
+
+  @override
   String notificationSummary(int total, int unread) {
     return '共 $total 條 · 未讀 $unread 條';
   }

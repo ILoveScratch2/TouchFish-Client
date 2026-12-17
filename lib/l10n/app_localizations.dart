@@ -9202,6 +9202,36 @@ abstract class AppLocalizations {
   /// **'All'**
   String get notificationFilterAll;
 
+  /// No description provided for @notificationFilterImportant.
+  ///
+  /// In en, this message translates to:
+  /// **'Important'**
+  String get notificationFilterImportant;
+
+  /// No description provided for @notificationFilterTicket.
+  ///
+  /// In en, this message translates to:
+  /// **'Tickets'**
+  String get notificationFilterTicket;
+
+  /// No description provided for @notificationPriorityEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No important notifications'**
+  String get notificationPriorityEmpty;
+
+  /// No description provided for @notificationPriorityEmptyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Announcements and routine updates are under All or their own pages'**
+  String get notificationPriorityEmptyHint;
+
+  /// No description provided for @notificationPriorityMore.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 more notification} other{{count} more notifications}}'**
+  String notificationPriorityMore(int count);
+
   /// No description provided for @notificationSummary.
   ///
   /// In en, this message translates to:

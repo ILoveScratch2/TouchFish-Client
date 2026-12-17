@@ -1880,6 +1880,16 @@
   "punishmentCreateSuccess": "罰已行",
   "punishmentCreateFailed": "事未成",
   "notificationFilterAll": "悉",
+  "notificationFilterImportant": "要",
+  "notificationFilterTicket": "工單",
+  "notificationPriorityEmpty": "今無要訊",
+  "notificationPriorityEmptyHint": "告示、常覆等訊可於「悉」或各頁觀之",
+  "notificationPriorityMore": "尚有 {count} 條常訊",
+  "@notificationPriorityMore": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
   "notificationSummary": "共 {total} 條 · 未讀 {unread} 條",
   "@notificationSummary": {
     "placeholders": {

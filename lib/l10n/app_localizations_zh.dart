@@ -4795,6 +4795,23 @@ class AppLocalizationsZh extends AppLocalizations {
   String get notificationFilterAll => '所有';
 
   @override
+  String get notificationFilterImportant => '重点';
+
+  @override
+  String get notificationFilterTicket => '工单';
+
+  @override
+  String get notificationPriorityEmpty => '暂无重点通知';
+
+  @override
+  String get notificationPriorityEmptyHint => '公告、常规回复等通知可在「全部」或对应页面查看';
+
+  @override
+  String notificationPriorityMore(int count) {
+    return '另有 $count 条普通通知';
+  }
+
+  @override
   String notificationSummary(int total, int unread) {
     return '共 $total 条 · 未读 $unread 条';
   }
