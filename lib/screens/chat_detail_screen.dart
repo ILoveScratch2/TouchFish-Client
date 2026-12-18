@@ -50,7 +50,6 @@ import 'chat_room_settings_screen.dart';
 import 'group_essence_screen.dart';
 import '../widgets/pinned_messages_sheet.dart';
 import '../widgets/ui/loading_indicator.dart';
-import '../widgets/ui/glass_surface.dart';
 import '../widgets/room_selection_mode.dart';
 import '../widgets/optimized_image.dart';
 import '../widgets/account/online_avatar_badge.dart';
@@ -3240,78 +3239,68 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
     final currentIndex = _pinCurrentPage.clamp(0, pins.length - 1);
     final currentPin = pins[currentIndex];
 
-    // 内缩浮卡
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
+    // 通栏填充：无外边距、无圆角、无半透明描边
+    return Material(
+      color: colorScheme.surfaceContainerHigh,
       child: Column(
         key: _pinnedBarKey,
         mainAxisSize: MainAxisSize.min,
         children: [
-          TFGlassSurface(
-            borderRadius: TFRadius.cardRadius,
-            blurSigma: 16,
-            tintAlpha: 0.7,
-            child: Material(
-              color: Colors.transparent,
-              child: InkWell(
-                onTap: () {
-                  ChatMessage? cachedMsg =
-                      _pinnedMessageContents[currentPin.messageId];
-                  cachedMsg ??= _messages.cast<ChatMessage?>().firstWhere(
-                    (m) => m?.mid == currentPin.messageId,
-                    orElse: () => null,
-                  );
-                  _scrollToQuotedMessage(
-                    cachedMsg?.mid ?? currentPin.messageId,
-                  );
-                },
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 6),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      // Telegram-style left accent bar
-                      Container(
-                        width: 3,
-                        height: 38,
-                        margin: const EdgeInsets.only(left: 12, right: 10),
-                        decoration: BoxDecoration(
-                          color: colorScheme.primary,
-                          borderRadius: BorderRadius.circular(2),
-                        ),
-                      ),
-                      // Content area with animated pin switch
-                      Expanded(
-                        child: AnimatedSwitcher(
-                          duration: TFMotion.respecting(context, TFMotion.base),
-                          child: _buildCurrentPinContent(
-                            key: ValueKey(currentPin.messageId),
-                            pin: currentPin,
-                            pageLabel: pins.length > 1
-                                ? ' · ${currentIndex + 1}/${pins.length}'
-                                : null,
-                            l10n: l10n,
-                            colorScheme: colorScheme,
-                          ),
-                        ),
-                      ),
-                      // View-all button (only when multiple pins)
-                      if (pins.length > 1)
-                        IconButton(
-                          icon: const Icon(Symbols.list, size: 18),
-                          onPressed: _showPinnedMessagesSheet,
-                          tooltip: l10n.viewAllPinned,
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(
-                            minWidth: 36,
-                            minHeight: 36,
-                          ),
-                          visualDensity: VisualDensity.compact,
-                        ),
-                      const SizedBox(width: 4),
-                    ],
+          InkWell(
+            onTap: () {
+              ChatMessage? cachedMsg =
+                  _pinnedMessageContents[currentPin.messageId];
+              cachedMsg ??= _messages.cast<ChatMessage?>().firstWhere(
+                (m) => m?.mid == currentPin.messageId,
+                orElse: () => null,
+              );
+              _scrollToQuotedMessage(cachedMsg?.mid ?? currentPin.messageId);
+            },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  // Telegram-style left accent bar
+                  Container(
+                    width: 3,
+                    height: 38,
+                    margin: const EdgeInsets.only(left: 12, right: 10),
+                    decoration: BoxDecoration(
+                      color: colorScheme.primary,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
                   ),
-                ),
+                  // Content area with animated pin switch
+                  Expanded(
+                    child: AnimatedSwitcher(
+                      duration: TFMotion.respecting(context, TFMotion.base),
+                      child: _buildCurrentPinContent(
+                        key: ValueKey(currentPin.messageId),
+                        pin: currentPin,
+                        pageLabel: pins.length > 1
+                            ? ' · ${currentIndex + 1}/${pins.length}'
+                            : null,
+                        l10n: l10n,
+                        colorScheme: colorScheme,
+                      ),
+                    ),
+                  ),
+                  // View-all button (only when multiple pins)
+                  if (pins.length > 1)
+                    IconButton(
+                      icon: const Icon(Symbols.list, size: 18),
+                      onPressed: _showPinnedMessagesSheet,
+                      tooltip: l10n.viewAllPinned,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(
+                        minWidth: 36,
+                        minHeight: 36,
+                      ),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  const SizedBox(width: 4),
+                ],
               ),
             ),
           ),
