@@ -6625,4 +6625,22 @@ class AppLocalizationsOch extends AppLocalizations {
 
   @override
   String get labelColon => '：';
+
+  @override
+  String get groupJoinRequestApproved => '已同意該入羣申請';
+
+  @override
+  String get groupJoinRequestRejected => '已拒絕該入羣申請';
+
+  @override
+  String get groupJoinRequestAlreadyHandled => '該入羣申請已被其他管理員處理';
+
+  @override
+  String get groupJoinRequestExpired => '該入羣申請已失效';
+
+  @override
+  String get groupJoinRequestForbidden => '你沒有權限處理該入羣申請';
+
+  @override
+  String get groupJoinRequestFailed => '處理入羣申請未成，請稍後再試';
 }

@@ -6643,4 +6643,22 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get labelColon => '：';
+
+  @override
+  String get groupJoinRequestApproved => '已同意该入群申请';
+
+  @override
+  String get groupJoinRequestRejected => '已拒绝该入群申请';
+
+  @override
+  String get groupJoinRequestAlreadyHandled => '该入群申请已被其他管理员处理';
+
+  @override
+  String get groupJoinRequestExpired => '该入群申请已失效';
+
+  @override
+  String get groupJoinRequestForbidden => '你没有权限处理该入群申请';
+
+  @override
+  String get groupJoinRequestFailed => '处理入群申请失败，请稍后重试';
 }

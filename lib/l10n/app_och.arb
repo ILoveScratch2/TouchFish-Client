@@ -2613,5 +2613,11 @@
   "externalAuthWaitingInBrowser": "請喺新分頁完成授權，然後返客戶端繼續",
   "externalAuthOpenFailed": "開唔到授權頁",
   "externalAuthBlockedScheme": "已攔截非 Web 協議跳轉：{target}",
-  "labelColon": "："
+  "labelColon": "：",
+  "groupJoinRequestApproved": "已同意該入羣申請",
+  "groupJoinRequestRejected": "已拒絕該入羣申請",
+  "groupJoinRequestAlreadyHandled": "該入羣申請已被其他管理員處理",
+  "groupJoinRequestExpired": "該入羣申請已失效",
+  "groupJoinRequestForbidden": "你沒有權限處理該入羣申請",
+  "groupJoinRequestFailed": "處理入羣申請未成，請稍後再試"
 }

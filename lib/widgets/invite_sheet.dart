@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../l10n/app_localizations.dart';
 import '../models/notification_model.dart';
 import '../routes/app_routes.dart';
+import '../services/api/tf_api_client.dart';
 import '../services/notification_service.dart';
 import '../services/snackbar_service.dart';
 
@@ -16,6 +17,9 @@ class InviteSheet extends StatefulWidget {
 
 class _InviteSheetState extends State<InviteSheet> {
   final _notificationService = NotificationService.instance;
+
+  /// 正在提交处理结果的入群申请通知，期间按钮置灰不可重复点击
+  final Set<String> _handlingJoinRequestKeys = {};
 
   @override
   void initState() {
@@ -59,17 +63,31 @@ class _InviteSheetState extends State<InviteSheet> {
     NotificationInfo notification,
     bool approved,
   ) async {
-    final success = await _notificationService.handleGroupJoinRequest(
-      notification,
-      approved,
-    );
+    final key = notification.identityKey;
+    if (_handlingJoinRequestKeys.contains(key)) return;
+    setState(() => _handlingJoinRequestKeys.add(key));
+    GroupJoinRequestOutcome outcome;
+    try {
+      outcome = await _notificationService.handleGroupJoinRequest(
+        notification,
+        approved,
+      );
+    } catch (_) {
+      outcome = GroupJoinRequestOutcome.failed;
+    }
     if (!mounted) return;
+    setState(() => _handlingJoinRequestKeys.remove(key));
     final l10n = AppLocalizations.of(context)!;
-    _showResult(
-      success,
-      approved ? l10n.chatInviteAccept : l10n.chatInviteReject,
-      l10n.commonFailedOperation,
-    );
+    final message = switch (outcome) {
+      GroupJoinRequestOutcome.approved => l10n.groupJoinRequestApproved,
+      GroupJoinRequestOutcome.rejected => l10n.groupJoinRequestRejected,
+      GroupJoinRequestOutcome.alreadyHandled =>
+        l10n.groupJoinRequestAlreadyHandled,
+      GroupJoinRequestOutcome.expired => l10n.groupJoinRequestExpired,
+      GroupJoinRequestOutcome.forbidden => l10n.groupJoinRequestForbidden,
+      GroupJoinRequestOutcome.failed => l10n.groupJoinRequestFailed,
+    };
+    TouchFishSnackbarService.instance.show(message);
   }
 
   void _showResult(bool success, String successText, String failureText) {
@@ -157,6 +175,9 @@ class _InviteSheetState extends State<InviteSheet> {
                       final notification = notifications[index];
                       return _InviteNotificationTile(
                         notification: notification,
+                        busy: _handlingJoinRequestKeys.contains(
+                          notification.identityKey,
+                        ),
                         onAccept: notification.event == 'friend.request'
                             ? () => _handleFriend(notification, true)
                             : notification.event == 'group.join.request'
@@ -211,12 +232,14 @@ class _EmptyInvites extends StatelessWidget {
 
 class _InviteNotificationTile extends StatelessWidget {
   final NotificationInfo notification;
+  final bool busy;
   final VoidCallback? onAccept;
   final VoidCallback? onReject;
   final VoidCallback? onOpenGroup;
 
   const _InviteNotificationTile({
     required this.notification,
+    this.busy = false,
     this.onAccept,
     this.onReject,
     this.onOpenGroup,
@@ -264,18 +287,38 @@ class _InviteNotificationTile extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 IconButton(
-                  icon: Icon(Icons.close, color: theme.colorScheme.error),
+                  icon: Icon(
+                    Icons.close,
+                    color: busy
+                        ? theme.colorScheme.onSurface.withValues(alpha: 0.38)
+                        : theme.colorScheme.error,
+                  ),
                   tooltip: l10n.chatInviteReject,
-                  onPressed: onReject,
+                  onPressed: busy ? null : onReject,
                 ),
                 IconButton.filled(
-                  icon: const Icon(Icons.check),
+                  icon: busy
+                      ? SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: theme.colorScheme.onSurface.withValues(
+                              alpha: 0.38,
+                            ),
+                          ),
+                        )
+                      : const Icon(Icons.check),
                   tooltip: l10n.chatInviteAccept,
                   style: IconButton.styleFrom(
                     backgroundColor: theme.colorScheme.primary,
                     foregroundColor: theme.colorScheme.onPrimary,
+                    disabledBackgroundColor: theme.colorScheme.onSurface
+                        .withValues(alpha: 0.12),
+                    disabledForegroundColor: theme.colorScheme.onSurface
+                        .withValues(alpha: 0.38),
                   ),
-                  onPressed: onAccept,
+                  onPressed: busy ? null : onAccept,
                 ),
               ],
             )

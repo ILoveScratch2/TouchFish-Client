@@ -12705,6 +12705,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **': '**
   String get labelColon;
+
+  /// No description provided for @groupJoinRequestApproved.
+  ///
+  /// In en, this message translates to:
+  /// **'Join request approved'**
+  String get groupJoinRequestApproved;
+
+  /// No description provided for @groupJoinRequestRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Join request rejected'**
+  String get groupJoinRequestRejected;
+
+  /// No description provided for @groupJoinRequestAlreadyHandled.
+  ///
+  /// In en, this message translates to:
+  /// **'This join request has already been handled by another admin'**
+  String get groupJoinRequestAlreadyHandled;
+
+  /// No description provided for @groupJoinRequestExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'This join request is no longer valid'**
+  String get groupJoinRequestExpired;
+
+  /// No description provided for @groupJoinRequestForbidden.
+  ///
+  /// In en, this message translates to:
+  /// **'You do not have permission to handle this join request'**
+  String get groupJoinRequestForbidden;
+
+  /// No description provided for @groupJoinRequestFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to process the join request. Please try again later'**
+  String get groupJoinRequestFailed;
 }
 
 class _AppLocalizationsDelegate

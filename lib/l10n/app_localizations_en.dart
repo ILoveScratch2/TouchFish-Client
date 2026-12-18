@@ -7011,4 +7011,25 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get labelColon => ': ';
+
+  @override
+  String get groupJoinRequestApproved => 'Join request approved';
+
+  @override
+  String get groupJoinRequestRejected => 'Join request rejected';
+
+  @override
+  String get groupJoinRequestAlreadyHandled =>
+      'This join request has already been handled by another admin';
+
+  @override
+  String get groupJoinRequestExpired => 'This join request is no longer valid';
+
+  @override
+  String get groupJoinRequestForbidden =>
+      'You do not have permission to handle this join request';
+
+  @override
+  String get groupJoinRequestFailed =>
+      'Failed to process the join request. Please try again later';
 }

@@ -201,20 +201,37 @@ class _GroupManagementScreenState extends State<GroupManagementScreen> {
   }
 
   Future<void> _handleRequest(int rid, bool approved) async {
-    final ok = await TfApiClient.instance.handleJoinRequest(
+    final outcome = await TfApiClient.instance.handleJoinRequest(
       _uid,
       _password,
       rid,
       approved,
     );
-    if (!ok) {
-      if (mounted) {
-        final l10n = AppLocalizations.of(context)!;
-        _showSnack(l10n.commonFailedOperation);
-      }
+    if (!mounted) return;
+    final l10n = AppLocalizations.of(context)!;
+    final resolved =
+        outcome == GroupJoinRequestOutcome.approved ||
+        outcome == GroupJoinRequestOutcome.rejected ||
+        outcome == GroupJoinRequestOutcome.alreadyHandled ||
+        outcome == GroupJoinRequestOutcome.expired;
+    if (resolved) {
+      final message = switch (outcome) {
+        GroupJoinRequestOutcome.approved => l10n.groupJoinRequestApproved,
+        GroupJoinRequestOutcome.rejected => l10n.groupJoinRequestRejected,
+        GroupJoinRequestOutcome.alreadyHandled =>
+          l10n.groupJoinRequestAlreadyHandled,
+        GroupJoinRequestOutcome.expired => l10n.groupJoinRequestExpired,
+        _ => l10n.commonFailedOperation,
+      };
+      _showSnack(message);
+      await _load(silent: true);
       return;
     }
-    await _load(silent: true);
+    _showSnack(
+      outcome == GroupJoinRequestOutcome.forbidden
+          ? l10n.groupJoinRequestForbidden
+          : l10n.groupJoinRequestFailed,
+    );
   }
 
   Future<void> _toggleSetting(String key, bool value) async {

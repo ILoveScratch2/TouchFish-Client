@@ -190,6 +190,7 @@ void main() {
       _groupNotification(id: 32, event: 'group.essence.remove', title: '消息被移除精华'),
       _groupNotification(id: 34, event: 'messages.pinned', title: '消息已置顶'),
       _groupNotification(id: 35, event: 'messages.unpinned', title: '消息置顶已取消'),
+      _groupNotification(id: 36, event: 'group.join.resolved', title: '入群申请已处理'),
       _notification(id: 33, timeStamp: 9, readAt: null),
     ]);
 

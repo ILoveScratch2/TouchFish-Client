@@ -323,6 +323,7 @@ class NotificationInfo {
     'group.essence.remove',
     'messages.pinned',
     'messages.unpinned',
+    'group.join.resolved',
   };
 
   int? get groupEventGid => (meta['gid'] as num?)?.toInt();

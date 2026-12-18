@@ -2754,5 +2754,11 @@
       }
     }
   },
-  "labelColon": ": "
+  "labelColon": ": ",
+  "groupJoinRequestApproved": "Join request approved",
+  "groupJoinRequestRejected": "Join request rejected",
+  "groupJoinRequestAlreadyHandled": "This join request has already been handled by another admin",
+  "groupJoinRequestExpired": "This join request is no longer valid",
+  "groupJoinRequestForbidden": "You do not have permission to handle this join request",
+  "groupJoinRequestFailed": "Failed to process the join request. Please try again later"
 }

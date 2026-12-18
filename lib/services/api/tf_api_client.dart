@@ -42,6 +42,16 @@ class EssenceResult {
   });
 }
 
+/// 入群申请处理结果
+enum GroupJoinRequestOutcome {
+  approved,
+  rejected,
+  alreadyHandled,
+  expired,
+  forbidden,
+  failed,
+}
+
 /// 认证模式：JWT（推荐）或旧版 uid+password。
 enum TfAuthMode { jwt, legacy }
 
@@ -5349,7 +5359,7 @@ class TfApiClient {
     }
   }
 
-  Future<bool> handleJoinRequest(
+  Future<GroupJoinRequestOutcome> handleJoinRequest(
     int uid,
     String password,
     int rid,
@@ -5361,7 +5371,37 @@ class TfApiClient {
       uid: uid,
       password: password,
     );
-    return _parseBool(result);
+    if (result == null) return GroupJoinRequestOutcome.failed;
+    final settled = approved
+        ? GroupJoinRequestOutcome.approved
+        : GroupJoinRequestOutcome.rejected;
+    try {
+      final decoded = jsonDecode(result);
+      if (decoded is Map<String, dynamic>) {
+        if (decoded['success'] == true) {
+          final status = decoded['status']?.toString();
+          if (status == 'approved') return GroupJoinRequestOutcome.approved;
+          if (status == 'rejected') return GroupJoinRequestOutcome.rejected;
+          return settled;
+        }
+        final error = decoded['error']?.toString();
+        if (error == 'GROUP_JOIN_REQUEST_ALREADY_HANDLED' ||
+            error == 'already_handled') {
+          return GroupJoinRequestOutcome.alreadyHandled;
+        }
+        if (error == 'RESOURCE_NOT_FOUND' || error == 'not_found') {
+          return GroupJoinRequestOutcome.expired;
+        }
+        if (error == 'PERMISSION_DENIED' || error == 'forbidden') {
+          return GroupJoinRequestOutcome.forbidden;
+        }
+        return GroupJoinRequestOutcome.failed;
+      }
+    } catch (_) {
+      // 旧服务端
+    }
+    if (_parseBool(result)) return settled;
+    return GroupJoinRequestOutcome.failed;
   }
 
   // --- account management (admin) ---

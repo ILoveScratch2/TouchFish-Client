@@ -618,6 +618,14 @@ class NotificationService extends ChangeNotifier {
     if (!ephemeral && event.type != 'NOTIFICATION.NEW') return;
     if (event.notification == null) return;
     final notification = NotificationInfo.fromServerJson(event.notification!);
+    // 其他群管处理了入群申请
+    if (notification.event == 'group.join.resolved') {
+      _dismissJoinRequestNotifications(
+        gid: notification.groupEventGid,
+        rid: notification.groupRequestRid,
+      );
+      return;
+    }
     if (ephemeral || notification.isTransientEvent) {
       final gid = notification.groupEventGid;
       // 刷新信号先发：即使不该提醒，精华页也要重新拉取
@@ -784,27 +792,66 @@ class NotificationService extends ChangeNotifier {
     return true;
   }
 
-  Future<bool> handleGroupJoinRequest(
+  Future<GroupJoinRequestOutcome> handleGroupJoinRequest(
     NotificationInfo notification,
     bool approved,
   ) async {
     final uid = AuthState.instance.uid;
     final password = AuthState.instance.password;
     final rid = notification.groupRequestRid;
-    if (uid == null || password == null || rid == null) return false;
-    final success = await TfApiClient.instance.handleJoinRequest(
+    if (uid == null || password == null || rid == null) {
+      return GroupJoinRequestOutcome.failed;
+    }
+    final outcome = await TfApiClient.instance.handleJoinRequest(
       uid,
       password,
       rid,
       approved,
     );
-    if (success) {
+    final resolved =
+        outcome == GroupJoinRequestOutcome.approved ||
+        outcome == GroupJoinRequestOutcome.rejected ||
+        outcome == GroupJoinRequestOutcome.alreadyHandled ||
+        outcome == GroupJoinRequestOutcome.expired;
+    if (resolved) {
+      _handledInviteKeys.add(notification.identityKey);
+      _dismissJoinRequestNotifications(
+        gid: notification.groupEventGid,
+        rid: rid,
+      );
+      if (outcome == GroupJoinRequestOutcome.approved) {
+        ChatDataService.instance.loadContactsAndRooms();
+      }
+    }
+    return outcome;
+  }
+
+  bool _dismissJoinRequestNotifications({int? gid, int? rid}) {
+    if (rid == null) return false;
+    final targets = _allNotifications
+        .where(
+          (n) =>
+              n.event == 'group.join.request' &&
+              n.groupRequestRid == rid &&
+              (gid == null || n.groupEventGid == gid),
+        )
+        .toList();
+    if (targets.isEmpty) return false;
+    for (final notification in targets) {
       _handledInviteKeys.add(notification.identityKey);
       _allNotifications.remove(notification);
-      notifyListeners();
-      if (approved) ChatDataService.instance.loadContactsAndRooms();
     }
-    return success;
+    notifyListeners();
+    _schedulePersist();
+    unawaited(_refreshUnreadCountQuietly());
+    return true;
+  }
+
+  Future<void> _refreshUnreadCountQuietly() async {
+    try {
+      await _refreshUnreadCount();
+      if (_activeUid != null) notifyListeners();
+    } catch (_) {}
   }
 
   /// 删除单条通知
