@@ -11,6 +11,7 @@ import 'package:path/path.dart' as path;
 import 'package:file_picker/file_picker.dart';
 import 'package:mime/mime.dart' show lookupMimeType;
 import '../models/chat_model.dart';
+import '../models/local_message_search_result.dart';
 import '../models/message_model.dart';
 import '../models/notification_model.dart';
 import '../models/settings_service.dart';
@@ -3158,6 +3159,19 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
     _landOnMessage(index, token: token);
   }
 
+  /// 处理聊天设置页搜索结果
+  Future<void> _openSearchResultFromSettings(
+    LocalMessageSearchResult result,
+  ) async {
+    if (!mounted) return;
+    if (result.roomId == _contactUid) {
+      await _jumpToMessage(result.message);
+      return;
+    }
+    if (!mounted) return;
+    context.push(AppRoutes.chatMessagePath(result.roomId, result.message));
+  }
+
   /// 打开已读
   void _showReaders(ChatMessage message) {
     final mid = message.mid;
@@ -3575,14 +3589,14 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
     final settingButton = IconButton(
       icon: const Icon(Icons.more_vert),
       onPressed: () async {
-        final result = await Navigator.push<ChatMessage>(
+        final result = await Navigator.push<LocalMessageSearchResult>(
           context,
-          MaterialPageRoute(
+          MaterialPageRoute<LocalMessageSearchResult>(
             builder: (_) => ChatRoomSettingsScreen(chatRoom: _currentRoom!),
           ),
         );
         if (result != null && mounted) {
-          unawaited(_jumpToMessage(result));
+          await _openSearchResultFromSettings(result);
         }
         if (mounted && _currentRoom?.type == ChatType.group) {
           unawaited(_loadMentionUsers());

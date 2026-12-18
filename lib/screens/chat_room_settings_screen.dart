@@ -189,7 +189,7 @@ class _ChatRoomSettingsScreenState extends State<ChatRoomSettingsScreen> {
                     );
                     if (selected != null && context.mounted) {
                       // 选中搜索结果后逐层返回，把消息带回 ChatDetailScreen
-                      Navigator.pop(
+                      Navigator.pop<LocalMessageSearchResult>(
                         context,
                         LocalMessageSearchResult(
                           roomId: widget.chatRoom.id,
@@ -213,7 +213,7 @@ class _ChatRoomSettingsScreenState extends State<ChatRoomSettingsScreen> {
                     ),
                   );
                   if (result != null && context.mounted) {
-                    Navigator.pop(context, result);
+                    Navigator.pop<LocalMessageSearchResult>(context, result);
                   }
                 },
               ),
