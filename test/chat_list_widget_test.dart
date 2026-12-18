@@ -88,6 +88,50 @@ void main() {
     expect(find.text(DateFormat.E('zh').format(messageTime)), findsOneWidget);
   });
 
+  testWidgets('yesterday within 24 hours shows yesterday label in chat list', (
+    tester,
+  ) async {
+    final now = DateTime.now();
+    // 昨天 23:59 一定属于前一个自然日
+    final messageTime = DateTime(
+      now.year,
+      now.month,
+      now.day,
+    ).subtract(const Duration(minutes: 1));
+    expect(now.difference(messageTime).inHours, lessThan(24));
+
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('zh'),
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: ChatListWidget(
+            chatRooms: [
+              ChatRoom(
+                id: 'room',
+                name: 'Room',
+                type: ChatType.direct,
+                lastMessage: 'Message',
+                lastMessageTime: messageTime,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('昨天'), findsOneWidget);
+    expect(find.text('23:59'), findsNothing);
+  });
+
   testWidgets('an empty chat list is still pullable to refresh', (tester) async {
     var refreshed = false;
     await tester.pumpWidget(

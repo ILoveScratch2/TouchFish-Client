@@ -424,16 +424,20 @@ final Map<String, DateFormat> _roomWeekdayFormats = {};
 
 String _formatRoomTime(DateTime time, BuildContext context) {
   final l10n = AppLocalizations.of(context)!;
+  final local = time.toLocal();
   final now = DateTime.now();
-  final difference = now.difference(time);
+  final today = DateTime.utc(now.year, now.month, now.day);
+  final messageDay = DateTime.utc(local.year, local.month, local.day);
+  // 按自然日比较
+  final dayDiff = today.difference(messageDay).inDays;
 
-  if (difference.inDays == 0) {
+  if (dayDiff <= 0) {
     // 今天显示时间
-    return _roomTimeFormat.format(time);
-  } else if (difference.inDays == 1) {
+    return _roomTimeFormat.format(local);
+  } else if (dayDiff == 1) {
     // 昨天就是昨天
     return l10n.chatYesterday;
-  } else if (difference.inDays < 7) {
+  } else if (dayDiff < 7) {
     // 一周内显示星期
     final locale = Localizations.localeOf(context);
     final dateLocale = locale.languageCode == 'och' ? 'zh' : locale.toString();
@@ -441,9 +445,9 @@ String _formatRoomTime(DateTime time, BuildContext context) {
       dateLocale,
       () => DateFormat.E(dateLocale),
     );
-    return weekday.format(time);
+    return weekday.format(local);
   } else {
     // 超过一周显示日期
-    return _roomDateFormat.format(time);
+    return _roomDateFormat.format(local);
   }
 }
