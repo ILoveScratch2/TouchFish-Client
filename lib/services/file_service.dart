@@ -364,6 +364,7 @@ class FileService {
               taskId,
               status: FileTaskStatus.transferring,
               bytesTransferred: received,
+              fileSize: total > 0 ? total : null,
             );
           },
           options: Options(

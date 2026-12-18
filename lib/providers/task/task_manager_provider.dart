@@ -22,6 +22,7 @@ class TaskManager extends _$TaskManager {
   void updateTask(
     String id, {
     FileTaskStatus? status,
+    int? fileSize,
     int? bytesTransferred,
     String? errorMessage,
     String? fileHash,
@@ -35,6 +36,7 @@ class TaskManager extends _$TaskManager {
           nextStatus == FileTaskStatus.failed;
       return t.copyWith(
         status: nextStatus,
+        fileSize: fileSize ?? t.fileSize,
         bytesTransferred: bytesTransferred ?? t.bytesTransferred,
         errorMessage: errorMessage ?? t.errorMessage,
         fileHash: fileHash ?? t.fileHash,

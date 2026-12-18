@@ -83,6 +83,17 @@ void main() {
     expect(t.errorMessage, isNull);
   });
 
+  test('updateTask fills fileSize once the total size is known', () {
+    manager.addTask(_task(id: 'a').copyWith(fileSize: -1));
+    manager.updateTask('a', fileSize: 2048);
+    expect(tasks().single.fileSize, 2048);
+
+    manager.updateTask('a', bytesTransferred: 1024);
+    final t = tasks().single;
+    expect(t.fileSize, 2048);
+    expect(t.progress, 0.5);
+  });
+
   test('pruneCompleted keeps a long transfer that just finished', () {
     // Transfer began 60s ago (older than the 8s prune window), so the old
     // createdAt-based pruning would have removed it the tick after completion.

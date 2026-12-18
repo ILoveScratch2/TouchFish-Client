@@ -55,6 +55,7 @@ Future<FileDownloadResult> downloadFile(
   String url,
   String fileName, {
   TaskManager? taskManager,
+  int? expectedSize,
 }) async {
   if (!Platform.isWindows && !Platform.isLinux && !Platform.isMacOS) {
     return downloadAndSaveFile(
@@ -83,6 +84,7 @@ Future<FileDownloadResult> downloadFile(
         fileName: fileName,
         savePath: destination,
         taskManager: taskManager,
+        expectedSize: expectedSize ?? -1,
       );
       if (outcome.savedPath != null) {
         return FileDownloadResult(

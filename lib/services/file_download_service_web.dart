@@ -7,6 +7,7 @@ Future<FileDownloadResult> downloadFile(
   String url,
   String fileName, {
   TaskManager? taskManager,
+  int? expectedSize,
 }) async {
   final opened = await launchUrl(Uri.parse(url), webOnlyWindowName: '_blank');
   return FileDownloadResult(

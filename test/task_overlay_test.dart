@@ -128,6 +128,34 @@ void main() {
     await tester.pump();
   });
 
+  testWidgets('pill shows percent only when total size is known', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(800, 600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final task = FileTask(
+      id: 'd1',
+      type: FileTaskType.download,
+      status: FileTaskStatus.transferring,
+      fileName: 'trash.txt',
+      fileSize: 200,
+      bytesTransferred: 50,
+      createdAt: DateTime.now().subtract(const Duration(seconds: 1)),
+    );
+
+    await tester.pumpWidget(
+      app(const Scaffold(body: SizedBox()), [task]),
+    );
+    await tester.pump();
+
+    expect(find.text('25%'), findsOneWidget);
+    expect(find.text('—'), findsNothing);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
+
   testWidgets('expand button opens the sheet instead of being swallowed', (
     tester,
   ) async {

@@ -5,5 +5,6 @@ Future<FileDownloadResult> downloadFile(
   String url,
   String fileName, {
   TaskManager? taskManager,
+  int? expectedSize,
 }) async =>
     const FileDownloadResult(FileDownloadStatus.failed);

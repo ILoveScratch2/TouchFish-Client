@@ -218,6 +218,7 @@ class _FileAttachmentViewState extends ConsumerState<FileAttachmentView> {
         await _url(),
         _attachment.fileName,
         taskManager: ref.read(taskManagerProvider.notifier),
+        expectedSize: _attachment.fileSize,
       );
       if (!mounted) return;
       _activeTaskId = result.taskId;
