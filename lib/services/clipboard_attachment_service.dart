@@ -1,8 +1,9 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io' show File, Platform;
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:super_clipboard/super_clipboard.dart';
 
 import '../utils/file_type_detector.dart';
@@ -13,11 +14,13 @@ class ClipboardFileData {
   final String fileName;
   final int fileSize;
   final Uint8List bytes;
+  final bool isSyntheticName;
 
   const ClipboardFileData({
     required this.fileName,
     required this.fileSize,
     required this.bytes,
+    this.isSyntheticName = false,
   });
 }
 
@@ -85,7 +88,10 @@ class ClipboardAttachmentService {
             if (await file.exists()) {
               final bytes = await file.readAsBytes();
               final stat = await file.stat();
-              final rawName = uri.pathSegments.isNotEmpty
+              final hasFileName =
+                  uri.pathSegments.isNotEmpty &&
+                  uri.pathSegments.last.isNotEmpty;
+              final rawName = hasFileName
                   ? uri.pathSegments.last
                   : 'clipboard_file';
               candidates.add(
@@ -93,6 +99,7 @@ class ClipboardAttachmentService {
                   fileName: ensureFileExtension(rawName, bytes),
                   fileSize: stat.size,
                   bytes: bytes,
+                  isSyntheticName: !hasFileName,
                 ),
               );
               foundViaFileUri = true;
@@ -108,7 +115,7 @@ class ClipboardAttachmentService {
       if (!foundViaFileUri) {
         await _readViaGetFile(item, candidates);
       }
-      results.addAll(_filterTextSynthesizedFiles(candidates, text));
+      results.addAll(filterTextSynthesizedFiles(candidates, text));
     }
     return results;
   }
@@ -126,7 +133,8 @@ class ClipboardAttachmentService {
   /// macOS FUCK YOU!
   /// sm Tim Cook why TM you use this SB clipboard API?
   /// 我不行了我快笑死了
-  List<ClipboardFileData> _filterTextSynthesizedFiles(
+  @visibleForTesting
+  List<ClipboardFileData> filterTextSynthesizedFiles(
     List<ClipboardFileData> candidates,
     String? text,
   ) {
@@ -140,12 +148,22 @@ class ClipboardAttachmentService {
         return true;
       }
 
-      if (file.fileName.startsWith('clipboard_file')) {  // 通过这种方式来判断是不是 mac 的 clipboard 文字
-        return false;
+      if (!file.isSyntheticName) {
+        return true;
       }
 
-      return true;
+      return !_looksLikeTextBytes(file.bytes);
     }).toList();
+  }
+
+  static bool _looksLikeTextBytes(Uint8List bytes) {
+    if (bytes.contains(0)) return false;
+    try {
+      utf8.decode(bytes, allowMalformed: false);
+      return true;
+    } on FormatException {
+      return false;
+    }
   }
 
   Future<void> _readViaGetFile(
@@ -167,12 +185,16 @@ class ClipboardAttachmentService {
             try {
               final bytes = await file.readAll();
               if (bytes.isNotEmpty) {
-                final rawName = file.fileName ?? 'clipboard_file';
+                final trimmedName = file.fileName?.trim();
+                final hasFileName =
+                    trimmedName != null && trimmedName.isNotEmpty;
+                final rawName = hasFileName ? trimmedName : 'clipboard_file';
                 results.add(
                   ClipboardFileData(
                     fileName: ensureFileExtension(rawName, bytes),
                     fileSize: file.fileSize ?? bytes.length,
                     bytes: bytes,
+                    isSyntheticName: !hasFileName,
                   ),
                 );
               }

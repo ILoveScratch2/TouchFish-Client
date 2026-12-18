@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -45,6 +46,40 @@ void main() {
       expect(data.fileName, 'test.png');
       expect(data.fileSize, 1024);
       expect(data.bytes, [1, 2, 3]);
+    });
+
+    test('filterTextSynthesizedFiles drops unnamed text and keeps real or binary files', () {
+      final service = ClipboardAttachmentService.instance;
+      final unnamedText = ClipboardFileData(
+        fileName: 'clipboard_file',
+        fileSize: 11,
+        bytes: Uint8List.fromList(utf8.encode('hello world')),
+        isSyntheticName: true,
+      );
+      final realNamedFile = ClipboardFileData(
+        fileName: 'clipboard_file.txt',
+        fileSize: 11,
+        bytes: Uint8List.fromList(utf8.encode('hello world')),
+        isSyntheticName: false,
+      );
+      final unnamedBinary = ClipboardFileData(
+        fileName: 'clipboard_file',
+        fileSize: 4,
+        bytes: Uint8List.fromList([0x00, 0xFF, 0x10, 0x20]),
+        isSyntheticName: true,
+      );
+      final detectedPng = ClipboardFileData(
+        fileName: 'clipboard_file.png',
+        fileSize: 8,
+        bytes: Uint8List.fromList([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]),
+        isSyntheticName: true,
+      );
+
+      final filtered = service.filterTextSynthesizedFiles(
+        [unnamedText, realNamedFile, unnamedBinary, detectedPng],
+        'hello world',
+      );
+      expect(filtered, [realNamedFile, unnamedBinary, detectedPng]);
     });
   });
 }

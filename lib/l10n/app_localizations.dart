@@ -12705,6 +12705,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **': '**
   String get labelColon;
+
+  /// No description provided for @fileTextPreviewTruncated.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview truncated to keep scrolling smooth. Download the file to view full content.'**
+  String get fileTextPreviewTruncated;
+
+  /// No description provided for @chatPasteLongTextTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Pasted text exceeds message limit'**
+  String get chatPasteLongTextTitle;
+
+  /// No description provided for @chatPasteLongTextBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The pasted text has {length} characters, exceeding the server limit of {limit}. Send it as a text file instead?'**
+  String chatPasteLongTextBody(int length, int limit);
+
+  /// No description provided for @chatPasteAsPlainText.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste as text'**
+  String get chatPasteAsPlainText;
+
+  /// No description provided for @chatPasteAsFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Send as file'**
+  String get chatPasteAsFile;
 }
 
 class _AppLocalizationsDelegate

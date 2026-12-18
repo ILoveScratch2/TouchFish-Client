@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' show min;
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -23,6 +24,7 @@ import '../services/file_cache_service.dart';
 import '../utils/blurhash_utils.dart';
 import '../utils/haptics.dart';
 import '../utils/talker.dart';
+import '../theme/tokens.dart';
 import 'app_context_menu.dart';
 import 'media/audio_player.dart';
 import 'media/image_error_view.dart';
@@ -61,16 +63,99 @@ class FileAttachmentView extends ConsumerStatefulWidget {
   ConsumerState<FileAttachmentView> createState() => _FileAttachmentViewState();
 }
 
+const int kTextAutoPreviewMaxBytes = 256 * 1024;
+const int kTextPreviewMaxBytes = 64 * 1024;
+const int kTextPreviewMaxChars = 32 * 1024;
+
+class TextPreviewContent {
+  final String text;
+  final bool truncated;
+
+  const TextPreviewContent({
+    required this.text,
+    required this.truncated,
+  });
+}
+
+int _trimIncompleteUtf8Tail(List<int> bytes, int length) {
+  if (length <= 0) return 0;
+  var i = length - 1;
+  var contCount = 0;
+  while (i >= 0 && contCount < 3 && (bytes[i] & 0xC0) == 0x80) {
+    contCount++;
+    i--;
+  }
+  if (i < 0) {
+    return length - contCount;
+  }
+  final lead = bytes[i];
+  final int expectedLen;
+  if ((lead & 0x80) == 0) {
+    expectedLen = 1;
+  } else if ((lead & 0xE0) == 0xC0) {
+    expectedLen = 2;
+  } else if ((lead & 0xF0) == 0xE0) {
+    expectedLen = 3;
+  } else if ((lead & 0xF8) == 0xF0) {
+    expectedLen = 4;
+  } else {
+    return length;
+  }
+  return (length - i < expectedLen) ? i : length;
+}
+
+TextPreviewContent decodeTextPreviewBytes(
+  List<int> bytes, {
+  int maxBytes = kTextPreviewMaxBytes,
+  int maxChars = kTextPreviewMaxChars,
+  bool sourceTruncated = false,
+}) {
+  var truncatedByBytes = false;
+  var sliceEnd = bytes.length;
+  if (sliceEnd > maxBytes) {
+    sliceEnd = maxBytes;
+    truncatedByBytes = true;
+  }
+  if (truncatedByBytes || sourceTruncated) {
+    sliceEnd = _trimIncompleteUtf8Tail(bytes, sliceEnd);
+  }
+  final effectiveBytes = sliceEnd == bytes.length
+      ? bytes
+      : (bytes is Uint8List
+            ? Uint8List.sublistView(bytes, 0, sliceEnd)
+            : bytes.sublist(0, sliceEnd));
+  var text = utf8.decode(effectiveBytes, allowMalformed: true);
+  var truncated = truncatedByBytes || sourceTruncated;
+  if (text.length > maxChars) {
+    var cut = maxChars;
+    if (cut > 0 && cut < text.length) {
+      final prev = text.codeUnitAt(cut - 1);
+      if (prev >= 0xD800 && prev <= 0xDBFF) {
+        cut--;
+      }
+    }
+    text = text.substring(0, cut);
+    truncated = true;
+  }
+  return TextPreviewContent(text: text, truncated: truncated);
+}
+
 bool shouldAutomaticallyPreviewFile({
   required FileAttachment attachment,
   required int limitMiB,
 }) {
   final size = attachment.fileSize;
-  return attachment.isPreviewable &&
-      !attachment.isPdf &&
-      limitMiB > 0 &&
-      size != null &&
-      size <= limitMiB * 1024 * 1024;
+  if (!attachment.isPreviewable ||
+      attachment.isPdf ||
+      limitMiB <= 0 ||
+      size == null) {
+    return false;
+  }
+  final limitBytes = limitMiB * 1024 * 1024;
+  final effectiveMaxBytes = attachment.isText
+      ? min(limitBytes, kTextAutoPreviewMaxBytes)
+      : limitBytes;
+  return size <= effectiveMaxBytes;
 }
 
 class _FileAttachmentViewState extends ConsumerState<FileAttachmentView> {
@@ -183,7 +268,14 @@ class _FileAttachmentViewState extends ConsumerState<FileAttachmentView> {
     if (widget.compact) return false;
     if (!widget.allowAutomaticPreview) return false;
     if (SettingsService.instance.getValue<bool>('dataSavingMode', false)) {
-      return _hasLocalContent;
+      if (!_hasLocalContent) return false;
+      if (_attachment.isText) {
+        final localSize = _attachment.fileSize ?? widget.bytes?.length;
+        if (localSize != null && localSize > kTextAutoPreviewMaxBytes) {
+          return false;
+        }
+      }
+      return true;
     }
     final limitMiB = SettingsService.instance.getValue<int>(
       'automaticPreviewMaxMiB',
@@ -980,7 +1072,7 @@ class _TextAttachmentPreview extends StatefulWidget {
 }
 
 class _TextAttachmentPreviewState extends State<_TextAttachmentPreview> {
-  late Future<String> _contentFuture;
+  late Future<TextPreviewContent> _contentFuture;
 
   @override
   void initState() {
@@ -998,19 +1090,34 @@ class _TextAttachmentPreviewState extends State<_TextAttachmentPreview> {
     }
   }
 
-  Future<String> _loadContent() async {
+  Future<TextPreviewContent> _loadContent() async {
     final bytes = widget.bytes;
-    if (bytes != null) return utf8.decode(bytes, allowMalformed: true);
+    if (bytes != null) return decodeTextPreviewBytes(bytes);
     final file = widget.file;
     if (file != null) {
       try {
-        final fileBytes = await file.readAsBytes();
-        return utf8.decode(fileBytes, allowMalformed: true);
+        final builder = BytesBuilder(copy: false);
+        await for (final chunk in file.openRead(0, kTextPreviewMaxBytes + 1)) {
+          builder.add(chunk);
+          if (builder.length > kTextPreviewMaxBytes) break;
+        }
+        final data = builder.takeBytes();
+        return decodeTextPreviewBytes(
+          data,
+          sourceTruncated: data.length > kTextPreviewMaxBytes,
+        );
       } catch (e) {
         talker.error('Failed to read cached text file', e);
       }
     }
-    return TfApiClient.instance.getTextFile(widget.url);
+    final fetched = await TfApiClient.instance.getTextFilePreview(
+      widget.url,
+      maxBytes: kTextPreviewMaxBytes,
+    );
+    return decodeTextPreviewBytes(
+      fetched.bytes,
+      sourceTruncated: fetched.truncated,
+    );
   }
 
   void _retry() {
@@ -1020,10 +1127,11 @@ class _TextAttachmentPreviewState extends State<_TextAttachmentPreview> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final colorScheme = Theme.of(context).colorScheme;
     return Container(
       height: 400,
       decoration: BoxDecoration(
-        border: Border.all(color: Theme.of(context).colorScheme.outline),
+        border: Border.all(color: colorScheme.outline),
         borderRadius: BorderRadius.circular(8),
       ),
       child: ClipRRect(
@@ -1031,7 +1139,7 @@ class _TextAttachmentPreviewState extends State<_TextAttachmentPreview> {
         child: Stack(
           children: [
             Positioned.fill(
-              child: FutureBuilder<String>(
+              child: FutureBuilder<TextPreviewContent>(
                 future: _contentFuture,
                 builder: (context, snapshot) {
                   if (snapshot.connectionState == ConnectionState.waiting) {
@@ -1045,15 +1153,42 @@ class _TextAttachmentPreviewState extends State<_TextAttachmentPreview> {
                       ),
                     );
                   }
+                  final preview = snapshot.data;
+                  final contentWidget = SelectableText(
+                    preview?.text ?? '',
+                    style: const TextStyle(
+                      fontFamily: 'monospace',
+                      fontSize: 14,
+                    ),
+                  );
                   return SingleChildScrollView(
                     padding: const EdgeInsets.fromLTRB(20, 68, 20, 20),
-                    child: SelectableText(
-                      snapshot.data ?? '',
-                      style: const TextStyle(
-                        fontFamily: 'monospace',
-                        fontSize: 14,
-                      ),
-                    ),
+                    child: preview?.truncated == true
+                        ? Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              contentWidget,
+                              const SizedBox(height: TFSpace.md),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: TFSpace.md,
+                                  vertical: TFSpace.sm,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: colorScheme.surfaceContainerHighest,
+                                  borderRadius: TFRadius.xsRadius,
+                                ),
+                                child: Text(
+                                  l10n.fileTextPreviewTruncated,
+                                  style: Theme.of(context).textTheme.bodySmall
+                                      ?.copyWith(
+                                        color: colorScheme.onSurfaceVariant,
+                                      ),
+                                ),
+                              ),
+                            ],
+                          )
+                        : contentWidget,
                   );
                 },
               ),

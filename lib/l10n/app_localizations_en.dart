@@ -7011,4 +7011,22 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get labelColon => ': ';
+
+  @override
+  String get fileTextPreviewTruncated =>
+      'Preview truncated to keep scrolling smooth. Download the file to view full content.';
+
+  @override
+  String get chatPasteLongTextTitle => 'Pasted text exceeds message limit';
+
+  @override
+  String chatPasteLongTextBody(int length, int limit) {
+    return 'The pasted text has $length characters, exceeding the server limit of $limit. Send it as a text file instead?';
+  }
+
+  @override
+  String get chatPasteAsPlainText => 'Paste as text';
+
+  @override
+  String get chatPasteAsFile => 'Send as file';
 }

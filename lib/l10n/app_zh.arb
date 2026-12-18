@@ -2603,5 +2603,10 @@
   "externalAuthWaitingInBrowser": "请在新标签页完成授权，然后在客户端继续",
   "externalAuthOpenFailed": "无法打开授权页面",
   "externalAuthBlockedScheme": "已拦截非 Web 协议跳转：{target}",
-  "labelColon": "："
+  "labelColon": "：",
+  "fileTextPreviewTruncated": "内容较长，仅预览开头部分；下载文件可查看完整内容。",
+  "chatPasteLongTextTitle": "粘贴内容超过消息长度上限",
+  "chatPasteLongTextBody": "当前粘贴内容共 {length} 字，超过服务器单条消息上限（{limit} 字），直接发送会被拒绝。是否转为文本文件发送？",
+  "chatPasteAsPlainText": "仍粘贴为文本",
+  "chatPasteAsFile": "作为文件发送"
 }
