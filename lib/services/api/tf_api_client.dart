@@ -33,8 +33,13 @@ import '../../utils/talker.dart';
 
 class EssenceResult {
   final List<int> mids;
+  final List<ChatMessage> messages;
   final bool essenceEnabled;
-  const EssenceResult({required this.mids, required this.essenceEnabled});
+  const EssenceResult({
+    required this.mids,
+    required this.essenceEnabled,
+    this.messages = const [],
+  });
 }
 
 /// 认证模式：JWT（推荐）或旧版 uid+password。
@@ -5258,7 +5263,25 @@ class TfApiClient {
       final list = map["essence"] as List<dynamic>;
       final mids = list.map((e) => (e as num).toInt()).toList();
       final essenceEnabled = map["essence_enabled"] as bool? ?? true;
-      return EssenceResult(mids: mids, essenceEnabled: essenceEnabled);
+      final messages = <ChatMessage>[];
+      final rawMessages = map["messages"];
+      if (rawMessages is List) {
+        for (final raw in rawMessages) {
+          if (raw is! Map) continue;
+          final record = Map<String, dynamic>.from(raw);
+          var message = ChatMessage.fromMessageRecord(record, uid);
+          final senderName = record["sender_name"] as String?;
+          if (senderName != null && senderName.trim().isNotEmpty) {
+            message = message.copyWith(senderName: senderName);
+          }
+          messages.add(message);
+        }
+      }
+      return EssenceResult(
+        mids: mids,
+        essenceEnabled: essenceEnabled,
+        messages: messages,
+      );
     } catch (e) {
       talker.error("queryEssence failed", e);
       return null;

@@ -62,27 +62,35 @@ class _GroupEssenceScreenState extends State<GroupEssenceScreen> {
       );
       if (result == null) throw StateError('Failed to load essence messages');
       final mids = result.mids;
-      final roomId = 'G${widget.gid}';
-      final chatData = ChatDataService.instance;
-      var page = await chatData.refreshMessagesForContact(roomId);
-      var cached = chatData.getMessages(roomId);
-      final wanted = mids.toSet();
-      var present = cached.map((m) => m.mid).whereType<int>().toSet();
-      var attempts = 0;
-      while (wanted.difference(present).isNotEmpty &&
-          page.hasMore &&
-          attempts < 10) {
-        final before = cached.length;
-        page = await chatData.loadOlderMessages(roomId);
-        cached = chatData.getMessages(roomId);
-        present = cached.map((m) => m.mid).whereType<int>().toSet();
-        attempts++;
-        if (cached.length == before) break;
-      }
       final byMid = <int, ChatMessage>{};
-      for (final message in cached) {
+      for (final message in result.messages) {
         final mid = message.mid;
         if (mid != null) byMid[mid] = message;
+      }
+      final wanted = mids.toSet();
+      if (wanted.difference(byMid.keys.toSet()).isNotEmpty) {
+        final roomId = 'G${widget.gid}';
+        final chatData = ChatDataService.instance;
+        var page = await chatData.refreshMessagesForContact(roomId);
+        var cached = chatData.getMessages(roomId);
+        Set<int> resolved() => {
+          ...byMid.keys,
+          ...cached.map((m) => m.mid).whereType<int>(),
+        };
+        var attempts = 0;
+        while (wanted.difference(resolved()).isNotEmpty &&
+            page.hasMore &&
+            attempts < 10) {
+          final before = cached.length;
+          page = await chatData.loadOlderMessages(roomId);
+          cached = chatData.getMessages(roomId);
+          attempts++;
+          if (cached.length == before) break;
+        }
+        for (final message in cached) {
+          final mid = message.mid;
+          if (mid != null && !byMid.containsKey(mid)) byMid[mid] = message;
+        }
       }
       final sortedMids = [...mids]..sort((a, b) => b.compareTo(a));
       final isAdmin = await _checkAdmin(uid, password);
