@@ -1477,6 +1477,17 @@ class TfApiClient {
     return limit;
   }
 
+  int? get cachedMaxMessageLength {
+    final limit = _cachedServerConfig?.maxMessageLength;
+    if (limit == null || limit <= 0) return null;
+    return limit;
+  }
+
+  Future<int?> getMaxMessageLength() async {
+    _cachedServerConfig ??= await fetchServerInfo();
+    return cachedMaxMessageLength;
+  }
+
   Future<RSAPublicKey> getRsaPublicKey() async {
     final baseUrl = await getBaseUrl();
     return _getRsaPublicKey(baseUrl);
@@ -4412,6 +4423,55 @@ class TfApiClient {
       );
     }
     return utf8.decode(response.bodyBytes, allowMalformed: true);
+  }
+
+  static final RegExp _contentRangePattern = RegExp(
+    r'bytes\s+(\d+)-(\d+)/(\d+|\*)',
+    caseSensitive: false,
+  );
+
+  Future<({Uint8List bytes, bool truncated})> getTextFilePreview(
+    String url, {
+    int maxBytes = 64 * 1024,
+  }) async {
+    var response = await _getRequest(
+      url,
+      headers: {'Range': 'bytes=0-$maxBytes'},
+    );
+    if (response.statusCode == 416) {
+      final contentRange = response.headers['content-range'] ?? '';
+      if (contentRange.contains('/0')) {
+        return (bytes: Uint8List(0), truncated: false);
+      }
+      response = await _getRequest(url);
+    }
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw http.ClientException(
+        'Unable to load text file (${response.statusCode})',
+        Uri.parse(url),
+      );
+    }
+    final bodyBytes = response.bodyBytes;
+    if (bodyBytes.length > maxBytes) {
+      return (
+        bytes: Uint8List.sublistView(bodyBytes, 0, maxBytes),
+        truncated: true,
+      );
+    }
+    if (response.statusCode == 206) {
+      final contentRange = response.headers['content-range'];
+      final match = contentRange == null
+          ? null
+          : _contentRangePattern.firstMatch(contentRange);
+      if (match != null) {
+        final end = int.tryParse(match.group(2)!);
+        final total = int.tryParse(match.group(3)!);
+        if (end != null && total != null && end + 1 < total) {
+          return (bytes: bodyBytes, truncated: true);
+        }
+      }
+    }
+    return (bytes: bodyBytes, truncated: false);
   }
 
   Future<Map<String, dynamic>> getStickerMarket({

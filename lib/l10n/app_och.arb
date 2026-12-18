@@ -2613,5 +2613,10 @@
   "externalAuthWaitingInBrowser": "請喺新分頁完成授權，然後返客戶端繼續",
   "externalAuthOpenFailed": "開唔到授權頁",
   "externalAuthBlockedScheme": "已攔截非 Web 協議跳轉：{target}",
-  "labelColon": "："
+  "labelColon": "：",
+  "fileTextPreviewTruncated": "文長，僅覽其首；下載乃得全篇。",
+  "chatPasteLongTextTitle": "所貼之文逾限",
+  "chatPasteLongTextBody": "今所貼凡 {length} 字，逾服器單訊之限（{limit} 字），直發必拒。欲轉作文本文件以發乎？",
+  "chatPasteAsPlainText": "仍貼作常文",
+  "chatPasteAsFile": "轉作文件發之"
 }

@@ -1,3 +1,4 @@
+import 'dart:convert' show utf8;
 import 'dart:io' show File, Platform;
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -11,10 +12,12 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:file_picker/file_picker.dart';
 import '../models/file_task.dart';
 import '../providers/task/task_manager_provider.dart';
+import '../services/api/tf_api_client.dart';
 import '../services/clipboard_attachment_service.dart';
 import '../services/auth_state.dart';
 import '../services/chat_ws_service.dart';
 import '../services/feature_flags.dart';
+import 'app_alert_dialog.dart';
 import 'server_file_picker_sheet.dart';
 import 'stickers/sticker_autocomplete.dart';
 import 'stickers/sticker_picker_enhanced.dart';
@@ -54,6 +57,9 @@ class ChatInputBar extends StatefulWidget {
   /// files from the clipboard instead of pasting text.
   final bool enableClipboardUpload;
 
+  /// Optional override for server max plain-text message length.
+  final int? maxMessageLength;
+
   /// 打开聊天时自动聚焦输入框（进入会话即可直接打字）
   ///
   /// 只有桌面端生效（汪昱帆你就没有想过移动端会被软键盘盖住吗？）
@@ -76,6 +82,7 @@ class ChatInputBar extends StatefulWidget {
     this.actionIsForward = false,
     this.onClearAction,
     this.enableClipboardUpload = true,
+    this.maxMessageLength,
     this.autofocus = false,
   });
 
@@ -277,17 +284,52 @@ class _ChatInputBarState extends State<ChatInputBar> {
       }
     } else {
       final text = await readTextFromClipboard();
-      if (text != null && text.isNotEmpty && mounted) {
-        final value = widget.controller.value;
-        final selection = value.selection;
-        final start = selection.isValid ? selection.start : value.text.length;
-        final end = selection.isValid ? selection.end : value.text.length;
-        widget.controller.value = value.copyWith(
-          text: value.text.replaceRange(start, end, text),
-          selection: TextSelection.collapsed(offset: start + text.length),
-          composing: TextRange.empty,
+      if (text == null || text.isEmpty || !mounted) return;
+      final limit =
+          widget.maxMessageLength ?? TfApiClient.instance.cachedMaxMessageLength;
+      final canUploadAsFile =
+          FeatureFlags.instance.filesUpload &&
+          widget.enableClipboardUpload &&
+          widget.onFilePicked != null;
+      if (canUploadAsFile && limit != null && limit > 0 && text.length > limit) {
+        final l10n = AppLocalizations.of(context)!;
+        final choice = await showTouchFishInfoDialog<String>(
+          context,
+          title: l10n.chatPasteLongTextTitle,
+          message: l10n.chatPasteLongTextBody(text.length, limit),
+          actions: [
+            TouchFishDialogAction<String>(
+              label: l10n.chatPasteAsPlainText,
+              result: 'text',
+            ),
+            TouchFishDialogAction<String>(
+              label: l10n.chatPasteAsFile,
+              result: 'file',
+              isPrimary: true,
+            ),
+          ],
         );
+        if (!mounted || choice == null) return;
+        if (choice == 'file') {
+          final bytes = Uint8List.fromList(utf8.encode(text));
+          final platformFile = PlatformFile(
+            name: 'pasted_text_${DateTime.now().millisecondsSinceEpoch}.txt',
+            size: bytes.length,
+            bytes: bytes,
+          );
+          widget.onFilePicked!(platformFile, MessageType.file);
+          return;
+        }
       }
+      final value = widget.controller.value;
+      final selection = value.selection;
+      final start = selection.isValid ? selection.start : value.text.length;
+      final end = selection.isValid ? selection.end : value.text.length;
+      widget.controller.value = value.copyWith(
+        text: value.text.replaceRange(start, end, text),
+        selection: TextSelection.collapsed(offset: start + text.length),
+        composing: TextRange.empty,
+      );
     }
   }
 

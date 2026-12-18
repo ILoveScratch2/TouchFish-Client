@@ -2754,5 +2754,20 @@
       }
     }
   },
-  "labelColon": ": "
+  "labelColon": ": ",
+  "fileTextPreviewTruncated": "Preview truncated to keep scrolling smooth. Download the file to view full content.",
+  "chatPasteLongTextTitle": "Pasted text exceeds message limit",
+  "chatPasteLongTextBody": "The pasted text has {length} characters, exceeding the server limit of {limit}. Send it as a text file instead?",
+  "@chatPasteLongTextBody": {
+    "placeholders": {
+      "length": {
+        "type": "int"
+      },
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
+  "chatPasteAsPlainText": "Paste as text",
+  "chatPasteAsFile": "Send as file"
 }

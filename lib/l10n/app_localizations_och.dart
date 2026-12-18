@@ -6625,4 +6625,21 @@ class AppLocalizationsOch extends AppLocalizations {
 
   @override
   String get labelColon => '：';
+
+  @override
+  String get fileTextPreviewTruncated => '文長，僅覽其首；下載乃得全篇。';
+
+  @override
+  String get chatPasteLongTextTitle => '所貼之文逾限';
+
+  @override
+  String chatPasteLongTextBody(int length, int limit) {
+    return '今所貼凡 $length 字，逾服器單訊之限（$limit 字），直發必拒。欲轉作文本文件以發乎？';
+  }
+
+  @override
+  String get chatPasteAsPlainText => '仍貼作常文';
+
+  @override
+  String get chatPasteAsFile => '轉作文件發之';
 }

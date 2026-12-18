@@ -6643,4 +6643,21 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get labelColon => '：';
+
+  @override
+  String get fileTextPreviewTruncated => '内容较长，仅预览开头部分；下载文件可查看完整内容。';
+
+  @override
+  String get chatPasteLongTextTitle => '粘贴内容超过消息长度上限';
+
+  @override
+  String chatPasteLongTextBody(int length, int limit) {
+    return '当前粘贴内容共 $length 字，超过服务器单条消息上限（$limit 字），直接发送会被拒绝。是否转为文本文件发送？';
+  }
+
+  @override
+  String get chatPasteAsPlainText => '仍粘贴为文本';
+
+  @override
+  String get chatPasteAsFile => '作为文件发送';
 }

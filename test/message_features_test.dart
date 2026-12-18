@@ -157,6 +157,18 @@ void main() {
         ),
         isTrue,
       );
+      expect(
+        shouldAutomaticallyPreviewFile(
+          attachment: FileAttachment(
+            hash: 'big-log',
+            fileName: 'big.log',
+            fileSize: kTextAutoPreviewMaxBytes + 1,
+            mimeType: 'text/plain',
+          ),
+          limitMiB: 10,
+        ),
+        isFalse,
+      );
     },
   );
 
