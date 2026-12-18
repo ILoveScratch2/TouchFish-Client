@@ -1050,6 +1050,7 @@ class _TextAttachmentPreviewState extends State<_TextAttachmentPreview> {
                     padding: const EdgeInsets.fromLTRB(20, 68, 20, 20),
                     child: SelectableText(
                       snapshot.data ?? '',
+                      contextMenuBuilder: buildAppSelectableTextContextMenu,
                       style: const TextStyle(
                         fontFamily: 'monospace',
                         fontSize: 14,

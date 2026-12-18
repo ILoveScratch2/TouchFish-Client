@@ -28,6 +28,7 @@ import '../widgets/forum_attachments.dart';
 import '../widgets/layout/forum_post_pane_scope.dart';
 import '../services/draft_service.dart';
 import '../widgets/app_alert_dialog.dart';
+import '../widgets/app_context_menu.dart';
 
 const double _kPostDetailMaxWidth = 680;
 final _stickerTestPattern = RegExp(r':[A-Za-z0-9_]+\+[A-Za-z0-9_-]+:');
@@ -544,6 +545,7 @@ class _ForumPostDetailScreenState extends State<ForumPostDetailScreen> {
     }
     return SelectableText(
       post.content,
+      contextMenuBuilder: buildAppSelectableTextContextMenu,
       style: _postBodyTextStyle(context),
     );
   }
@@ -797,6 +799,7 @@ class _ForumPostDetailScreenState extends State<ForumPostDetailScreen> {
                   else
                     SelectableText(
                       comment.content,
+                      contextMenuBuilder: buildAppSelectableTextContextMenu,
                       style: Theme.of(context).textTheme.bodyMedium,
                     ),
                 ],

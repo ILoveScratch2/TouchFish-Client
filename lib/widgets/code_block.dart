@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'app_context_menu.dart';
 
 /// 真·Code::Blocks
 const String codeFontFamily = 'Fira Code';
@@ -43,6 +44,7 @@ class CodeBlock extends StatelessWidget {
       ),
       child: SelectableText(
         text,
+        contextMenuBuilder: buildAppSelectableTextContextMenu,
         style: TextStyle(
           fontFamily: codeFontFamily,
           fontFamilyFallback: codeFontFamilyFallback,

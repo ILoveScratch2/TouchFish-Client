@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show KeyDownEvent, LogicalKeyboardKey;
 import 'package:material_symbols_icons/symbols.dart';
+import 'app_context_menu.dart';
 
 const double _kDialogMaxWidth = 480.0;
 
@@ -342,7 +343,12 @@ Widget _buildTouchFishAlertDialog<T>(
               const SizedBox(height: 8),
             ],
             content ??
-                (selectableMessage ? SelectableText(message!) : Text(message!)),
+                (selectableMessage
+                    ? SelectableText(
+                        message!,
+                        contextMenuBuilder: buildAppSelectableTextContextMenu,
+                      )
+                    : Text(message!)),
             const SizedBox(height: 8),
           ],
         ),

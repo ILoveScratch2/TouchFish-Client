@@ -15,6 +15,7 @@ import '../utils/format.dart';
 import '../utils/talker.dart';
 import '../widgets/admin_ui.dart';
 import '../widgets/markdown_renderer.dart';
+import '../widgets/app_context_menu.dart';
 import '../widgets/ui/skeleton.dart';
 import '../widgets/text_entry_dialog.dart';
 
@@ -544,7 +545,10 @@ class _AnnouncementCard extends StatelessWidget {
             ))
               MarkdownRenderer(data: announcement.content, selectable: true)
             else
-              SelectableText(announcement.content),
+              SelectableText(
+                announcement.content,
+                contextMenuBuilder: buildAppSelectableTextContextMenu,
+              ),
           ],
         ),
       ),

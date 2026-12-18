@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../theme/tokens.dart';
@@ -17,6 +19,14 @@ class AppContextMenuItem {
     this.destructive = false,
     this.onSelected,
   });
+}
+
+/// 桌面端统一右键菜单
+bool isAppDesktopMenuPlatform(BuildContext context) {
+  final platform = Theme.of(context).platform;
+  return platform == TargetPlatform.windows ||
+      platform == TargetPlatform.macOS ||
+      platform == TargetPlatform.linux;
 }
 
 /// 在 [globalPosition] 处弹出统一样式的上下文菜单
@@ -45,6 +55,104 @@ Future<void> showAppContextMenu(
     ],
   );
   selected?.onSelected?.call();
+}
+
+String? _contextMenuItemLabel(
+  MaterialLocalizations localizations,
+  ContextMenuButtonItem item,
+) {
+  final explicit = item.label;
+  if (explicit != null && explicit.isNotEmpty) return explicit;
+  return switch (item.type) {
+    ContextMenuButtonType.cut => localizations.cutButtonLabel,
+    ContextMenuButtonType.copy => localizations.copyButtonLabel,
+    ContextMenuButtonType.paste => localizations.pasteButtonLabel,
+    ContextMenuButtonType.selectAll => localizations.selectAllButtonLabel,
+    ContextMenuButtonType.lookUp => localizations.lookUpButtonLabel,
+    ContextMenuButtonType.searchWeb => localizations.searchWebButtonLabel,
+    ContextMenuButtonType.share => localizations.shareButtonLabel,
+    _ => null,
+  };
+}
+
+IconData? _contextMenuItemIcon(ContextMenuButtonType type) {
+  return switch (type) {
+    ContextMenuButtonType.cut => Icons.content_cut,
+    ContextMenuButtonType.copy => Icons.content_copy,
+    ContextMenuButtonType.paste => Icons.content_paste,
+    ContextMenuButtonType.selectAll => Icons.select_all,
+    ContextMenuButtonType.share => Icons.share,
+    ContextMenuButtonType.searchWeb => Icons.search,
+    ContextMenuButtonType.lookUp => Icons.manage_search,
+    _ => null,
+  };
+}
+
+/// 桌面端文本统一弹出应用菜单
+void _scheduleDesktopTextContextMenu(
+  BuildContext context, {
+  required Offset anchor,
+  required List<ContextMenuButtonItem> rawItems,
+}) {
+  final localizations = MaterialLocalizations.of(context);
+  final items = <AppContextMenuItem>[];
+  for (final raw in rawItems) {
+    final label = _contextMenuItemLabel(localizations, raw);
+    if (label == null || label.isEmpty) continue;
+    items.add(
+      AppContextMenuItem(
+        label: label,
+        icon: _contextMenuItemIcon(raw.type),
+        onSelected: raw.onPressed,
+      ),
+    );
+  }
+  if (items.isEmpty) return;
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (!context.mounted) {
+      ContextMenuController.removeAny();
+      return;
+    }
+    final opened = showAppContextMenu(
+      context,
+      globalPosition: anchor,
+      items: items,
+    );
+    ContextMenuController.removeAny();
+    unawaited(opened);
+  });
+}
+
+/// [SelectionArea] / [SelectableRegion]
+Widget buildAppSelectableRegionContextMenu(
+  BuildContext context,
+  SelectableRegionState state,
+) {
+  if (!isAppDesktopMenuPlatform(context)) {
+    return AdaptiveTextSelectionToolbar.selectableRegion(
+      selectableRegionState: state,
+    );
+  }
+  final anchor = state.contextMenuAnchors.primaryAnchor;
+  final items = state.contextMenuButtonItems;
+  _scheduleDesktopTextContextMenu(context, anchor: anchor, rawItems: items);
+  return const SizedBox.shrink();
+}
+
+/// [SelectableText]
+Widget buildAppSelectableTextContextMenu(
+  BuildContext context,
+  EditableTextState state,
+) {
+  if (!isAppDesktopMenuPlatform(context)) {
+    return AdaptiveTextSelectionToolbar.editableText(
+      editableTextState: state,
+    );
+  }
+  final anchor = state.contextMenuAnchors.primaryAnchor;
+  final items = state.contextMenuButtonItems;
+  _scheduleDesktopTextContextMenu(context, anchor: anchor, rawItems: items);
+  return const SizedBox.shrink();
 }
 
 class _AppContextMenuRow extends StatelessWidget {

@@ -15,6 +15,7 @@ import '../utils/clipboard_utils.dart';
 import '../widgets/ui/error_state.dart';
 import '../widgets/ui/loading_indicator.dart';
 import '../widgets/app_alert_dialog.dart';
+import '../widgets/app_context_menu.dart';
 
 class AboutScreen extends StatefulWidget {
   const AboutScreen({super.key});
@@ -483,6 +484,8 @@ class _AboutScreenState extends State<AboutScreen>
                         child: SingleChildScrollView(
                           child: SelectableText(
                             licenseText,
+                            contextMenuBuilder:
+                                buildAppSelectableTextContextMenu,
                             style: Theme.of(context).textTheme.bodySmall
                                 ?.copyWith(
                                   fontFamily: 'monospace',
@@ -725,6 +728,8 @@ class _AboutScreenState extends State<AboutScreen>
                         child: SingleChildScrollView(
                           child: SelectableText(
                             licenseText,
+                            contextMenuBuilder:
+                                buildAppSelectableTextContextMenu,
                             style: Theme.of(context).textTheme.bodySmall
                                 ?.copyWith(
                                   fontFamily: 'monospace',
@@ -1072,6 +1077,7 @@ class _AboutScreenState extends State<AboutScreen>
                 const SizedBox(height: 2),
                 SelectableText(
                   value,
+                  contextMenuBuilder: buildAppSelectableTextContextMenu,
                   style: Theme.of(context).textTheme.bodyMedium,
                   maxLines: copyable ? 1 : null,
                 ),

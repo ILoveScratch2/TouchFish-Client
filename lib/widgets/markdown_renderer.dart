@@ -16,6 +16,7 @@ import '../services/browser_service.dart';
 import '../services/chat_data_service.dart';
 import '../services/domain_trust_service.dart';
 import '../utils/clipboard_utils.dart';
+import 'app_context_menu.dart';
 import 'untrusted_image_placeholder.dart';
 
 /// 等宽字体族：优先 Fira Code，依次回退至各平台常见等宽字体。
@@ -163,8 +164,6 @@ class _MarkdownRendererState extends State<MarkdownRenderer> {
       onToggle: () => setState(() => _spoilerRevealed = !_spoilerRevealed),
     );
 
-    final useCustomSelectionMenu =
-        widget.selectable && widget.selectionContextMenuBuilder != null;
     // 只有影响解析产物的输入变化时才重新解析
     final cacheKey = _RenderCacheKey(
       data: widget.data,
@@ -283,6 +282,8 @@ class _MarkdownRendererState extends State<MarkdownRenderer> {
                         width: double.infinity,
                         child: SelectionArea(
                           // 支持可以选中的 markdown 代码渲染
+                          contextMenuBuilder:
+                              buildAppSelectableRegionContextMenu,
                           child: SingleChildScrollView(
                             scrollDirection: Axis.horizontal,
                             child: Text.rich(
@@ -299,7 +300,8 @@ class _MarkdownRendererState extends State<MarkdownRenderer> {
                                   //
                                   //
                                   //
-                                  // 与 markdown_widget 原行为一致：未指定语言时默认按 dart 高亮，
+                                  // 与 markdown_widget 原行为一致
+                                  //未指定语言时默认按 dart 高亮，
                                   // 传 null 会导致 highlight 完全不做语法着色。
                                   language: language.isEmpty
                                       ? 'dart'
@@ -389,17 +391,14 @@ class _MarkdownRendererState extends State<MarkdownRenderer> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: _cachedWidgets!,
     );
-    final Widget markdown = (widget.selectable && !useCustomSelectionMenu)
-        ? SelectionArea(child: markdownColumn)
+    final Widget rendered = widget.selectable
+        ? SelectionArea(
+            contextMenuBuilder:
+                widget.selectionContextMenuBuilder ??
+                buildAppSelectableRegionContextMenu,
+            child: markdownColumn,
+          )
         : markdownColumn;
-
-    Widget rendered = markdown;
-    if (useCustomSelectionMenu) {
-      rendered = SelectionArea(
-        contextMenuBuilder: widget.selectionContextMenuBuilder,
-        child: markdown,
-      );
-    }
 
     if (widget.fitContent) {
       return rendered;

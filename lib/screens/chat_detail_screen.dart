@@ -209,7 +209,7 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
   ChatRoomState get _chatRoomStateNotifier =>
       ref.read(chatRoomStateProvider(_contactUid).notifier);
 
-  String _stableKey(ChatMessage m) => m.clientMid ?? m.mid?.toString() ?? m.id;
+  String _stableKey(ChatMessage m) => chatMessageStableKey(m);
 
   List<ChatMessage> get _selectedMessages {
     final keys = _selectedMessageKeys;

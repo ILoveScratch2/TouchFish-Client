@@ -1278,4 +1278,47 @@ void main() {
       expect(find.textContaining('UID:0'), findsOneWidget);
     });
   });
+
+  testWidgets(
+    'desktop right click on text opens the unified message menu with multi-select',
+    (tester) async {
+      var enteredSelection = 0;
+      final message = ChatMessage(
+        id: 'desktop-text-1',
+        mid: 901,
+        text: 'right click text',
+        timestamp: DateTime(2026),
+        isMe: false,
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(platform: TargetPlatform.windows),
+          locale: const Locale('en'),
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: MessageBubble(
+              message: message,
+              onEnterSelectionMode: () => enteredSelection++,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('right click text'), buttons: kSecondaryButton);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AdaptiveTextSelectionToolbar), findsNothing);
+      expect(find.text('Select multiple'), findsOneWidget);
+      await tester.tap(find.text('Select multiple'));
+      await tester.pumpAndSettle();
+      expect(enteredSelection, 1);
+    },
+  );
 }

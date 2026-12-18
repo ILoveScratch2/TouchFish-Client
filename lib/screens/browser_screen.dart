@@ -23,6 +23,7 @@ import '../services/search_engines.dart';
 import '../utils/talker.dart';
 import '../utils/clipboard_utils.dart';
 import '../theme/tokens.dart';
+import '../widgets/app_context_menu.dart';
 
 /// Make WebView Great Again
 const String _kThemeColorScript = r'''
@@ -1923,6 +1924,7 @@ class _BrowserErrorDetailState extends State<_BrowserErrorDetail> {
           if (_expanded)
             SelectableText(
               widget.raw,
+              contextMenuBuilder: buildAppSelectableTextContextMenu,
               textAlign: TextAlign.center,
               style: theme.textTheme.bodySmall?.copyWith(
                 fontFamily: 'monospace',

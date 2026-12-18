@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'data_saving_image.dart';
 import 'optimized_image.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb, TargetPlatform;
 import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:go_router/go_router.dart';
@@ -96,7 +96,10 @@ Future<void> _showRecalledOriginalDialog(
             const SizedBox(height: 8),
             Text('${l10n.messageRecalledOriginalContent}:'),
             const SizedBox(height: 4),
-            SelectableText(body),
+            SelectableText(
+              body,
+              contextMenuBuilder: buildAppSelectableTextContextMenu,
+            ),
           ],
         ),
       ),
@@ -405,6 +408,7 @@ const Set<MessageActionKind> _desktopMenuKinds = {
   MessageActionKind.saveAs,
   MessageActionKind.reply,
   MessageActionKind.forward,
+  MessageActionKind.selectMultiple,
   MessageActionKind.recall,
   MessageActionKind.delete,
   MessageActionKind.pin,
@@ -741,6 +745,7 @@ class _MessageBubbleState extends State<_MessageBubbleContent>
   Offset? _secondaryTapPosition;
   Offset? _longPressOrigin;
   Timer? _longPressTimer;
+  bool _desktopMenuOpen = false;
 
   // 只有音视频需要保留状态
   @override
@@ -849,6 +854,10 @@ class _MessageBubbleState extends State<_MessageBubbleContent>
   }
 
   void _handlePointerDown(PointerDownEvent event) {
+    if ((event.buttons & kSecondaryButton) != 0) {
+      _secondaryTapPosition = event.position;
+      return;
+    }
     if (event.buttons != kPrimaryButton) return;
     _longPressOrigin = event.position;
     _longPressTimer?.cancel();
@@ -906,11 +915,8 @@ class _MessageBubbleState extends State<_MessageBubbleContent>
     );
   }
 
-  Future<void> _showDesktopMenu() async {
-    final position = _secondaryTapPosition;
-    if (position == null) return;
-    final colorScheme = Theme.of(context).colorScheme;
-    final actions = buildMessageActions(
+  List<MessageAction> _desktopMessageActions(BuildContext context) {
+    return buildMessageActions(
       context,
       message: widget.message,
       canRecall: widget.canRecall,
@@ -927,21 +933,46 @@ class _MessageBubbleState extends State<_MessageBubbleContent>
       onShowReaders: widget.onShowReaders,
       onEdit: widget.onEdit,
       onEssenceToggle: widget.onEssenceToggle,
+      onEnterSelectionMode: widget.onEnterSelectionMode,
     ).where((action) => _desktopMenuKinds.contains(action.kind)).toList();
+  }
+
+  bool _usesDesktopContextMenu(BuildContext context) {
+    final platform = Theme.of(context).platform;
+    return platform == TargetPlatform.windows ||
+        platform == TargetPlatform.macOS ||
+        platform == TargetPlatform.linux;
+  }
+
+  Future<void> _showDesktopMenu() {
+    final position = _secondaryTapPosition;
+    if (position == null) return Future.value();
+    return _showDesktopMenuAt(position);
+  }
+
+  Future<void> _showDesktopMenuAt(Offset position) async {
+    if (_desktopMenuOpen || !mounted) return;
+    final colorScheme = Theme.of(context).colorScheme;
+    final actions = _desktopMessageActions(context);
     if (actions.isEmpty) return;
-    await showAppContextMenu(
-      context,
-      globalPosition: position,
-      items: [
-        for (final action in actions)
-          AppContextMenuItem(
-            label: action.label,
-            icon: action.icon,
-            destructive: action.color == colorScheme.error,
-            onSelected: action.onInvoke,
-          ),
-      ],
-    );
+    _desktopMenuOpen = true;
+    try {
+      await showAppContextMenu(
+        context,
+        globalPosition: position,
+        items: [
+          for (final action in actions)
+            AppContextMenuItem(
+              label: action.label,
+              icon: action.icon,
+              destructive: action.color == colorScheme.error,
+              onSelected: action.onInvoke,
+            ),
+        ],
+      );
+    } finally {
+      _desktopMenuOpen = false;
+    }
   }
 
   @override
@@ -1935,26 +1966,18 @@ class _MessageBubbleState extends State<_MessageBubbleContent>
     BuildContext context,
     SelectableRegionState state,
   ) {
-    final message = widget.message;
-    final actions = buildMessageActions(
-      context,
-      message: message,
-      canRecall: widget.canRecall,
-      canPin: widget.canPin,
-      canEssence: widget.canEssence,
-      essenceEnabled: widget.essenceEnabled,
-      isPinned: widget.isPinned,
-      isEssence: widget.isEssence,
-      onReply: widget.onReply,
-      onForward: widget.onForward,
-      onRecall: widget.onRecall,
-      onDelete: widget.onDelete,
-      onPinToggle: widget.onPinToggle,
-      onShowReaders: widget.onShowReaders,
-      onEdit: widget.onEdit,
-      onEssenceToggle: widget.onEssenceToggle,
-    ).where((action) => _desktopMenuKinds.contains(action.kind));
-
+    if (_usesDesktopContextMenu(context)) {
+      // 桌面右键文本统一弹出应用消息菜单
+      // 不使用文本选区工具栏样式
+      final position = state.contextMenuAnchors.primaryAnchor;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        ContextMenuController.removeAny();
+        unawaited(_showDesktopMenuAt(position));
+      });
+      return const SizedBox.shrink();
+    }
+    final actions = _desktopMessageActions(context);
     return AdaptiveTextSelectionToolbar.buttonItems(
       anchors: state.contextMenuAnchors,
       buttonItems: [

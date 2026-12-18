@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import '../../l10n/app_localizations.dart';
+import '../../widgets/app_context_menu.dart';
 import '../../services/api/tf_api_client.dart';
 import '../../services/auth_state.dart';
 import '../../services/snackbar_service.dart';
@@ -189,6 +190,7 @@ class _ApiTestScreenState extends State<ApiTestScreen> {
           ),
           child: SelectableText(
             value,
+            contextMenuBuilder: buildAppSelectableTextContextMenu,
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
               fontFamily: 'monospace',
               height: 1.4,

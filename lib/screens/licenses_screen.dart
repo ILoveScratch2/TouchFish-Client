@@ -6,6 +6,7 @@ import '../l10n/app_localizations.dart';
 import '../services/snackbar_service.dart';
 import '../oss_licenses.dart';
 import '../utils/clipboard_utils.dart';
+import '../widgets/app_context_menu.dart';
 
 class LicensesScreen extends StatefulWidget {
   const LicensesScreen({super.key});
@@ -356,6 +357,8 @@ class _LicensesScreenState extends State<LicensesScreen> {
                             Expanded(
                               child: SelectableText(
                                 package.license!,
+                                contextMenuBuilder:
+                                    buildAppSelectableTextContextMenu,
                                 style: theme.textTheme.bodySmall?.copyWith(
                                   fontFamily: 'monospace',
                                 ),

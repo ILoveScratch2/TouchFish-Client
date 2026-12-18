@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/tokens.dart';
+import 'app_context_menu.dart';
 
 /// 标签 - 值 的键值行
 class InfoRow extends StatelessWidget {
@@ -40,6 +41,7 @@ class InfoRow extends StatelessWidget {
         (selectable
             ? SelectableText(
                 value ?? '',
+                contextMenuBuilder: buildAppSelectableTextContextMenu,
                 textAlign: TextAlign.right,
                 style: theme.textTheme.bodyMedium,
               )
