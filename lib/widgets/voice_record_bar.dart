@@ -9,6 +9,8 @@ import 'package:record/record.dart' as rec;
 import 'package:waveform_flutter/waveform_flutter.dart';
 
 import '../utils/talker.dart';
+import '../theme/tokens.dart';
+import 'ui/glass_surface.dart';
 import 'voice_record_status.dart';
 
 /// 录音条
@@ -199,21 +201,28 @@ class _VoiceRecordBarState extends State<VoiceRecordBar> {
         duration: const Duration(milliseconds: 120),
         height: _isRecording || _isSending ? 82 : 70,
         margin: const EdgeInsets.only(top: 2),
-        decoration: BoxDecoration(
-          color: _isRecording
+        child: TFGlassSurface(
+          borderRadius: BorderRadius.circular(24),
+          blurSigma: 14,
+          tintColor: _isRecording
               ? (_cancelArmed ? colorScheme.error : colorScheme.primary)
               : colorScheme.surfaceContainerHigh,
-          borderRadius: BorderRadius.circular(24),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-          child: VoiceRecordStatus(
-            isRecording: _isRecording,
-            isCancelArmed: _cancelArmed,
-            isUploading: _isSending,
-            duration: _duration,
-            maxDuration: _maxDuration,
-            amplitudeStream: _amplitudeController.stream,
+          tintAlpha: _isRecording ? 0.85 : 0.5,
+          border: Border.all(
+            color: _isRecording
+                ? Colors.transparent
+                : colorScheme.outlineVariant.withValues(alpha: TFAlpha.hairline),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            child: VoiceRecordStatus(
+              isRecording: _isRecording,
+              isCancelArmed: _cancelArmed,
+              isUploading: _isSending,
+              duration: _duration,
+              maxDuration: _maxDuration,
+              amplitudeStream: _amplitudeController.stream,
+            ),
           ),
         ),
       ),

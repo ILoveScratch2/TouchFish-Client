@@ -5,10 +5,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:touchfish_client/l10n/app_localizations.dart';
+import 'package:touchfish_client/models/message_model.dart';
 import 'package:touchfish_client/models/settings_service.dart';
 import 'package:touchfish_client/services/api/tf_api_client.dart';
 import 'package:touchfish_client/services/feature_flags.dart';
 import 'package:touchfish_client/widgets/chat_input_bar.dart';
+import 'package:touchfish_client/widgets/ui/glass_surface.dart';
 
 void main() {
   setUpAll(() async {
@@ -229,6 +231,46 @@ void main() {
       findsNothing,
       reason: 'when files.upload is disabled, the attachment button should not be visible 😭',
     );
+    controller.dispose();
+  });
+
+  testWidgets('reply preview uses the glass surface like the input bar', (
+    tester,
+  ) async {
+    final controller = TextEditingController();
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: ChatInputBar(
+              controller: controller,
+              onSend: () {},
+              actionMessage: ChatMessage(
+                id: 'm1',
+                mid: 1,
+                text: 'quoted message',
+                timestamp: DateTime(2026),
+                isMe: false,
+                senderName: 'Alice',
+              ),
+              onClearAction: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('reply-m1')), findsOneWidget);
+    expect(find.byType(TFGlassSurface), findsNWidgets(2));
     controller.dispose();
   });
 }

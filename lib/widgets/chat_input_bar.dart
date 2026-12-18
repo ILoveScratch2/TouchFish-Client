@@ -28,6 +28,7 @@ import '../utils/clipboard_utils.dart';
 import 'mention_text_field.dart';
 import 'voice_record_bar.dart';
 import 'ui/glass_surface.dart';
+import 'ui/page_backdrop.dart';
 
 class ChatInputBar extends StatefulWidget {
   final String roomId;
@@ -560,76 +561,79 @@ class _ChatInputBarState extends State<ChatInputBar> {
       ),
       child: message == null
           ? const SizedBox.shrink(key: ValueKey('no-message-action'))
-          : Container(
+          : Padding(
               key: ValueKey(
                 '${widget.actionIsForward ? 'forward' : 'reply'}-${message.id}',
               ),
-              padding: const EdgeInsets.symmetric(
-                horizontal: TFSpace.lg,
-                vertical: TFSpace.sm,
-              ),
-              margin: const EdgeInsets.all(TFSpace.sm),
-              decoration: BoxDecoration(
-                color: colorScheme.surfaceContainerHigh,
+              padding: const EdgeInsets.all(TFSpace.sm),
+              child: TFGlassSurface(
                 borderRadius: BorderRadius.circular(TFRadius.xl),
+                blurSigma: 12,
+                tintColor: colorScheme.surfaceContainerHigh,
+                tintAlpha: 0.5,
                 border: Border.all(color: accent.withValues(alpha: 0.28)),
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: TFSpace.lg,
+                    vertical: TFSpace.sm,
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(
-                        widget.actionIsForward
-                            ? Symbols.forward
-                            : Symbols.reply,
-                        size: 18,
-                        color: accent,
+                      Row(
+                        children: [
+                          Icon(
+                            widget.actionIsForward
+                                ? Symbols.forward
+                                : Symbols.reply,
+                            size: 18,
+                            color: accent,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              widget.actionIsForward
+                                  ? l10n.messageActionForward
+                                  : l10n.messageReplyingTo(
+                                      message.isMe
+                                          ? l10n.chatMeLabel
+                                          : message.senderName ??
+                                                l10n.commonUnknown,
+                                    ),
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.w500,
+                                    color: accent,
+                                  ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          SizedBox.square(
+                            dimension: 24,
+                            child: IconButton(
+                              padding: EdgeInsets.zero,
+                              icon: const Icon(Icons.close, size: 18),
+                              onPressed: widget.onClearAction,
+                              tooltip: l10n.messageReplyDismiss,
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 8),
-                      Expanded(
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6, left: 26),
                         child: Text(
-                          widget.actionIsForward
-                              ? l10n.messageActionForward
-                              : l10n.messageReplyingTo(
-                                  message.isMe
-                                      ? l10n.chatMeLabel
-                                      : message.senderName ??
-                                            l10n.commonUnknown,
-                                ),
+                          messagePlainText(message, l10n),
                           style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(
-                                fontWeight: FontWeight.w500,
-                                color: accent,
-                              ),
-                          maxLines: 1,
+                              ?.copyWith(color: colorScheme.onSurfaceVariant),
+                          maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      SizedBox.square(
-                        dimension: 24,
-                        child: IconButton(
-                          padding: EdgeInsets.zero,
-                          icon: const Icon(Icons.close, size: 18),
-                          onPressed: widget.onClearAction,
-                          tooltip: l10n.messageReplyDismiss,
                         ),
                       ),
                     ],
                   ),
-                  Padding(
-                    padding: const EdgeInsets.only(top: 6, left: 26),
-                    child: Text(
-                      messagePlainText(message, l10n),
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
     );
@@ -972,8 +976,10 @@ class _UploadProgressStrip extends ConsumerWidget {
                           child: LinearProgressIndicator(
                             value: task.progress,
                             minHeight: 3,
-                            backgroundColor:
-                                colorScheme.surfaceContainerHighest,
+                            backgroundColor: tfGlassFill(
+                              colorScheme.surfaceContainerHighest,
+                              alpha: 0.5,
+                            ),
                           ),
                         ),
                       ],

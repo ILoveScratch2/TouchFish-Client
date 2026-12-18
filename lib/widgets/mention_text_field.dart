@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'account/profile_picture.dart';
+import 'ui/page_backdrop.dart';
 
 class MentionUser {
   final String id;
@@ -245,7 +246,7 @@ class _MentionSuggestionList extends StatelessWidget {
         return Material(
           elevation: 8,
           borderRadius: BorderRadius.circular(12),
-          color: colorScheme.surfaceContainerHigh,
+          color: tfGlassFill(colorScheme.surfaceContainerHigh, alpha: 0.85),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(12),
             child: ConstrainedBox(
