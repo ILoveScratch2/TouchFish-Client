@@ -101,11 +101,15 @@ jobs:
           name: windows-build
           path: touchfish-windows-x64.zip
 
+      - name: Rename Windows Setup artifact
+        shell: pwsh
+        run: Rename-Item -Path Installer/windows-x86_64-setup.exe -NewName Installer/touchfish-windows-x86_64-setup.exe
+
       - name: Upload Windows Setup artifact
         uses: actions/upload-artifact@v4
         with:
           name: windows-setup
-          path: Installer/windows-x86_64-setup.exe
+          path: Installer/touchfish-windows-x86_64-setup.exe
 
   build-macos:
     needs: quality
