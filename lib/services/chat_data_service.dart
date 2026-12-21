@@ -75,6 +75,9 @@ class MessageHistoryPage {
   const MessageHistoryPage({required this.messages, required this.hasMore});
 }
 
+MessageType _roomPreviewTypeOf(ChatMessage message) =>
+    message.contentType == 'forward' ? MessageType.forward : message.type;
+
 class ChatDataService extends ChangeNotifier {
   static ChatDataService? _instance;
   static ChatDataService get instance => _instance ??= ChatDataService._();
@@ -1061,21 +1064,23 @@ class ChatDataService extends ChangeNotifier {
     return _userCache[roomIdFromUid(senderUid)]?.avatar;
   }
 
+
+  static int compareRoomOrder(ChatRoom a, ChatRoom b) {
+    if (a.isPinned != b.isPinned) {
+      return a.isPinned ? -1 : 1;
+    }
+    final aTime = a.lastMessageTime?.millisecondsSinceEpoch ?? 0;
+    final bTime = b.lastMessageTime?.millisecondsSinceEpoch ?? 0;
+    final byTime = bTime.compareTo(aTime);
+    if (byTime != 0) return byTime;
+    // Dart 的 List.sort 对大列表不稳定
+    final byMid = (b.lastMessageMid ?? 0).compareTo(a.lastMessageMid ?? 0);
+    if (byMid != 0) return byMid;
+    return a.id.compareTo(b.id);
+  }
+
   void _sortRooms() {
-    _rooms.sort((a, b) {
-      if (a.isPinned != b.isPinned) {
-        return a.isPinned ? -1 : 1;
-      }
-      final aTime = a.lastMessageTime?.millisecondsSinceEpoch ?? 0;
-      final bTime = b.lastMessageTime?.millisecondsSinceEpoch ?? 0;
-      final byTime = bTime.compareTo(aTime);
-      if (byTime != 0) return byTime;
-      // Dart 的 List.sort 对大列表不稳定，两条消息落在同一毫秒时
-      // 顺序会随排序实现变化
-      final byMid = (b.lastMessageMid ?? 0).compareTo(a.lastMessageMid ?? 0);
-      if (byMid != 0) return byMid;
-      return a.id.compareTo(b.id);
-    });
+    _rooms.sort(compareRoomOrder);
   }
 
   /// 会话预览是否应该被 [msg] 覆盖
@@ -1115,7 +1120,7 @@ class ChatDataService extends ChangeNotifier {
       lastMessage: tail.text,
       lastMessageTime: tail.timestamp,
       lastMessageMid: tail.mid,
-      lastMessageType: tail.type,
+      lastMessageType: _roomPreviewTypeOf(tail),
       lastMessageFileName: tail.media?.fileName,
     );
     return true;
@@ -1820,7 +1825,10 @@ class ChatDataService extends ChangeNotifier {
         return;
       }
 
-      if (eventType != 'message.plain' && eventType != 'message.file') {
+      if (eventType != 'message.plain' &&
+          eventType != 'message.file' &&
+          eventType != 'message.redirect' &&
+          eventType != 'message.forward') {
         return;
       }
 
@@ -2000,7 +2008,7 @@ class ChatDataService extends ChangeNotifier {
           lastMessage: msg.text,
           lastMessageTime: msg.timestamp,
           lastMessageMid: msg.mid,
-          lastMessageType: msg.type,
+          lastMessageType: _roomPreviewTypeOf(msg),
           lastMessageFileName: msg.media?.fileName,
         );
       }
@@ -2085,7 +2093,7 @@ class ChatDataService extends ChangeNotifier {
           lastMessage: msg.text,
           lastMessageTime: msg.timestamp,
           lastMessageMid: msg.mid,
-          lastMessageType: msg.type,
+          lastMessageType: _roomPreviewTypeOf(msg),
           lastMessageFileName: msg.media?.fileName,
         );
       }
@@ -2151,7 +2159,7 @@ class ChatDataService extends ChangeNotifier {
         lastMessage: msg.text,
         lastMessageTime: msg.timestamp,
         lastMessageMid: msg.mid,
-        lastMessageType: msg.type,
+        lastMessageType: _roomPreviewTypeOf(msg),
         lastMessageFileName: msg.media?.fileName,
         unreadCount: unreadCount,
         isPinned: getRoomPreference(roomId).isPinned,
@@ -2389,7 +2397,7 @@ class ChatDataService extends ChangeNotifier {
             : lastMessages.last;
         _rooms[roomIndex] = _rooms[roomIndex].copyWith(
           lastMessage: last?.text ?? '',
-          lastMessageType: last?.type,
+          lastMessageType: last == null ? null : _roomPreviewTypeOf(last),
           lastMessageFileName: last?.media?.fileName,
         );
       }
@@ -2428,7 +2436,7 @@ class ChatDataService extends ChangeNotifier {
       _rooms[idx] = _rooms[idx].copyWith(
         lastMessage: msg.text,
         lastMessageTime: msg.timestamp,
-        lastMessageType: msg.type,
+        lastMessageType: _roomPreviewTypeOf(msg),
         lastMessageFileName: msg.media?.fileName,
       );
     } else {

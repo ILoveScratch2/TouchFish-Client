@@ -2760,5 +2760,12 @@
   "groupJoinRequestAlreadyHandled": "This join request has already been handled by another admin",
   "groupJoinRequestExpired": "This join request is no longer valid",
   "groupJoinRequestForbidden": "You do not have permission to handle this join request",
-  "groupJoinRequestFailed": "Failed to process the join request. Please try again later"
+  "groupJoinRequestFailed": "Failed to process the join request. Please try again later",
+  "forwardMessageLabel": "Forwarded message",
+  "forwardedFrom": "Forwarded from {name}",
+  "@forwardedFrom": {"placeholders": {"name": {"type": "String"}}},
+  "forwardCompositeMessage": "Merged forwarded message",
+  "forwardUnavailable": "Forwarded content unavailable",
+  "adminFeatureForward": "Forward messages",
+  "adminFeatureForwardDescription": "Allow single-message and merged forwarding."
 }

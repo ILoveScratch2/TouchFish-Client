@@ -51,6 +51,7 @@ import 'chat_room_settings_screen.dart';
 import 'group_essence_screen.dart';
 import '../widgets/pinned_messages_sheet.dart';
 import '../widgets/ui/loading_indicator.dart';
+import '../widgets/forward_target_list.dart';
 import '../widgets/room_selection_mode.dart';
 import '../widgets/optimized_image.dart';
 import '../widgets/account/online_avatar_badge.dart';
@@ -230,6 +231,17 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
   }
 
   QuotedMessagePreview _quotePreviewFor(ChatMessage target) {
+    if (target.forwardedMessage != null) {
+      return QuotedMessagePreview(
+        mid: target.mid,
+        senderUid: target.senderUid,
+        senderName: target.isMe
+            ? AuthState.instance.currentUser?.username
+            : target.senderName,
+        contentType: 'forward',
+        isDeleted: target.isDeleted,
+      );
+    }
     final type = target.type;
     final isMedia =
         type == MessageType.file ||
@@ -1541,6 +1553,7 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
   }
 
   void _startForward(ChatMessage message) {
+    if (!FeatureFlags.instance.forward) return;
     if (message.mid == null || message.isDeleted) return;
     context.push(AppRoutes.forward, extra: message);
   }
@@ -1577,6 +1590,7 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
   }
 
   Future<void> _mergeForwardSelected() async {
+    if (!FeatureFlags.instance.forward) return;
     final target = await _pickMergeForwardTarget();
     if (target == null || !mounted) return;
     await _redirectSelected(target.roomId, target.name);
@@ -1593,14 +1607,15 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
     String destinationName,
   ) async {
     final l10n = AppLocalizations.of(context)!;
+    if (!FeatureFlags.instance.forward) return false;
     final selected = _selectedMessages;
     if (selected.isEmpty) return false;
     if (selected.length > 100) {
       TouchFishSnackbarService.instance.show(l10n.mergeForwardTooMany);
       return false;
     }
-    if (selected.any((m) => m.type != MessageType.text || m.isDeleted)) {
-      TouchFishSnackbarService.instance.show(l10n.mergeForwardTextOnly);
+    if (selected.any((m) => m.isDeleted)) {
+      TouchFishSnackbarService.instance.show(l10n.mergeForwardFailed);
       return false;
     }
     final mids = selected.map((m) => m.mid).whereType<int>().toList();
@@ -1639,7 +1654,7 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
       clientMid: 'c${DateTime.now().microsecondsSinceEpoch}',
     );
     if (!mounted) return false;
-    if (result != null) {
+    if (result != null && result['mid'] != null && result['success'] != false) {
       _exitSelection();
       TouchFishSnackbarService.instance.show(l10n.mergeForwardSuccess);
       return true;
@@ -1648,26 +1663,14 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
     return false;
   }
 
-  Future<_MergeForwardTarget?> _pickMergeForwardTarget() async {
+  Future<ForwardTarget?> _pickMergeForwardTarget() async {
     final l10n = AppLocalizations.of(context)!;
-    final data = ChatDataService.instance;
-    final targets = <_MergeForwardTarget>[];
-    for (final contact in data.contacts) {
-      targets.add(_MergeForwardTarget(roomId: contact.id, name: contact.name));
-    }
-    for (final room in data.rooms) {
-      if (room.id.startsWith('G')) {
-        targets.add(_MergeForwardTarget(roomId: room.id, name: room.name));
-      }
-    }
-    final seen = <String>{};
-    final unique = targets.where((t) => seen.add(t.roomId)).toList();
+    final targets = buildForwardTargets();
 
-    return showModalBottomSheet<_MergeForwardTarget>(
+    return showModalBottomSheet<ForwardTarget>(
       context: context,
       isScrollControlled: true,
       builder: (ctx) {
-        final colorScheme = Theme.of(ctx).colorScheme;
         return SafeArea(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -1683,13 +1686,9 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
                 child: ListView(
                   shrinkWrap: true,
                   children: [
-                    for (final t in unique)
-                      ListTile(
-                        leading: Icon(
-                          t.roomId.startsWith('G') ? Icons.group : Icons.person,
-                          color: colorScheme.primary,
-                        ),
-                        title: Text(t.name),
+                    for (final t in targets)
+                      ForwardTargetTile(
+                        target: t,
                         onTap: () => Navigator.pop(ctx, t),
                       ),
                   ],
@@ -2000,6 +1999,49 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
     final uid = AuthState.instance.uid;
     final password = AuthState.instance.password;
     if (uid == null || password == null) return;
+    if (forwardTarget != null) {
+      // 单条转发
+      final sourceMid = forwardTarget.mid;
+      if (sourceMid == null) return;
+      final forwardL10n = AppLocalizations.of(context)!;
+      _clearReplyAction();
+      _messageController.clear();
+      unawaited(DraftService.instance.clearDraft('chat', _contactUid));
+      final simpleClientMid = 'c${DateTime.now().microsecondsSinceEpoch}';
+      try {
+        final result = await TfApiClient.instance.forwardMessage(
+          uid,
+          password,
+          recipient: _contactUid,
+          mid: sourceMid,
+          clientMid: simpleClientMid,
+        );
+        if (!mounted) return;
+        if (result != null && result['mid'] != null) {
+          final raw = result['message'];
+          if (raw is Map) {
+            final sent = ChatMessage.fromMessageRecord(
+              Map<String, dynamic>.from(raw),
+              uid,
+            ).copyWith(
+              clientMid: simpleClientMid,
+              isMe: true,
+              status: MessageStatus.sent,
+            );
+            ChatDataService.instance.addSentMessage(_contactUid, sent);
+          }
+          _scrollToBottom();
+        } else {
+          TouchFishSnackbarService.instance.show(forwardL10n.forwardFailed);
+        }
+      } catch (e) {
+        talker.error('ChatDetail forward failed', e);
+        if (mounted) {
+          TouchFishSnackbarService.instance.show(forwardL10n.forwardFailed);
+        }
+      }
+      return;
+    }
     final replyTarget = _replyingTo;
     final quoteMid = replyTarget?.mid ?? -1;
     final forwardedMid = forwardTarget?.mid ?? -1;
@@ -3941,13 +3983,6 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
       ),
     );
   }
-}
-
-class _MergeForwardTarget {
-  final String roomId;
-  final String name;
-
-  const _MergeForwardTarget({required this.roomId, required this.name});
 }
 
 typedef _LocateResult = ({

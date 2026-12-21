@@ -12741,6 +12741,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Failed to process the join request. Please try again later'**
   String get groupJoinRequestFailed;
+
+  /// No description provided for @forwardMessageLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Forwarded message'**
+  String get forwardMessageLabel;
+
+  /// No description provided for @forwardedFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'Forwarded from {name}'**
+  String forwardedFrom(String name);
+
+  /// No description provided for @forwardCompositeMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Merged forwarded message'**
+  String get forwardCompositeMessage;
+
+  /// No description provided for @forwardUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Forwarded content unavailable'**
+  String get forwardUnavailable;
+
+  /// No description provided for @adminFeatureForward.
+  ///
+  /// In en, this message translates to:
+  /// **'Forward messages'**
+  String get adminFeatureForward;
+
+  /// No description provided for @adminFeatureForwardDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow single-message and merged forwarding.'**
+  String get adminFeatureForwardDescription;
 }
 
 class _AppLocalizationsDelegate

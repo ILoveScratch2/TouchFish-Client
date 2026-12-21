@@ -52,6 +52,19 @@ String mediaPreviewText(
 /// 一条消息面向用户的完整文本
 String messagePlainText(ChatMessage message, AppLocalizations l10n) {
   if (message.isDeleted) return '';
+  final forward = message.forwardedMessage;
+  if (forward != null) {
+    if (forward.contentType == 'redirect') return l10n.forwardCompositeMessage;
+    if (forward.contentType == 'file' && forward.fileHash != null) {
+      return mediaPreviewText(
+        message.type,
+        message.media?.fileName ?? forward.fileName,
+        l10n,
+        fileHash: forward.fileHash,
+      );
+    }
+    return message.text;
+  }
   final media = message.media;
   return _plainText(
     l10n: l10n,
@@ -86,6 +99,9 @@ String _plainText({
   final trimmed = raw.trim();
 
   if (type != null && type != MessageType.text) {
+    if (type == MessageType.forward) {
+      return l10n.forwardMessageLabel;
+    }
     if (type == MessageType.mergedForward) {
       final name = mergedForwardRoomName?.trim();
       return name == null || name.isEmpty

@@ -317,7 +317,7 @@ List<MessageAction> buildMessageActions(
         label: l10n.messageActionReply,
         onInvoke: () => onReply(message),
       ),
-    if (actionable && onForward != null)
+    if (actionable && onForward != null && FeatureFlags.instance.forward)
       MessageAction(
         kind: MessageActionKind.forward,
         icon: Symbols.forward,
@@ -1722,19 +1722,41 @@ class _MessageBubbleState extends State<_MessageBubbleContent>
     if (widget.message.isDeleted) {
       return _buildTombstone(context, colorScheme, textTheme);
     }
-    final Widget content = switch (widget.message.type) {
-      MessageType.image => _buildImageMessage(context, colorScheme),
-      MessageType.video => _buildVideoMessage(context, colorScheme),
-      MessageType.audio => _buildAudioMessage(context, colorScheme),
-      MessageType.file => _buildFileMessage(context, colorScheme, textTheme),
-      MessageType.mergedForward => _buildMergedForwardMessage(
-        context,
-        colorScheme,
-        textTheme,
-      ),
-      MessageType.text => _buildTextMessage(context, colorScheme, textTheme),
-    };
+    final forward = widget.message.forwardedMessage;
+    final Widget content = forward != null && forward.contentType == 'redirect'
+        ? _buildForwardCompositePlaceholder(context, textColor, textTheme)
+        : switch (widget.message.type) {
+            MessageType.image => _buildImageMessage(context, colorScheme),
+            MessageType.video => _buildVideoMessage(context, colorScheme),
+            MessageType.audio => _buildAudioMessage(context, colorScheme),
+            MessageType.file => _buildFileMessage(
+              context,
+              colorScheme,
+              textTheme,
+            ),
+            MessageType.mergedForward => _buildMergedForwardMessage(
+              context,
+              colorScheme,
+              textTheme,
+            ),
+            MessageType.forward ||
+            MessageType.text => _buildTextMessage(
+              context,
+              colorScheme,
+              textTheme,
+            ),
+          };
     final contentWithProgress = _wrapWithUploadProgress(content);
+    if (forward != null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _buildForwardMarker(context, forward, textColor),
+          contentWithProgress,
+        ],
+      );
+    }
     // 合并转发消息
     if (widget.message.type == MessageType.mergedForward) {
       return contentWithProgress;
@@ -1841,6 +1863,8 @@ class _MessageBubbleState extends State<_MessageBubbleContent>
         ? l10n.messageQuoteMissing
         : quote.contentType == 'redirect'
         ? l10n.messageQuoteMergedForward
+        : quote.contentType == 'forward'
+        ? l10n.forwardMessageLabel
         : quoteMediaType != null
         ? mediaPreviewText(
             quoteMediaType,
@@ -2168,6 +2192,79 @@ class _MessageBubbleState extends State<_MessageBubbleContent>
     }
 
     return _buildRemoteAttachment(media);
+  }
+
+  /// 单条转发顶部的转发标记
+  Widget _buildForwardMarker(
+    BuildContext context,
+    ForwardedMessagePreview forward,
+    Color textColor,
+  ) {
+    final l10n = AppLocalizations.of(context)!;
+    final senderLabel = redirectSenderName(
+      forward.senderUid,
+      l10n,
+      frozenName: forward.senderName,
+    );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+        decoration: BoxDecoration(
+          color: textColor.withValues(alpha: 0.09),
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Symbols.forward,
+              size: 13,
+              color: textColor.withValues(alpha: 0.9),
+            ),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                l10n.forwardedFrom(senderLabel),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: textColor.withValues(alpha: 0.9),
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// 被转发的复合消息
+  Widget _buildForwardCompositePlaceholder(
+    BuildContext context,
+    Color textColor,
+    TextTheme textTheme,
+  ) {
+    final l10n = AppLocalizations.of(context)!;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          Symbols.history,
+          size: 16,
+          color: textColor.withValues(alpha: 0.75),
+        ),
+        const SizedBox(width: 6),
+        Text(
+          l10n.forwardCompositeMessage,
+          style: textTheme.bodyMedium?.copyWith(
+            color: textColor.withValues(alpha: 0.85),
+            fontStyle: FontStyle.italic,
+          ),
+        ),
+      ],
+    );
   }
 
   Widget _buildMergedForwardMessage(

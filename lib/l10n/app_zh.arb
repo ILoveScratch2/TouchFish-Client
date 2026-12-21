@@ -2609,5 +2609,12 @@
   "groupJoinRequestAlreadyHandled": "该入群申请已被其他管理员处理",
   "groupJoinRequestExpired": "该入群申请已失效",
   "groupJoinRequestForbidden": "你没有权限处理该入群申请",
-  "groupJoinRequestFailed": "处理入群申请失败，请稍后重试"
+  "groupJoinRequestFailed": "处理入群申请失败，请稍后重试",
+  "forwardMessageLabel": "转发消息",
+  "forwardedFrom": "转发自 {name}",
+  "@forwardedFrom": {"placeholders": {"name": {"type": "String"}}},
+  "forwardCompositeMessage": "合并转发消息",
+  "forwardUnavailable": "转发内容不可用",
+  "adminFeatureForward": "转发消息",
+  "adminFeatureForwardDescription": "允许单条转发与合并转发消息。"
 }

@@ -9,7 +9,7 @@ import '../services/api/tf_api_client.dart';
 import '../services/auth_state.dart';
 import '../services/chat_data_service.dart';
 import '../services/snackbar_service.dart';
-import '../widgets/optimized_image.dart';
+import '../widgets/forward_target_list.dart';
 import '../widgets/ui/loading_indicator.dart';
 
 /// 转发选择屏幕。
@@ -26,20 +26,6 @@ class ForwardScreen extends StatefulWidget {
   State<ForwardScreen> createState() => _ForwardScreenState();
 }
 
-class _ForwardTarget {
-  final String roomId;
-  final String name;
-  final String? avatar;
-  final bool isGroup;
-
-  const _ForwardTarget({
-    required this.roomId,
-    required this.name,
-    this.avatar,
-    required this.isGroup,
-  });
-}
-
 class _ForwardScreenState extends State<ForwardScreen> {
   final TextEditingController _controller = TextEditingController();
   String _keyword = '';
@@ -51,46 +37,9 @@ class _ForwardScreenState extends State<ForwardScreen> {
     super.dispose();
   }
 
-  List<_ForwardTarget> get _allTargets {
-    final data = ChatDataService.instance;
-    final targets = <_ForwardTarget>[];
+  List<ForwardTarget> get _allTargets => buildForwardTargets();
 
-    // 好友（联系人）
-    for (final contact in data.contacts) {
-      targets.add(
-        _ForwardTarget(
-          roomId: contact.id,
-          name: contact.name,
-          avatar: contact.avatar,
-          isGroup: false,
-        ),
-      );
-    }
-
-    // 群聊（rooms 中以 G 开头的）
-    for (final room in data.rooms) {
-      if (room.id.startsWith('G')) {
-        targets.add(
-          _ForwardTarget(
-            roomId: room.id,
-            name: room.name,
-            avatar: room.avatar,
-            isGroup: true,
-          ),
-        );
-      }
-    }
-
-    // 去重（同一 id 只保留一个）
-    final seen = <String>{};
-    final unique = <_ForwardTarget>[];
-    for (final target in targets) {
-      if (seen.add(target.roomId)) unique.add(target);
-    }
-    return unique;
-  }
-
-  List<_ForwardTarget> get _filteredTargets {
+  List<ForwardTarget> get _filteredTargets {
     final keyword = _keyword.trim().toLowerCase();
     if (keyword.isEmpty) return _allTargets;
     return _allTargets
@@ -106,7 +55,7 @@ class _ForwardScreenState extends State<ForwardScreen> {
     setState(() => _keyword = _controller.text);
   }
 
-  Future<void> _onTargetTap(_ForwardTarget target) async {
+  Future<void> _onTargetTap(ForwardTarget target) async {
     final l10n = AppLocalizations.of(context)!;
     if (_sending) return;
 
@@ -165,7 +114,7 @@ class _ForwardScreenState extends State<ForwardScreen> {
     // 否则停留原位（不做任何跳转）
   }
 
-  Future<bool> _performForward(_ForwardTarget target) async {
+  Future<bool> _performForward(ForwardTarget target) async {
     final l10n = AppLocalizations.of(context)!;
     final uid = AuthState.instance.uid;
     final password = AuthState.instance.password;
@@ -174,56 +123,30 @@ class _ForwardScreenState extends State<ForwardScreen> {
 
     setState(() => _sending = true);
     try {
-      // 与聊天页内联转发（chat_detail_screen 的 _sendMessageAsync）保持一致的
-      // 协议参数：原文内容、plain/file 类型、原文件 hash，并带上 forwarded
-      // 让服务端识别为转发消息。
-      final content = widget.message.text;
-      final contentType =
-          widget.message.type == MessageType.file ? 'file' : 'plain';
-
-      final result = await TfApiClient.instance.sendMessage(
+      final clientMid = 'c${DateTime.now().microsecondsSinceEpoch}';
+      final result = await TfApiClient.instance.forwardMessage(
         uid,
         password,
         recipient: target.roomId,
-        content: content,
-        contentType: contentType,
-        fileHash: widget.message.media?.fileHash,
-        // forwarded: mid,
+        mid: mid,
+        clientMid: clientMid,
       );
       if (!mounted) return false;
-      if (result != null) {
-        // 乐观地在本地消息缓存中加入一条转发消息
-        final clientMid = 'c${DateTime.now().microsecondsSinceEpoch}';
-        final userMessage = ChatMessage(
-          id: clientMid,
-          clientMid: clientMid,
-          senderUid: uid,
-          mid: (result['mid'] as num?)?.toInt(),
-          text: content,
-          timestamp: DateTime.now(),
-          isMe: true,
-          status: MessageStatus.sent,
-          type: widget.message.type,
-          media: widget.message.media,
-          forwardedMid: mid,
-          forwardPreview: QuotedMessagePreview(
-            mid: mid,
-            senderUid: widget.message.senderUid,
-            senderName: widget.message.isMe
-                ? AuthState.instance.currentUser?.username
-                : widget.message.senderName,
-            content: widget.message.text,
-            contentType: widget.message.type == MessageType.file
-                ? 'file'
-                : 'plain',
-            fileHash: widget.message.media?.fileHash,
-            fileName: widget.message.media?.fileName,
-          ),
-        );
-        ChatDataService.instance.addSentMessage(target.roomId, userMessage);
-        if (mounted) {
-          TouchFishSnackbarService.instance.show(l10n.forwardSuccess);
+      if (result != null && result['mid'] != null) {
+        final rawMessage = result['message'];
+        if (rawMessage is Map) {
+          var sent = ChatMessage.fromMessageRecord(
+            Map<String, dynamic>.from(rawMessage),
+            uid,
+          );
+          sent = sent.copyWith(
+            clientMid: clientMid,
+            isMe: true,
+            status: MessageStatus.sent,
+          );
+          ChatDataService.instance.addSentMessage(target.roomId, sent);
         }
+        TouchFishSnackbarService.instance.show(l10n.forwardSuccess);
         return true;
       }
       if (mounted) {
@@ -346,38 +269,9 @@ class _ForwardScreenState extends State<ForwardScreen> {
     );
   }
 
-  Widget _buildTargetTile(BuildContext context, _ForwardTarget target) {
-    final colorScheme = Theme.of(context).colorScheme;
-
-    return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      leading: CircleAvatar(
-        radius: 24,
-        backgroundColor: colorScheme.primaryContainer,
-        backgroundImage: target.avatar != null
-            ? resizedImageProvider(
-                NetworkImage(target.avatar!),
-                MediaQuery.of(context).devicePixelRatio,
-                width: 48,
-                height: 48,
-              )
-            : null,
-        onBackgroundImageError: (_, _) {},
-        child: target.avatar == null
-            ? Icon(
-                target.isGroup ? Icons.group : Icons.person,
-                color: colorScheme.onPrimaryContainer,
-              )
-            : null,
-      ),
-      title: Text(
-        target.name,
-        style: const TextStyle(fontWeight: FontWeight.w600),
-      ),
-      trailing: Icon(
-        target.isGroup ? Icons.group : Icons.person,
-        color: colorScheme.outlineVariant,
-      ),
+  Widget _buildTargetTile(BuildContext context, ForwardTarget target) {
+    return ForwardTargetTile(
+      target: target,
       onTap: () => unawaited(_onTargetTap(target)),
     );
   }

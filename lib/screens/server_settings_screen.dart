@@ -1172,6 +1172,7 @@ class _ServerSettingsScreenState extends State<ServerSettingsScreen> {
     TfFeatureFlags.keyReadReceipt => l10n.adminFeatureReadReceipt,
     TfFeatureFlags.keyEditMessage => l10n.adminFeatureEditMessage,
     TfFeatureFlags.keyRecallMessage => l10n.adminFeatureRecallMessage,
+    TfFeatureFlags.keyForward => l10n.adminFeatureForward,
     TfFeatureFlags.keyForum => l10n.adminFeatureForum,
     TfFeatureFlags.keyForumCreate => l10n.adminFeatureForumCreate,
     TfFeatureFlags.keyForumPost => l10n.adminFeatureForumPost,
@@ -1206,6 +1207,7 @@ class _ServerSettingsScreenState extends State<ServerSettingsScreen> {
     TfFeatureFlags.keyEditMessage => l10n.adminFeatureEditMessageDescription,
     TfFeatureFlags.keyRecallMessage =>
       l10n.adminFeatureRecallMessageDescription,
+    TfFeatureFlags.keyForward => l10n.adminFeatureForwardDescription,
     TfFeatureFlags.keyForum => l10n.adminFeatureForumDescription,
     TfFeatureFlags.keyForumCreate => l10n.adminFeatureForumCreateDescription,
     TfFeatureFlags.keyForumPost => l10n.adminFeatureForumPostDescription,

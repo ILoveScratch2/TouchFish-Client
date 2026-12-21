@@ -6661,4 +6661,24 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get groupJoinRequestFailed => '处理入群申请失败，请稍后重试';
+
+  @override
+  String get forwardMessageLabel => '转发消息';
+
+  @override
+  String forwardedFrom(String name) {
+    return '转发自 $name';
+  }
+
+  @override
+  String get forwardCompositeMessage => '合并转发消息';
+
+  @override
+  String get forwardUnavailable => '转发内容不可用';
+
+  @override
+  String get adminFeatureForward => '转发消息';
+
+  @override
+  String get adminFeatureForwardDescription => '允许单条转发与合并转发消息。';
 }

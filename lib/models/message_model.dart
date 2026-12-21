@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'notification_model.dart';
 import 'file_attachment.dart';
 
-enum MessageType { text, image, video, audio, file, mergedForward }
+enum MessageType { text, image, video, audio, file, mergedForward, forward }
 
 enum MessageStatus { pending, sent, delivered, failed }
 
@@ -208,6 +208,7 @@ class MergedForwardEntry {
   final String contentType;
   final String? fileHash;
   final String? fileName;
+  final int? durationMs;
   final double sendTime;
 
   const MergedForwardEntry({
@@ -218,6 +219,7 @@ class MergedForwardEntry {
     this.contentType = 'plain',
     this.fileHash,
     this.fileName,
+    this.durationMs,
     this.sendTime = 0,
   });
 
@@ -232,6 +234,7 @@ class MergedForwardEntry {
           .toString(),
       fileHash: (json['file_hash'] ?? json['fileHash'])?.toString(),
       fileName: (json['file_name'] ?? json['fileName'])?.toString(),
+      durationMs: _asInt(json['duration'] ?? json['durationMs']),
       sendTime:
           ((json['send_time'] ?? json['sendTime']) as num?)?.toDouble() ?? 0,
     );
@@ -245,6 +248,7 @@ class MergedForwardEntry {
     'content_type': contentType,
     'file_hash': fileHash,
     'file_name': fileName,
+    'duration': durationMs,
     'send_time': sendTime,
   };
 }
@@ -322,6 +326,94 @@ class MergedForwardPreview {
   }
 }
 
+/// 单条转发快照
+class ForwardedMessagePreview {
+  final int? sourceMid;
+  final int? senderUid;
+  final String? senderName;
+  final String sourceRoomId;
+  final String sourceRoomName;
+  final bool sourceIsGroup;
+  final String contentType;
+  final String content;
+  final String? fileHash;
+  final String? fileName;
+  final int? durationMs;
+  final double sendTime;
+
+  const ForwardedMessagePreview({
+    this.sourceMid,
+    this.senderUid,
+    this.senderName,
+    this.sourceRoomId = '',
+    this.sourceRoomName = '',
+    this.sourceIsGroup = false,
+    this.contentType = 'plain',
+    this.content = '',
+    this.fileHash,
+    this.fileName,
+    this.durationMs,
+    this.sendTime = 0,
+  });
+
+  factory ForwardedMessagePreview.fromMap(Map<String, dynamic> json) {
+    final sourceRoom = json['source_room'] is Map
+        ? Map<String, dynamic>.from(json['source_room'] as Map)
+        : const <String, dynamic>{};
+    final sourceIsGroup = sourceRoom['type'] == 'group' ||
+        json['sourceIsGroup'] == true;
+    return ForwardedMessagePreview(
+      sourceMid: _asInt(json['source_mid'] ?? json['sourceMid'] ?? json['mid']),
+      senderUid: _asInt(json['sender_uid'] ?? json['senderUid']),
+      senderName: (json['sender_name'] ?? json['senderName'])?.toString(),
+      sourceRoomId: (json['source_room_id'] ??
+              json['sourceRoomId'] ??
+              sourceRoom['id'])
+          ?.toString() ??
+          '',
+      sourceRoomName:
+          (sourceRoom['name'] ?? json['sourceRoomName'])?.toString() ?? '',
+      sourceIsGroup: sourceIsGroup,
+      contentType:
+          (json['content_type'] ?? json['contentType'] ?? 'plain').toString(),
+      content: (json['content'] ?? '').toString(),
+      fileHash: (json['file_hash'] ?? json['fileHash'])?.toString(),
+      fileName: (json['file_name'] ?? json['fileName'])?.toString(),
+      durationMs: _asInt(json['duration'] ?? json['durationMs']),
+      sendTime:
+          ((json['send_time'] ?? json['sendTime']) as num?)?.toDouble() ?? 0,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'sourceMid': sourceMid,
+    'senderUid': senderUid,
+    'senderName': senderName,
+    'sourceRoomId': sourceRoomId,
+    'sourceRoomName': sourceRoomName,
+    'sourceIsGroup': sourceIsGroup,
+    'contentType': contentType,
+    'content': content,
+    'fileHash': fileHash,
+    'fileName': fileName,
+    'durationMs': durationMs,
+    'sendTime': sendTime,
+  };
+
+  static ForwardedMessagePreview? parse(String? raw) {
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map) {
+        return ForwardedMessagePreview.fromMap(
+          Map<String, dynamic>.from(decoded),
+        );
+      }
+    } catch (_) {}
+    return null;
+  }
+}
+
 class ChatMessage {
   final String id;
   final int? mid;
@@ -337,6 +429,7 @@ class ChatMessage {
   final MessageMedia? media;
   final String contentType;
   final MergedForwardPreview? mergedForward;
+  final ForwardedMessagePreview? forwardedMessage;
   final String? ackError;
   final List<int> mentionedUids;
   final bool mentionsMe;
@@ -376,6 +469,7 @@ class ChatMessage {
     this.media,
     this.contentType = 'plain',
     this.mergedForward,
+    this.forwardedMessage,
     this.ackError,
     this.mentionedUids = const [],
     this.mentionsMe = false,
@@ -463,6 +557,7 @@ class ChatMessage {
         a.type == b.type &&
         a.contentType == b.contentType &&
         _sameMergedForward(a.mergedForward, b.mergedForward) &&
+        _sameForwardedMessage(a.forwardedMessage, b.forwardedMessage) &&
         a.senderUid == b.senderUid &&
         a.senderName == b.senderName &&
         a.senderAvatar == b.senderAvatar &&
@@ -526,11 +621,32 @@ class ChatMessage {
           x.content != y.content ||
           x.contentType != y.contentType ||
           x.fileHash != y.fileHash ||
-          x.fileName != y.fileName) {
+          x.fileName != y.fileName ||
+          x.durationMs != y.durationMs) {
         return false;
       }
     }
     return true;
+  }
+
+  static bool _sameForwardedMessage(
+    ForwardedMessagePreview? a,
+    ForwardedMessagePreview? b,
+  ) {
+    if (identical(a, b)) return true;
+    if (a == null || b == null) return false;
+    return a.sourceMid == b.sourceMid &&
+        a.senderUid == b.senderUid &&
+        a.senderName == b.senderName &&
+        a.sourceRoomId == b.sourceRoomId &&
+        a.sourceRoomName == b.sourceRoomName &&
+        a.sourceIsGroup == b.sourceIsGroup &&
+        a.contentType == b.contentType &&
+        a.content == b.content &&
+        a.fileHash == b.fileHash &&
+        a.fileName == b.fileName &&
+        a.durationMs == b.durationMs &&
+        a.sendTime == b.sendTime;
   }
 
   static bool _sameMedia(MessageMedia? a, MessageMedia? b) {
@@ -586,6 +702,7 @@ class ChatMessage {
     MessageMedia? media,
     String? contentType,
     MergedForwardPreview? mergedForward,
+    ForwardedMessagePreview? forwardedMessage,
     String? ackError,
     bool clearAckError = false,
     List<int>? mentionedUids,
@@ -621,6 +738,7 @@ class ChatMessage {
       media: clearMedia ? null : media ?? this.media,
       contentType: contentType ?? this.contentType,
       mergedForward: mergedForward ?? this.mergedForward,
+      forwardedMessage: forwardedMessage ?? this.forwardedMessage,
       ackError: clearAckError ? null : ackError ?? this.ackError,
       mentionedUids: mentionedUids ?? this.mentionedUids,
       mentionsMe: mentionsMe ?? this.mentionsMe,
@@ -641,7 +759,45 @@ class ChatMessage {
     );
   }
 
-  /// 解析服务端 MESSAGE.NEW 推送 / /message/sync 返回的单条消息。
+  /// 根据单条转发快照解析
+  static ({MessageType type, String text, MessageMedia? media})
+  forwardedDisplayOf(ForwardedMessagePreview? forward) {
+    if (forward == null) {
+      return (type: MessageType.text, text: '', media: null);
+    }
+    if (forward.contentType == 'file' && forward.fileHash != null) {
+      final hash = forward.fileHash!;
+      final attachment = FileAttachment(
+        hash: hash,
+        fileName: forward.fileName ?? hash,
+      );
+      final type = attachment.isImage
+          ? MessageType.image
+          : attachment.isVideo
+          ? MessageType.video
+          : attachment.isAudio
+          ? MessageType.audio
+          : MessageType.file;
+      return (
+        type: type,
+        text: '[FILE]',
+        media: MessageMedia(
+          path: hash,
+          fileName: forward.fileName,
+          fileHash: hash,
+          mimeType: attachment.resolvedMimeType,
+          durationMs: forward.durationMs,
+        ),
+      );
+    }
+    if (forward.contentType == 'redirect') {
+      // 复合消息只展示转发标记与占位，不携带内部具体内容
+      return (type: MessageType.text, text: '', media: null);
+    }
+    return (type: MessageType.text, text: forward.content, media: null);
+  }
+
+  /// 解析服务端 MESSAGE.NEW 推送 / /message/sync 返回的单条消息
   ///
   /// 载荷 == 旧的 notification.info
   /// event/title/content/sender/mid/
@@ -710,6 +866,34 @@ class ChatMessage {
         mentionsMe: json['mentions_me'] as bool? ?? false,
         shouldAlert: json['should_alert'] as bool?,
         forwardedMid: forwardedMid,
+        roomSeq: roomSeq,
+      );
+    }
+
+    if (event == 'message.forward' || rawContentType == 'forward') {
+      final forwardSnapshot = ForwardedMessagePreview.parse(content);
+      final display = ChatMessage.forwardedDisplayOf(forwardSnapshot);
+      return ChatMessage(
+        id: id,
+        mid: mid,
+        clientMid: clientMid,
+        senderUid: suid,
+        text: display.text,
+        timestamp: dt,
+        isMe: isMe,
+        senderName: resolvedName,
+        senderAvatar: senderAvatar,
+        type: display.type,
+        media: display.media,
+        contentType: 'forward',
+        forwardedMessage: forwardSnapshot,
+        mentionedUids: mentionedUids,
+        mentionsMe: json['mentions_me'] as bool? ?? false,
+        shouldAlert: json['should_alert'] as bool?,
+        quoteMid: quotePreview?.mid,
+        quotePreview: quotePreview,
+        forwardedMid: forwardedMid,
+        editedAt: _dateTimeFromServer(json['edited_at']),
         roomSeq: roomSeq,
       );
     }
@@ -839,6 +1023,35 @@ class ChatMessage {
         mentionedUids: notification.mentionedUids,
         mentionsMe: notification.mentionsMe,
         shouldAlert: notification.shouldAlert,
+        forwardedMid: notification.forwardedMid,
+      );
+    }
+
+    if (event == 'message.forward') {
+      final forwardSnapshot = ForwardedMessagePreview.parse(content);
+      final display = ChatMessage.forwardedDisplayOf(forwardSnapshot);
+      return ChatMessage(
+        id: id,
+        mid: serverMid,
+        clientMid: clientMid,
+        senderUid: suid,
+        text: display.text,
+        timestamp: dt,
+        isMe: isMe,
+        senderName: resolvedName,
+        senderAvatar: senderAvatar,
+        type: display.type,
+        media: display.media,
+        contentType: 'forward',
+        forwardedMessage: forwardSnapshot,
+        mentionedUids: notification.mentionedUids,
+        mentionsMe: notification.mentionsMe,
+        shouldAlert: notification.shouldAlert,
+        quoteMid: notification.quoteMid,
+        quotePreview: _quotePreview(
+          notification.quotePreview,
+          notification.quoteMid,
+        ),
         forwardedMid: notification.forwardedMid,
       );
     }
@@ -1032,6 +1245,32 @@ class ChatMessage {
       );
     }
 
+    if (contentType == 'forward') {
+      final forwardSnapshot = ForwardedMessagePreview.parse(content);
+      final display = ChatMessage.forwardedDisplayOf(forwardSnapshot);
+      return ChatMessage(
+        id:
+            mid?.toString() ??
+            '${dt.millisecondsSinceEpoch}-${senderUid ?? 0}-${clientMid ?? roomSeq?.toString() ?? ''}',
+        mid: mid,
+        clientMid: clientMid,
+        senderUid: senderUid,
+        text: display.text,
+        timestamp: dt,
+        isMe: isMe,
+        type: display.type,
+        media: display.media,
+        contentType: 'forward',
+        forwardedMessage: forwardSnapshot,
+        mentionedUids: mentionedUids,
+        mentionsMe: mentionedUids.contains(myUid),
+        quoteMid: quoteMid,
+        quotePreview: quotePreview,
+        forwardedMid: forwardedMid,
+        roomSeq: roomSeq,
+      );
+    }
+
     final recordFileHash = json['file_hash'] as String?;
     if (contentType == 'file' || recordFileHash != null) {
       final fileHash = recordFileHash ?? content;
@@ -1143,6 +1382,8 @@ class ChatMessage {
       'type': type.index,
       'contentType': contentType,
       if (mergedForward != null) 'mergedForward': mergedForward!.toJson(),
+      if (forwardedMessage != null)
+        'forwardedMessage': forwardedMessage!.toJson(),
       'ackError': ackError,
       'mentionedUids': mentionedUids,
       'mentionsMe': mentionsMe,
@@ -1251,6 +1492,11 @@ class ChatMessage {
               Map<String, dynamic>.from(json['mergedForward'] as Map),
             )
           : null,
+      forwardedMessage: json['forwardedMessage'] is Map
+          ? ForwardedMessagePreview.fromMap(
+              Map<String, dynamic>.from(json['forwardedMessage'] as Map),
+            )
+          : null,
       ackError: json['ackError'] as String?,
       mentionedUids: (json['mentionedUids'] as List<dynamic>? ?? const [])
           .whereType<num>()
@@ -1282,13 +1528,37 @@ class ChatMessage {
     );
   }
 
-  ChatMessage asTombstone({DateTime? at, int? by}) => copyWith(
+  /// 收起为撤回占位时一并清掉转发快照，避免气泡顶部残留转发标记
+  ChatMessage asTombstone({DateTime? at, int? by}) => ChatMessage(
+    id: id,
+    mid: mid,
+    clientMid: clientMid,
+    senderUid: senderUid,
+    status: status,
     text: '',
+    timestamp: timestamp,
+    isMe: isMe,
+    senderName: senderName,
+    senderAvatar: senderAvatar,
     type: MessageType.text,
-    clearMedia: true,
+    contentType: 'plain',
+    ackError: ackError,
+    mentionedUids: mentionedUids,
+    mentionsMe: mentionsMe,
+    shouldAlert: shouldAlert,
+    quoteMid: quoteMid,
+    quotePreview: quotePreview,
+    forwardedMid: forwardedMid,
+    forwardPreview: forwardPreview,
     isDeleted: true,
     deletedAt: at ?? DateTime.now(),
     deletedBy: by,
+    editedAt: editedAt,
+    roomSeq: roomSeq,
+    eventKind: eventKind,
+    eventTargetMid: eventTargetMid,
+    isPlaceholder: isPlaceholder,
+    uploadProgress: uploadProgress,
   );
 }
 

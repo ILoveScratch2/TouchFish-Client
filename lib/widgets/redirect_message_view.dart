@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../l10n/app_localizations.dart';
+import '../models/file_attachment.dart';
 import '../models/message_model.dart';
 import '../models/user_profile.dart';
 import '../services/auth_state.dart';
 import '../services/chat_data_service.dart';
 import 'data_saving_image.dart';
+import 'file_attachment_view.dart';
 import 'markdown_renderer.dart';
 import 'sheet_scaffold.dart';
 
@@ -17,9 +19,9 @@ String redirectRoomDisplayName(AppLocalizations l10n, MergedForwardPreview p) {
   return p.sourceIsGroup ? l10n.mergedForwardGroup : l10n.mergedForwardPrivate;
 }
 
-/// 解析发送者资料：本人优先取当前登录用户，其次本地缓存。
+/// 解析发送者资料：本人优先取当前登录用户，其次本地缓存
 ///
-/// 注意：uid 0 是合法的（例如 root 用户），只有负数才是无效值。
+/// 注意：uid 0 是合法的
 UserProfile? _resolveProfile(int? uid) {
   if (uid == null || uid < 0) return null;
   if (AuthState.instance.uid == uid) {
@@ -31,8 +33,11 @@ UserProfile? _resolveProfile(int? uid) {
 
 /// 解析合并转发条目的发送者显示名。
 ///
-/// 优先级：快照冻结的昵称 → 本人资料 → 本地缓存资料 → UID 兜底。
-/// 冻结昵称保证即使接收方离线、缓存缺失或资料拉取失败也能正确显示。
+/// 优先级：
+/// 快照冻结的昵称
+/// 本人资料
+/// 本地缓存资料
+/// UID
 String redirectSenderName(
   int? uid,
   AppLocalizations l10n, {
@@ -49,13 +54,13 @@ String redirectSenderName(
   final name = profile?.username.trim() ?? '';
   if (name.isNotEmpty) return name;
 
-  // 本人资料可能尚未进入缓存，但 AuthState 一定持有
+  // 本人资料可能尚未进入缓存
   if (uid == AuthState.instance.uid) {
     final me = AuthState.instance.currentUser?.username.trim();
     if (me != null && me.isNotEmpty) return me;
   }
 
-  // 保底：显示 UID（含 uid 0），而不是"未知发送者"
+  // 保底
   return 'UID:$uid';
 }
 
@@ -65,7 +70,7 @@ String? _senderAvatar(int? uid) {
   final profile = _resolveProfile(uid);
   if (profile?.avatar != null) return profile!.avatar;
 
-  // 本人资料可能尚未进入缓存，但 AuthState 一定持有
+  // 本人资料可能尚未进入缓存
   if (uid == AuthState.instance.uid) {
     return AuthState.instance.currentUser?.avatar;
   }
@@ -73,14 +78,13 @@ String? _senderAvatar(int? uid) {
   return null;
 }
 
-/// 触发缺失发送者资料的补拉（后台进行，缓存后通知刷新）。
+/// 触发缺失发送者资料
 void _prefetchSenders(Iterable<int?> uids) {
   for (final uid in uids.toSet()) {
     if (uid == null || uid < 0) continue;
     if (_resolveProfile(uid) != null) continue;
-    // 异步预加载，出错不影响显示
     ChatDataService.instance.ensureUserProfile(uid).catchError((e) {
-      // 静默处理错误，不影响 UI 渲染
+      // 静默处理错误
       debugPrint('Failed to prefetch sender profile for uid=$uid: $e');
     });
   }
@@ -194,7 +198,6 @@ class _RedirectInlineContentState extends State<RedirectInlineContent> {
     final textColor = widget.textColor;
     final sourceRoomName = redirectRoomDisplayName(l10n, redirect);
     final entry = redirect.messages.isNotEmpty ? redirect.messages.first : null;
-    final content = entry?.content ?? '';
 
     return ListenableBuilder(
       listenable: ChatDataService.instance,
@@ -264,15 +267,78 @@ class _RedirectInlineContentState extends State<RedirectInlineContent> {
                 ),
               ],
             ),
-            if (content.trim().isNotEmpty)
+            if (entry != null)
               Padding(
                 padding: const EdgeInsets.only(top: 4),
-                child: MarkdownRenderer(data: content, selectable: true),
+                child: RedirectEntryBody(entry: entry, textColor: textColor),
               ),
           ],
         );
       },
     );
+  }
+}
+
+/// 渲染转发快照中的一条消息
+class RedirectEntryBody extends StatelessWidget {
+  final MergedForwardEntry entry;
+  final Color textColor;
+
+  const RedirectEntryBody({
+    super.key,
+    required this.entry,
+    required this.textColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+
+    if (entry.contentType == 'redirect' || entry.contentType == 'forward') {
+      // 复合消息不再内嵌具体内容，仅展示转发标记
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Symbols.history,
+            size: 15,
+            color: textColor.withValues(alpha: 0.75),
+          ),
+          const SizedBox(width: 5),
+          Flexible(
+            child: Text(
+              l10n.forwardCompositeMessage,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: textColor.withValues(alpha: 0.85),
+                fontStyle: FontStyle.italic,
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
+    if (entry.contentType == 'file' && entry.fileHash != null) {
+      final attachment = FileAttachment(
+        hash: entry.fileHash!,
+        fileName: entry.fileName ?? entry.fileHash!,
+      );
+      return ConstrainedBox(
+        constraints: const BoxConstraints(
+          minWidth: 160,
+          maxWidth: 280,
+          maxHeight: 220,
+        ),
+        child: FileAttachmentView(
+          attachment: attachment,
+          durationMs: entry.durationMs,
+        ),
+      );
+    }
+
+    if (entry.content.trim().isEmpty) return const SizedBox.shrink();
+    return MarkdownRenderer(data: entry.content, selectable: true);
   }
 }
 
@@ -359,29 +425,15 @@ class _RedirectHistorySheetState extends State<RedirectHistorySheet> {
                                             fontWeight: FontWeight.w600,
                                           ),
                                     ),
-                                    if (entry.content.trim().isNotEmpty)
-                                      Padding(
-                                        padding: const EdgeInsets.only(top: 4),
-                                        child: MarkdownRenderer(
-                                          data: entry.content.trim(),
-                                          selectable: true,
-                                        ),
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 4),
+                                      child: RedirectEntryBody(
+                                        entry: entry,
+                                        textColor: Theme.of(context)
+                                            .colorScheme
+                                            .onSurface,
                                       ),
-                                    if (entry.fileHash != null)
-                                      Padding(
-                                        padding: const EdgeInsets.only(top: 2),
-                                        child: Text(
-                                          entry.fileName ?? entry.fileHash!,
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .bodySmall
-                                              ?.copyWith(
-                                                color: Theme.of(context)
-                                                    .colorScheme
-                                                    .onSurfaceVariant,
-                                              ),
-                                        ),
-                                      ),
+                                    ),
                                   ],
                                 ),
                               ),

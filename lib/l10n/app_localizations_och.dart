@@ -6643,4 +6643,24 @@ class AppLocalizationsOch extends AppLocalizations {
 
   @override
   String get groupJoinRequestFailed => '處理入羣申請未成，請稍後再試';
+
+  @override
+  String get forwardMessageLabel => '轉發消息';
+
+  @override
+  String forwardedFrom(String name) {
+    return '轉發自 $name';
+  }
+
+  @override
+  String get forwardCompositeMessage => '合併轉發訊息';
+
+  @override
+  String get forwardUnavailable => '轉發內容不可用';
+
+  @override
+  String get adminFeatureForward => '轉發消息';
+
+  @override
+  String get adminFeatureForwardDescription => '許單條轉發與合併轉發訊息。';
 }

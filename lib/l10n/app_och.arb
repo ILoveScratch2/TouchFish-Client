@@ -2619,5 +2619,12 @@
   "groupJoinRequestAlreadyHandled": "該入羣申請已被其他管理員處理",
   "groupJoinRequestExpired": "該入羣申請已失效",
   "groupJoinRequestForbidden": "你沒有權限處理該入羣申請",
-  "groupJoinRequestFailed": "處理入羣申請未成，請稍後再試"
+  "groupJoinRequestFailed": "處理入羣申請未成，請稍後再試",
+  "forwardMessageLabel": "轉發消息",
+  "forwardedFrom": "轉發自 {name}",
+  "@forwardedFrom": {"placeholders": {"name": {"type": "String"}}},
+  "forwardCompositeMessage": "合併轉發訊息",
+  "forwardUnavailable": "轉發內容不可用",
+  "adminFeatureForward": "轉發消息",
+  "adminFeatureForwardDescription": "許單條轉發與合併轉發訊息。"
 }

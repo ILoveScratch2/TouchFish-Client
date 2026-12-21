@@ -7032,4 +7032,25 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get groupJoinRequestFailed =>
       'Failed to process the join request. Please try again later';
+
+  @override
+  String get forwardMessageLabel => 'Forwarded message';
+
+  @override
+  String forwardedFrom(String name) {
+    return 'Forwarded from $name';
+  }
+
+  @override
+  String get forwardCompositeMessage => 'Merged forwarded message';
+
+  @override
+  String get forwardUnavailable => 'Forwarded content unavailable';
+
+  @override
+  String get adminFeatureForward => 'Forward messages';
+
+  @override
+  String get adminFeatureForwardDescription =>
+      'Allow single-message and merged forwarding.';
 }

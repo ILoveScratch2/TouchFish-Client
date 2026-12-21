@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../l10n/app_localizations.dart';
+import '../services/feature_flags.dart';
 
 /// 多选模式底部操作栏
 class RoomSelectionMode extends StatelessWidget {
@@ -30,6 +31,7 @@ class RoomSelectionMode extends StatelessWidget {
     final colorScheme = theme.colorScheme;
     final hasSelection = selectedCount > 0;
     final l10n = AppLocalizations.of(context)!;
+    final forwardEnabled = FeatureFlags.instance.forward;
 
     return Material(
       color: colorScheme.surfaceContainerHigh,
@@ -78,24 +80,26 @@ class RoomSelectionMode extends StatelessWidget {
                         filled: false,
                         compact: compact,
                       ),
-                      const SizedBox(width: 8),
-                      _SelectionActionButton(
-                        icon: Symbols.send,
-                        label: l10n.selectionMergeForward,
-                        enabled: hasSelection,
-                        onPressed: onRedirect,
-                        filled: false,
-                        compact: compact,
-                      ),
-                      const SizedBox(width: 8),
-                      _SelectionActionButton(
-                        icon: Symbols.login,
-                        label: l10n.selectionRedirectToCurrentChat,
-                        enabled: hasSelection,
-                        onPressed: onRedirectToCurrentChat,
-                        filled: true,
-                        compact: compact,
-                      ),
+                      if (forwardEnabled) ...[
+                        const SizedBox(width: 8),
+                        _SelectionActionButton(
+                          icon: Symbols.send,
+                          label: l10n.selectionMergeForward,
+                          enabled: hasSelection,
+                          onPressed: onRedirect,
+                          filled: false,
+                          compact: compact,
+                        ),
+                        const SizedBox(width: 8),
+                        _SelectionActionButton(
+                          icon: Symbols.login,
+                          label: l10n.selectionRedirectToCurrentChat,
+                          enabled: hasSelection,
+                          onPressed: onRedirectToCurrentChat,
+                          filled: true,
+                          compact: compact,
+                        ),
+                      ],
                       const SizedBox(width: 8),
                     ],
                   );

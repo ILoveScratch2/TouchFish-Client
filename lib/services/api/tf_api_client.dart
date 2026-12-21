@@ -183,6 +183,7 @@ class TfChatListItem {
   MessageType? get lastMessageType {
     if (lastDeleted) return null;
     if (lastContentType == 'redirect') return MessageType.mergedForward;
+    if (lastContentType == 'forward') return MessageType.forward;
     if (lastContentType != 'file') return MessageType.text;
     final file = lastFile;
     if (file == null) return MessageType.file;
@@ -250,6 +251,7 @@ class TfFeatureFlags {
   static const String keyReadReceipt = 'chat.read_receipt';
   static const String keyEditMessage = 'chat.edit_message';
   static const String keyRecallMessage = 'chat.recall_message';
+  static const String keyForward = 'chat.forward';
   static const String keyFriendBlock = 'friend.block';
   static const String keyPresence = 'presence';
   static const String keyForum = 'forum';
@@ -287,6 +289,7 @@ class TfFeatureFlags {
   bool get readReceipt => isEnabled(keyReadReceipt);
   bool get editMessage => isEnabled(keyEditMessage);
   bool get recallMessage => isEnabled(keyRecallMessage);
+  bool get forward => isEnabled(keyForward);
   bool get friendBlock => isEnabled(keyFriendBlock);
   bool get presence => isEnabled(keyPresence);
   bool get forum => isEnabled(keyForum);
@@ -4326,6 +4329,32 @@ class TfApiClient {
         'quote': quote,
         'forwarded': forwarded,
         'duration_ms': ?durationMs,
+      },
+      uid: uid,
+      password: password,
+    );
+    _lastContentError = _readRestrictionError(result);
+    try {
+      final data = jsonDecode(result ?? '');
+      if (data is Map<String, dynamic>) return data;
+    } catch (_) {}
+    return null;
+  }
+
+  /// 单条转发：把已发送的 `mid` 转发到 `recipient`。
+  Future<Map<String, dynamic>?> forwardMessage(
+    int uid,
+    String password, {
+    required String recipient,
+    required int mid,
+    String? clientMid,
+  }) async {
+    final result = await secretPost(
+      '/message/forward',
+      {
+        'recipient': recipient,
+        'mid': mid,
+        'client_mid': clientMid,
       },
       uid: uid,
       password: password,

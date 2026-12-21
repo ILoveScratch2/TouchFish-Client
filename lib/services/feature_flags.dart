@@ -37,6 +37,7 @@ class FeatureFlags extends ChangeNotifier {
   bool get readReceipt => _flags.readReceipt;
   bool get editMessage => _flags.editMessage;
   bool get recallMessage => _flags.recallMessage;
+  bool get forward => _flags.forward;
   bool get forum => _flags.forum;
   bool get forumCreate => _flags.forumCreate;
   bool get forumPost => _flags.forumPost;
