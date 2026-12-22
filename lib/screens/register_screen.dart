@@ -197,8 +197,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             l10n.registerErrorUsernameRequired,
                           ),
                           SmartValidators.minLength(
-                             4,
-                            l10n.registerErrorUsernameMinLength,
+                            _serverConfig?.minUsernameLength ?? 4,
+                            l10n.registerErrorUsernameMinLength(
+                              _serverConfig?.minUsernameLength ?? 4,
+                            ),
                           ),
                         ]),
                       ),

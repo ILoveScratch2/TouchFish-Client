@@ -109,7 +109,9 @@ class AppLocalizationsOch extends AppLocalizations {
   String get registerErrorUsernameRequired => '請輸入名號';
 
   @override
-  String get registerErrorUsernameMinLength => '名號至少需三字';
+  String registerErrorUsernameMinLength(int count) {
+    return '名號至少需 $count 字';
+  }
 
   @override
   String get registerErrorPasswordRequired => '請輸入密碼';

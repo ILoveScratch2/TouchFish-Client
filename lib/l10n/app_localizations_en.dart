@@ -112,8 +112,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get registerErrorUsernameRequired => 'Please enter username';
 
   @override
-  String get registerErrorUsernameMinLength =>
-      'Username must be at least 3 characters';
+  String registerErrorUsernameMinLength(int count) {
+    return 'Username must be at least $count characters';
+  }
 
   @override
   String get registerErrorPasswordRequired => 'Please enter password';

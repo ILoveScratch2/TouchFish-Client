@@ -37,7 +37,12 @@
   "registerBackToLogin": "返登入之頁",
 
   "registerErrorUsernameRequired": "請輸入名號",
-  "registerErrorUsernameMinLength": "名號至少需三字",
+  "registerErrorUsernameMinLength": "名號至少需 {count} 字",
+  "@registerErrorUsernameMinLength": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
   "registerErrorPasswordRequired": "請輸入密碼",
   "registerErrorConfirmPasswordRequired": "請再輸密碼",
   "registerErrorPasswordMismatch": "兩次所輸密碼不一",

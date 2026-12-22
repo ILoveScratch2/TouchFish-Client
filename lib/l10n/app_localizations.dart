@@ -301,8 +301,8 @@ abstract class AppLocalizations {
   /// No description provided for @registerErrorUsernameMinLength.
   ///
   /// In en, this message translates to:
-  /// **'Username must be at least 3 characters'**
-  String get registerErrorUsernameMinLength;
+  /// **'Username must be at least {count} characters'**
+  String registerErrorUsernameMinLength(int count);
 
   /// No description provided for @registerErrorPasswordRequired.
   ///

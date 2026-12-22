@@ -109,7 +109,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get registerErrorUsernameRequired => '请输入用户名';
 
   @override
-  String get registerErrorUsernameMinLength => '用户名至少需要3个字符';
+  String registerErrorUsernameMinLength(int count) {
+    return '用户名至少需要 $count 个字符';
+  }
 
   @override
   String get registerErrorPasswordRequired => '请输入密码';

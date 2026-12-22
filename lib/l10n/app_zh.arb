@@ -37,7 +37,12 @@
   "registerBackToLogin": "返回登录页面",
   
   "registerErrorUsernameRequired": "请输入用户名",
-  "registerErrorUsernameMinLength": "用户名至少需要3个字符",
+  "registerErrorUsernameMinLength": "用户名至少需要 {count} 个字符",
+  "@registerErrorUsernameMinLength": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
   "registerErrorPasswordRequired": "请输入密码",
   "registerErrorConfirmPasswordRequired": "请再次输入密码",
   "registerErrorPasswordMismatch": "两次输入的密码不一致",
