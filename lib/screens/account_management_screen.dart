@@ -374,10 +374,15 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
                         labelText: l10n.adminAccountUsername,
                         prefixIcon: const Icon(Icons.person_outline),
                       ),
-                      validator: (value) =>
-                          value == null || value.trim().isEmpty
-                          ? l10n.adminAccountRequired
-                          : null,
+                      validator: (value) {
+                        if (value == null || value.trim().isEmpty) {
+                          return l10n.adminAccountRequired;
+                        }
+                        if (value.trim().toLowerCase() == 'everyone') {
+                          return l10n.registerErrorUsernameReserved;
+                        }
+                        return null;
+                      },
                     ),
                     const SizedBox(height: 12),
                     TextFormField(
@@ -581,10 +586,15 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
                         labelText: l10n.adminAccountUsername,
                         prefixIcon: const Icon(Icons.person_outline),
                       ),
-                      validator: (value) =>
-                          value == null || value.trim().isEmpty
-                          ? l10n.adminAccountRequired
-                          : null,
+                      validator: (value) {
+                        if (value == null || value.trim().isEmpty) {
+                          return l10n.adminAccountRequired;
+                        }
+                        if (value.trim().toLowerCase() == 'everyone') {
+                          return l10n.registerErrorUsernameReserved;
+                        }
+                        return null;
+                      },
                     ),
                     const SizedBox(height: 12),
                     TextFormField(

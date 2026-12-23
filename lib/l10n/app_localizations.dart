@@ -304,6 +304,12 @@ abstract class AppLocalizations {
   /// **'Username must be at least {count} characters'**
   String registerErrorUsernameMinLength(int count);
 
+  /// No description provided for @registerErrorUsernameReserved.
+  ///
+  /// In en, this message translates to:
+  /// **'This username is reserved'**
+  String get registerErrorUsernameReserved;
+
   /// No description provided for @registerErrorPasswordRequired.
   ///
   /// In en, this message translates to:
@@ -8103,6 +8109,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Group Management'**
   String get groupManagement;
+
+  /// No description provided for @mentionEveryoneLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Mention All'**
+  String get mentionEveryoneLabel;
+
+  /// No description provided for @groupRename.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename Group'**
+  String get groupRename;
+
+  /// No description provided for @groupRenameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the new group name'**
+  String get groupRenameHint;
+
+  /// No description provided for @groupRenameUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Group name updated'**
+  String get groupRenameUpdated;
+
+  /// No description provided for @groupNicknameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'My Group Nickname'**
+  String get groupNicknameLabel;
+
+  /// No description provided for @groupNicknameEditTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Group Nickname'**
+  String get groupNicknameEditTitle;
+
+  /// No description provided for @groupNicknameEditOtherTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit {name}\'s Group Nickname'**
+  String groupNicknameEditOtherTitle(String name);
+
+  /// No description provided for @groupNicknameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave empty to use your username'**
+  String get groupNicknameHint;
+
+  /// No description provided for @groupNicknameUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Group nickname updated'**
+  String get groupNicknameUpdated;
+
+  /// No description provided for @groupNicknameEditAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Nickname'**
+  String get groupNicknameEditAction;
 
   /// No description provided for @groupOpen.
   ///

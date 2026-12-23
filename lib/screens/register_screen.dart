@@ -202,6 +202,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               _serverConfig?.minUsernameLength ?? 4,
                             ),
                           ),
+                          (value) {
+                            if (value != null &&
+                                value.trim().toLowerCase() == 'everyone') {
+                              return l10n.registerErrorUsernameReserved;
+                            }
+                            return null;
+                          },
                         ]),
                       ),
                       const SizedBox(height: 16),

@@ -557,12 +557,14 @@ class TfSettingSpec {
 class TfGroupPreviewMember {
   final int uid;
   final String username;
+  final String nickname;
   final String role;
 
   const TfGroupPreviewMember({
     required this.uid,
     required this.username,
     required this.role,
+    this.nickname = '',
   });
 
   static TfGroupPreviewMember? fromJson(dynamic json) {
@@ -572,6 +574,7 @@ class TfGroupPreviewMember {
     return TfGroupPreviewMember(
       uid: uid,
       username: (json['username'] as String?) ?? 'User $uid',
+      nickname: (json['nickname'] as String?) ?? '',
       role: (json['role'] as String?) ?? 'member',
     );
   }
@@ -5150,6 +5153,24 @@ class TfApiClient {
       password: password,
     );
     return _parseJsonMap(result);
+  }
+
+  Future<bool> setGroupNickname(
+    int uid,
+    String password,
+    int gid,
+    String nickname, {
+    int? targetUid,
+  }) async {
+    final body = <String, dynamic>{'gid': gid, 'nickname': nickname};
+    if (targetUid != null) body['target_uid'] = targetUid;
+    final result = await secretPost(
+      '/group/set_nickname',
+      body,
+      uid: uid,
+      password: password,
+    );
+    return _parseBool(result);
   }
 
   Future<bool> transferGroupOwner(

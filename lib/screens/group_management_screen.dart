@@ -36,6 +36,8 @@ class GroupManagementScreen extends StatefulWidget {
 }
 
 class _GroupManagementScreenState extends State<GroupManagementScreen> {
+  static const int _kMaxGroupNicknameLength = 20;
+
   Map<String, dynamic>? _settings;
   List<Map<String, dynamic>> _members = [];
   List<Map<String, dynamic>> _joinRequests = [];
@@ -44,6 +46,7 @@ class _GroupManagementScreenState extends State<GroupManagementScreen> {
   int? _currentUserRole;
   String? _groupAvatarUrl;
   String? _baseUrl;
+  late String _groupName;
   int _avatarVersion = 0;
   final Set<String> _updatingSettings = {};
 
@@ -51,10 +54,19 @@ class _GroupManagementScreenState extends State<GroupManagementScreen> {
   String get _password => AuthState.instance.password ?? '';
   bool get _isOwner => _currentUserRole == 2;
   bool get _isAdmin => _currentUserRole != null && _currentUserRole! >= 1;
+  Map<String, dynamic>? get _myMember =>
+      _members.where((member) => member['uid'] == _uid).firstOrNull;
+  String get _myNickname =>
+      (_myMember?['nickname'] as String?)?.trim() ?? '';
+  String get _myUsername =>
+      (_myMember?['username'] as String?)?.trim().isNotEmpty == true
+      ? _myMember!['username'] as String
+      : 'User $_uid';
 
   @override
   void initState() {
     super.initState();
+    _groupName = widget.groupName;
     _load();
   }
 
@@ -73,6 +85,8 @@ class _GroupManagementScreenState extends State<GroupManagementScreen> {
       );
       if (members != null && mounted) {
         _settings = members['settings'] as Map<String, dynamic>?;
+        final settingsName = (_settings?['groupname'] as String?)?.trim() ?? '';
+        if (settingsName.isNotEmpty) _groupName = settingsName;
         _members =
             (members['members'] as List<dynamic>?)
                 ?.cast<Map<String, dynamic>>() ??
@@ -315,6 +329,88 @@ class _GroupManagementScreenState extends State<GroupManagementScreen> {
     if (ok) _load();
   }
 
+  Future<void> _editGroupName(AppLocalizations l10n) async {
+    final value = await showDialog<String>(
+      context: context,
+      builder: (_) => TextEntryDialog(
+        title: l10n.groupRename,
+        hintText: l10n.groupRenameHint,
+        cancelLabel: l10n.commonCancel,
+        confirmLabel: l10n.save,
+        icon: Icons.edit_outlined,
+        initialValue: _groupName,
+      ),
+    );
+    final nextName = value?.trim() ?? '';
+    if (nextName.isEmpty || nextName == _groupName) return;
+    final ok = await TfApiClient.instance.updateGroupSettings(
+      _uid,
+      _password,
+      widget.gid,
+      {'groupname': nextName},
+    );
+    if (!mounted) return;
+    if (!ok) {
+      _showSnack(l10n.commonFailedOperation);
+      return;
+    }
+    setState(() {
+      _groupName = nextName;
+      _settings?['groupname'] = nextName;
+    });
+    await ChatDataService.instance.updateGroupName(widget.gid, nextName);
+    _showSnack(l10n.groupRenameUpdated);
+  }
+
+  bool _canEditMemberNickname(int uid, String role) {
+    if (uid == _uid) return true;
+    if (_isOwner) return true;
+    if (_currentUserRole == 1) return role == 'member';
+    return false;
+  }
+
+  Future<void> _editNickname(
+    AppLocalizations l10n,
+    int targetUid,
+    String targetUsername, {
+    String currentNickname = '',
+  }) async {
+    final isSelf = targetUid == _uid;
+    final value = await showDialog<String>(
+      context: context,
+      builder: (_) => TextEntryDialog(
+        title: isSelf
+            ? l10n.groupNicknameEditTitle
+            : l10n.groupNicknameEditOtherTitle(targetUsername),
+        hintText: l10n.groupNicknameHint,
+        cancelLabel: l10n.commonCancel,
+        confirmLabel: l10n.save,
+        icon: Icons.badge_outlined,
+        initialValue: currentNickname,
+        maxLength: _kMaxGroupNicknameLength,
+        allowEmpty: true,
+      ),
+    );
+    if (value == null) return;
+    final ok = await TfApiClient.instance.setGroupNickname(
+      _uid,
+      _password,
+      widget.gid,
+      value,
+      targetUid: isSelf ? null : targetUid,
+    );
+    if (!mounted) return;
+    if (!ok) {
+      _showSnack(l10n.commonFailedOperation);
+      return;
+    }
+    ChatDataService.instance.applyGroupMemberDisplayNames(widget.gid, {
+      targetUid: value.trim().isNotEmpty ? value.trim() : targetUsername,
+    });
+    _showSnack(l10n.groupNicknameUpdated);
+    await _load(silent: true);
+  }
+
   Future<void> _leaveGroup(AppLocalizations l10n) async {
     if (_isOwner) {
       _showSnack(l10n.groupLeaveOwnerHint);
@@ -505,7 +601,7 @@ class _GroupManagementScreenState extends State<GroupManagementScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.groupName),
+        title: Text(_groupName),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
           onPressed: () => context.pop(),
@@ -565,12 +661,14 @@ class _GroupManagementScreenState extends State<GroupManagementScreen> {
                   ),
                 ),
                 const SizedBox(height: 16),
-                if (_isOwner) ...[
+                if (_isAdmin) ...[
                   _buildSection(l10n.groupSettingsSection),
                   ..._buildSettingsTiles(l10n),
-                  const Divider(),
-                  _buildSection(l10n.groupFeaturesSection),
-                  ..._buildFeatureTiles(l10n),
+                  if (_isOwner) ...[
+                    const Divider(),
+                    _buildSection(l10n.groupFeaturesSection),
+                    ..._buildFeatureTiles(l10n),
+                  ],
                   const Divider(),
                 ],
                 Row(
@@ -594,6 +692,22 @@ class _GroupManagementScreenState extends State<GroupManagementScreen> {
                       label: Text(l10n.groupInviteMember),
                     ),
                   ],
+                ),
+                ListTile(
+                  leading: const Icon(Icons.badge_outlined),
+                  title: Text(l10n.groupNicknameLabel),
+                  subtitle: Text(
+                    _myNickname.isNotEmpty
+                        ? _myNickname
+                        : l10n.groupNicknameHint,
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => _editNickname(
+                    l10n,
+                    _uid,
+                    _myUsername,
+                    currentNickname: _myNickname,
+                  ),
                 ),
                 ..._members.map((m) => _buildMemberTile(l10n, cs, m)),
                 if (_isAdmin && _joinRequests.isNotEmpty) ...[
@@ -653,51 +767,61 @@ class _GroupManagementScreenState extends State<GroupManagementScreen> {
   List<Widget> _buildSettingsTiles(AppLocalizations l10n) {
     final settings = _settings ?? {};
     return [
-      ListTile(
-        leading: const Icon(Icons.article_outlined),
-        title: Text(l10n.groupIntroductionLabel),
-        subtitle: Text(
-          (_settings?['introduction'] as String?)?.trim().isNotEmpty == true
-              ? _settings!['introduction'] as String
-              : l10n.groupIntroductionHelp,
+      if (_isAdmin)
+        ListTile(
+          leading: const Icon(Icons.edit_outlined),
+          title: Text(l10n.groupRename),
+          subtitle: Text(_groupName),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => _editGroupName(l10n),
         ),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: () => _editIntroduction(l10n),
-      ),
-      ListTile(
-        leading: const Icon(Icons.info_outline),
-        title: Text(l10n.groupEnterHintLabel),
-        subtitle: Text(
-          (_settings?['enter_hint'] as String?)?.trim().isNotEmpty == true
-              ? _settings!['enter_hint'] as String
-              : l10n.groupEnterHintHelp,
+      if (_isOwner) ...[
+        ListTile(
+          leading: const Icon(Icons.article_outlined),
+          title: Text(l10n.groupIntroductionLabel),
+          subtitle: Text(
+            (_settings?['introduction'] as String?)?.trim().isNotEmpty == true
+                ? _settings!['introduction'] as String
+                : l10n.groupIntroductionHelp,
+          ),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => _editIntroduction(l10n),
         ),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: () => _editEnterHint(l10n),
-      ),
-      ListTile(
-        leading: const Icon(Icons.group_add_outlined),
-        title: Text(l10n.groupJoinPolicy),
-        subtitle: Text(_joinPolicyLabel(l10n, _currentJoinPolicy)),
-        trailing: _updatingSettings.contains('join_policy')
-            ? const SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              )
-            : const Icon(Icons.chevron_right),
-        onTap: _updatingSettings.contains('join_policy')
-            ? null
-            : () => _showJoinPolicyPicker(l10n),
-      ),
-      SwitchListTile.adaptive(
-        value: settings['searchable'] != false,
-        title: Text(l10n.groupSearchable),
-        subtitle: Text(l10n.groupSearchableDesc),
-        onChanged: _updatingSettings.contains('searchable')
-            ? null
-            : (v) => _updateSetting('searchable', v),
-      ),
+        ListTile(
+          leading: const Icon(Icons.info_outline),
+          title: Text(l10n.groupEnterHintLabel),
+          subtitle: Text(
+            (_settings?['enter_hint'] as String?)?.trim().isNotEmpty == true
+                ? _settings!['enter_hint'] as String
+                : l10n.groupEnterHintHelp,
+          ),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => _editEnterHint(l10n),
+        ),
+        ListTile(
+          leading: const Icon(Icons.group_add_outlined),
+          title: Text(l10n.groupJoinPolicy),
+          subtitle: Text(_joinPolicyLabel(l10n, _currentJoinPolicy)),
+          trailing: _updatingSettings.contains('join_policy')
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.chevron_right),
+          onTap: _updatingSettings.contains('join_policy')
+              ? null
+              : () => _showJoinPolicyPicker(l10n),
+        ),
+        SwitchListTile.adaptive(
+          value: settings['searchable'] != false,
+          title: Text(l10n.groupSearchable),
+          subtitle: Text(l10n.groupSearchableDesc),
+          onChanged: _updatingSettings.contains('searchable')
+              ? null
+              : (v) => _updateSetting('searchable', v),
+        ),
+      ],
     ];
   }
 
@@ -832,6 +956,8 @@ class _GroupManagementScreenState extends State<GroupManagementScreen> {
     final uid = (member['uid'] as num).toInt();
     final role = member['role'] as String? ?? 'member';
     final username = member['username'] as String? ?? 'User $uid';
+    final nickname = (member['nickname'] as String?)?.trim() ?? '';
+    final displayName = nickname.isNotEmpty ? nickname : username;
     final isMe = uid == _uid;
     final roleLabel = role == 'owner'
         ? l10n.roleOwner
@@ -839,44 +965,71 @@ class _GroupManagementScreenState extends State<GroupManagementScreen> {
     final avatarUrl = _baseUrl == null
         ? null
         : '$_baseUrl/avatar/get_avatar/user/$uid?v=$_avatarVersion';
+    final canEditNickname = _canEditMemberNickname(uid, role);
+    final showMenu = !isMe && (_isOwner || canEditNickname);
+    final subtitleParts = <String>[
+      if (nickname.isNotEmpty) '@$username',
+      if (roleLabel.isNotEmpty) roleLabel,
+    ];
 
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 8),
       leading: ProfilePictureWidget(
         avatarUrl: avatarUrl,
         radius: 20,
-        fallbackText: username,
+        fallbackText: displayName,
       ),
-      title: Text('$username${isMe ? ' ${l10n.commonMe}' : ''}'),
-      subtitle: roleLabel.isNotEmpty
-          ? Text(roleLabel, style: TextStyle(color: cs.primary, fontSize: 12))
-          : null,
-      trailing: _isOwner && !isMe
+      title: Text('$displayName${isMe ? ' ${l10n.commonMe}' : ''}'),
+      subtitle: subtitleParts.isEmpty
+          ? null
+          : Text(
+              subtitleParts.join(' · '),
+              style: roleLabel.isNotEmpty
+                  ? TextStyle(color: cs.primary, fontSize: 12)
+                  : null,
+            ),
+      trailing: showMenu
           ? PopupMenuButton<String>(
               onSelected: (action) {
+                if (action == 'nickname') {
+                  _editNickname(
+                    l10n,
+                    uid,
+                    username,
+                    currentNickname: nickname,
+                  );
+                  return;
+                }
                 if (action == 'admin') _toggleAdmin(uid, role == 'admin');
                 if (action == 'owner') _transferOwner(l10n, uid);
                 if (action == 'remove') _removeMember(uid);
               },
               itemBuilder: (_) => [
-                if (role == 'admin')
+                if (canEditNickname)
                   PopupMenuItem(
-                    value: 'admin',
-                    child: Text(l10n.groupRemoveAdmin),
-                  )
-                else
-                  PopupMenuItem(
-                    value: 'admin',
-                    child: Text(l10n.groupSetAdmin),
+                    value: 'nickname',
+                    child: Text(l10n.groupNicknameEditAction),
                   ),
-                PopupMenuItem(
-                  value: 'owner',
-                  child: Text(l10n.groupTransferOwner),
-                ),
-                PopupMenuItem(
-                  value: 'remove',
-                  child: Text(l10n.groupRemoveMemberAction),
-                ),
+                if (_isOwner) ...[
+                  if (role == 'admin')
+                    PopupMenuItem(
+                      value: 'admin',
+                      child: Text(l10n.groupRemoveAdmin),
+                    )
+                  else
+                    PopupMenuItem(
+                      value: 'admin',
+                      child: Text(l10n.groupSetAdmin),
+                    ),
+                  PopupMenuItem(
+                    value: 'owner',
+                    child: Text(l10n.groupTransferOwner),
+                  ),
+                  PopupMenuItem(
+                    value: 'remove',
+                    child: Text(l10n.groupRemoveMemberAction),
+                  ),
+                ],
               ],
             )
           : role == 'owner'

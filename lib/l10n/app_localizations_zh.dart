@@ -114,6 +114,9 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get registerErrorUsernameReserved => '该用户名为系统保留，无法使用';
+
+  @override
   String get registerErrorPasswordRequired => '请输入密码';
 
   @override
@@ -4231,6 +4234,38 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get groupManagement => '群组管理';
+
+  @override
+  String get mentionEveryoneLabel => '所有人';
+
+  @override
+  String get groupRename => '修改群名';
+
+  @override
+  String get groupRenameHint => '输入新的群名称';
+
+  @override
+  String get groupRenameUpdated => '群名已更新';
+
+  @override
+  String get groupNicknameLabel => '我的群昵称';
+
+  @override
+  String get groupNicknameEditTitle => '修改群昵称';
+
+  @override
+  String groupNicknameEditOtherTitle(String name) {
+    return '修改 $name 的群昵称';
+  }
+
+  @override
+  String get groupNicknameHint => '留空则使用原用户名';
+
+  @override
+  String get groupNicknameUpdated => '群昵称已更新';
+
+  @override
+  String get groupNicknameEditAction => '修改昵称';
 
   @override
   String get groupOpen => '打开群聊';

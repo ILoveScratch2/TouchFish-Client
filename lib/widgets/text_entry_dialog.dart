@@ -9,6 +9,7 @@ class TextEntryDialog extends StatefulWidget {
   final String initialValue;
   final int maxLines;
   final bool allowEmpty;
+  final int? maxLength;
 
   const TextEntryDialog({
     super.key,
@@ -20,6 +21,7 @@ class TextEntryDialog extends StatefulWidget {
     this.initialValue = '',
     this.maxLines = 1,
     this.allowEmpty = false,
+    this.maxLength,
   });
 
   @override
@@ -55,9 +57,11 @@ class _TextEntryDialogState extends State<TextEntryDialog> {
         autofocus: true,
         minLines: 1,
         maxLines: widget.maxLines,
+        maxLength: widget.maxLength,
         decoration: InputDecoration(
           hintText: widget.hintText,
           prefixIcon: Icon(widget.icon),
+          counterText: widget.maxLength == null ? null : '',
         ),
         onSubmitted: (_) => _submit(),
       ),

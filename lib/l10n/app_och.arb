@@ -43,6 +43,7 @@
       "count": {"type": "int"}
     }
   },
+  "registerErrorUsernameReserved": "此名為系統所留，不可用",
   "registerErrorPasswordRequired": "請輸入密碼",
   "registerErrorConfirmPasswordRequired": "請再輸密碼",
   "registerErrorPasswordMismatch": "兩次所輸密碼不一",
@@ -1679,6 +1680,21 @@
   "groupEnterHintHelp": "成員入羣後顯示於聊天頂部",
   "groupEnterHintUpdated": "入羣提示已更新",
   "groupManagement": "羣組管理",
+  "mentionEveryoneLabel": "皆",
+  "groupRename": "更羣名",
+  "groupRenameHint": "書新羣名",
+  "groupRenameUpdated": "羣名已更",
+  "groupNicknameLabel": "吾之羣昵稱",
+  "groupNicknameEditTitle": "改羣昵稱",
+  "groupNicknameEditOtherTitle": "改 {name} 之羣昵稱",
+  "@groupNicknameEditOtherTitle": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "groupNicknameHint": "空則用本名",
+  "groupNicknameUpdated": "羣昵稱已更",
+  "groupNicknameEditAction": "改昵稱",
   "groupOpen": "打開羣聊",
   "groupCreateNameEmpty": "羣組名稱不可為空",
   "groupCreateNameLength": "羣組名稱長度需在 {minLen} 至 {maxLen} 字元之間",

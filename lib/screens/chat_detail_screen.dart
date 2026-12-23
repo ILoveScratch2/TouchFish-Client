@@ -1500,14 +1500,18 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
         );
     final baseUrl = await TfApiClient.instance.getBaseUrl();
     final chatData = ChatDataService.instance;
+    final groupDisplayNames = <int, String>{};
     for (final raw in members) {
       final member = Map<String, dynamic>.from(raw as Map);
       final memberUid = (member['uid'] as num).toInt();
+      final username = member['username'] as String? ?? 'User $memberUid';
+      final nickname = (member['nickname'] as String?)?.trim() ?? '';
+      groupDisplayNames[memberUid] = nickname.isNotEmpty ? nickname : username;
       if (memberUid == uid) continue;
       chatData.cacheUserProfile(
         UserProfile(
           uid: 'U$memberUid',
-          username: member['username'] as String? ?? 'User $memberUid',
+          username: username,
           email: '',
           stat: 'user',
           createTime: '0',
@@ -1515,6 +1519,7 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
         ),
       );
     }
+    chatData.applyGroupMemberDisplayNames(gid, groupDisplayNames);
     final mentionUsers = members
         .map((raw) {
           final member = Map<String, dynamic>.from(raw as Map);
@@ -1534,14 +1539,25 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
     final currentRole = currentMember is Map
         ? currentMember['role']?.toString().toLowerCase()
         : null;
+    final canModerateGroup = currentRole == 'owner' || currentRole == 'admin';
     if (!mounted || _contactUid != 'G$gid') return;
     setState(() {
       _mentionUsers
         ..clear()
         ..addAll(mentionUsers);
+      if (canModerateGroup) {
+        _mentionUsers.insert(
+          0,
+          const MentionUser(
+            id: 'everyone',
+            username: 'everyone',
+            isEveryone: true,
+          ),
+        );
+      }
       _groupEnterHint = normalizedEnterHint;
       _showGroupEnterHint = showEnterHint;
-      _canModerateGroup = currentRole == 'owner' || currentRole == 'admin';
+      _canModerateGroup = canModerateGroup;
     });
     unawaited(_fetchPinnedMessages());
   }

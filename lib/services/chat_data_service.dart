@@ -2354,6 +2354,75 @@ class ChatDataService extends ChangeNotifier {
     }
   }
 
+  Future<void> updateGroupName(int gid, String groupName) async {
+    final name = groupName.trim();
+    if (name.isEmpty) return;
+    final roomId = 'G$gid';
+    final existing = _userCache[roomId];
+    final composedAvatar = existing?.avatar;
+    String? avatarBase;
+    if (composedAvatar != null) {
+      final queryIndex = composedAvatar.indexOf('?');
+      avatarBase = queryIndex >= 0
+          ? composedAvatar.substring(0, queryIndex)
+          : composedAvatar;
+    }
+    _userCache[roomId] = UserProfile(
+      uid: roomId,
+      username: name,
+      email: existing?.email ?? '',
+      stat: existing?.stat ?? 'group',
+      createTime: existing?.createTime ?? '0',
+      personalSign: existing?.personalSign,
+      introduction: existing?.introduction,
+      publicEmail: existing?.publicEmail ?? true,
+      showReadStatus: existing?.showReadStatus ?? true,
+      showOnlineStatus: existing?.showOnlineStatus ?? true,
+      avatar: avatarBase,
+      avatarVersion: existing?.avatarVersion ?? 0,
+    );
+    _updateRoomAndContacts(roomId, name, composedAvatar);
+    notifyListeners();
+  }
+
+  /// 群昵称/成员名变化
+  void applyGroupMemberDisplayNames(int gid, Map<int, String> displayNames) {
+    if (displayNames.isEmpty) return;
+    final roomId = 'G$gid';
+    final msgs = _messageCache[roomId];
+    if (msgs == null) return;
+    var changed = false;
+    final updated = msgs.map((m) {
+      var next = m;
+      final suid = next.senderUid;
+      final senderName = suid == null ? null : displayNames[suid];
+      if (senderName != null &&
+          senderName.isNotEmpty &&
+          next.senderName != senderName) {
+        changed = true;
+        next = next.copyWith(senderName: senderName);
+      }
+      final quote = next.quotePreview;
+      if (quote != null) {
+        final quoteUid = quote.senderUid;
+        final quoteName = quoteUid == null ? null : displayNames[quoteUid];
+        if (quoteName != null &&
+            quoteName.isNotEmpty &&
+            quote.senderName != quoteName) {
+          changed = true;
+          next = next.copyWith(
+            quotePreview: quote.copyWith(senderName: quoteName),
+          );
+        }
+      }
+      return next;
+    }).toList();
+    if (!changed) return;
+    _messageCache[roomId] = RoomMessageHistory(updated);
+    _localStore.saveMessages(roomId, updated);
+    _notifyRoom(roomId);
+  }
+
   void _fillMsgAvatars(
     String roomId,
     int senderUid,

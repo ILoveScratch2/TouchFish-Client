@@ -144,6 +144,7 @@ class _MarkdownRendererState extends State<MarkdownRenderer> {
       backgroundColor: theme.colorScheme.primary,
       foregroundColor: theme.colorScheme.onPrimary,
       onTap: (username) async {
+        if (username.toLowerCase() == 'everyone') return;
         final profile = await TfApiClient.instance.getUserByUsername(username);
         if (profile != null && context.mounted) {
           context.push('/user/${profile.uid}');
@@ -546,18 +547,27 @@ class _MentionChipContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isEveryone = username.toLowerCase() == 'everyone';
     final isCurrentUser =
+        !isEveryone &&
         AuthState.instance.currentUser?.username.toLowerCase() ==
-        username.toLowerCase();
-    final chipColor = isCurrentUser
+            username.toLowerCase();
+    final highlighted = isCurrentUser || isEveryone;
+    final chipColor = highlighted
         ? Theme.of(context).colorScheme.tertiary
         : backgroundColor;
-        
-    final profile = ChatDataService.instance.getUserByUsername(username);
+    final l10n = AppLocalizations.of(context);
+    final displayName = isEveryone
+        ? (l10n?.mentionEveryoneLabel ?? username)
+        : username;
+
+    final profile = isEveryone
+        ? null
+        : ChatDataService.instance.getUserByUsername(username);
     final avatarUrl = profile?.avatar;
 
     return InkWell(
-      onTap: onTap,
+      onTap: isEveryone ? null : onTap,
       borderRadius: BorderRadius.circular(32),
       child: Container(
         padding: const EdgeInsets.only(
@@ -568,7 +578,7 @@ class _MentionChipContent extends StatelessWidget {
         ),
         margin: const EdgeInsets.symmetric(horizontal: 2),
         decoration: BoxDecoration(
-          color: chipColor.withValues(alpha: isCurrentUser ? 0.25 : 0.1),
+          color: chipColor.withValues(alpha: highlighted ? 0.25 : 0.1),
           borderRadius: BorderRadius.circular(32),
         ),
         child: Row(
@@ -585,18 +595,23 @@ class _MentionChipContent extends StatelessWidget {
                       height: 18,
                     )
                   : null,
-              // Fallback: show '@' when no avatar is available.
+              // Fallback: show '@' (or group icon for @everyone) when no avatar is available.
               child: avatarUrl == null
-                  ? Text('@', style: TextStyle(color: chipColor, fontSize: 11))
+                  ? (isEveryone
+                        ? Icon(Icons.groups, size: 11, color: chipColor)
+                        : Text(
+                            '@',
+                            style: TextStyle(color: chipColor, fontSize: 11),
+                          ))
                   : null,
             ),
             const SizedBox(width: 6),
             Text(
-              '@$username',
+              '@$displayName',
               style: TextStyle(
                 color: chipColor,
                 fontSize: 14,
-                fontWeight: isCurrentUser ? FontWeight.w700 : FontWeight.w500,
+                fontWeight: highlighted ? FontWeight.w700 : FontWeight.w500,
               ),
             ),
           ],

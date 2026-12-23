@@ -117,6 +117,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get registerErrorUsernameReserved => 'This username is reserved';
+
+  @override
   String get registerErrorPasswordRequired => 'Please enter password';
 
   @override
@@ -4431,6 +4434,38 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get groupManagement => 'Group Management';
+
+  @override
+  String get mentionEveryoneLabel => 'Mention All';
+
+  @override
+  String get groupRename => 'Rename Group';
+
+  @override
+  String get groupRenameHint => 'Enter the new group name';
+
+  @override
+  String get groupRenameUpdated => 'Group name updated';
+
+  @override
+  String get groupNicknameLabel => 'My Group Nickname';
+
+  @override
+  String get groupNicknameEditTitle => 'Edit Group Nickname';
+
+  @override
+  String groupNicknameEditOtherTitle(String name) {
+    return 'Edit $name\'s Group Nickname';
+  }
+
+  @override
+  String get groupNicknameHint => 'Leave empty to use your username';
+
+  @override
+  String get groupNicknameUpdated => 'Group nickname updated';
+
+  @override
+  String get groupNicknameEditAction => 'Edit Nickname';
 
   @override
   String get groupOpen => 'Open Group';

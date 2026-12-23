@@ -729,6 +729,8 @@ class _GroupProfileScreenState extends State<GroupProfileScreen> {
   ) {
     final muid = member.uid;
     final name = member.username.isNotEmpty ? member.username : 'U$muid';
+    final nickname = member.nickname.trim();
+    final displayName = nickname.isNotEmpty ? nickname : name;
     final role = member.role;
     final avatarUrl = _baseUrl != null
         ? '$_baseUrl/avatar/get_avatar/user/$muid'
@@ -752,7 +754,7 @@ class _GroupProfileScreenState extends State<GroupProfileScreen> {
           ),
           const SizedBox(height: 6),
           Text(
-            name,
+            displayName,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
@@ -841,7 +843,9 @@ class _GroupProfileScreenState extends State<GroupProfileScreen> {
     ChatMessage msg,
     ColorScheme colorScheme,
   ) {
-    final sender = _previewSenderName(msg.senderUid);
+    final sender = msg.senderName?.trim().isNotEmpty == true
+        ? msg.senderName!
+        : _previewSenderName(msg.senderUid);
     final String body;
     if (msg.isDeleted) {
       body = AppLocalizations.of(context)!.messageRecalled;

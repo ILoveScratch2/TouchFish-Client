@@ -826,9 +826,12 @@ class ChatMessage {
         mid?.toString() ??
         '${dt.millisecondsSinceEpoch}-${senderUid ?? 0}-${clientMid ?? roomSeq?.toString() ?? ''}';
     final suid = senderUid;
+    final serverSenderName = (json['sender_name'] as String?)?.trim();
     final resolvedName = isMe
         ? null
-        : (senderName ?? (suid == null ? 'User' : 'User $suid'));
+        : (serverSenderName != null && serverSenderName.isNotEmpty
+              ? serverSenderName
+              : (senderName ?? (suid == null ? 'User' : 'User $suid')));
     final quoteMid = _asInt(json['quote']);
     final quoteRaw =
         json['quote_preview'] ??
@@ -1173,6 +1176,10 @@ class ChatMessage {
     // 真是 让 区（我是区） 无语
     // 果然是 吃 白饭 的 fat fish
     final senderUid = (json['sender_uid'] as num?)?.toInt();
+    final rawSenderName = (json['sender_name'] as String?)?.trim();
+    final senderName = rawSenderName == null || rawSenderName.isEmpty
+        ? null
+        : rawSenderName;
     final content = json['content'] as String? ?? '';
     final contentType = json['content_type'] as String? ?? 'plain';
     final sendTime = (json['send_time'] as num?)?.toDouble() ?? 0.0;
@@ -1232,6 +1239,7 @@ class ChatMessage {
         text: '',
         timestamp: dt,
         isMe: isMe,
+        senderName: senderName,
         type: MessageType.mergedForward,
         contentType: 'redirect',
         mergedForward: mergedForward,
@@ -1258,6 +1266,7 @@ class ChatMessage {
         text: display.text,
         timestamp: dt,
         isMe: isMe,
+        senderName: senderName,
         type: display.type,
         media: display.media,
         contentType: 'forward',
@@ -1303,6 +1312,7 @@ class ChatMessage {
         text: '[FILE]',
         timestamp: dt,
         isMe: isMe,
+        senderName: senderName,
         type: msgType,
         media: MessageMedia(
           path: fileHash,
@@ -1356,6 +1366,7 @@ class ChatMessage {
       text: content,
       timestamp: dt,
       isMe: isMe,
+      senderName: senderName,
       type: MessageType.text,
       mentionedUids: mentionedUids,
       mentionsMe: mentionedUids.contains(myUid),

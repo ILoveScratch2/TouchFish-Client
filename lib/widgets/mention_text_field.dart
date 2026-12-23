@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/app_localizations.dart';
 import 'account/profile_picture.dart';
 import 'ui/page_backdrop.dart';
 
@@ -6,8 +7,14 @@ class MentionUser {
   final String id;
   final String username;
   final String? avatarUrl;
+  final bool isEveryone;
 
-  const MentionUser({required this.id, required this.username, this.avatarUrl});
+  const MentionUser({
+    required this.id,
+    required this.username,
+    this.avatarUrl,
+    this.isEveryone = false,
+  });
 }
 
 class MentionTextField extends StatefulWidget {
@@ -147,10 +154,15 @@ class _MentionTextFieldState extends State<MentionTextField> {
 
   List<MentionUser> _filterUsers(String query) {
     final lower = query.toLowerCase();
+    final everyoneLabel =
+        (AppLocalizations.of(context)?.mentionEveryoneLabel ?? 'everyone')
+            .toLowerCase();
     final src = query.isEmpty
         ? widget.mentionUsers
         : widget.mentionUsers.where(
-            (u) => u.username.toLowerCase().contains(lower),
+            (u) =>
+                u.username.toLowerCase().contains(lower) ||
+                (u.isEveryone && everyoneLabel.contains(lower)),
           );
     return src.take(8).toList();
   }
@@ -280,6 +292,10 @@ class _MentionUserTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context);
+    final label = user.isEveryone
+        ? (l10n?.mentionEveryoneLabel ?? 'everyone')
+        : user.username;
     return InkWell(
       onTap: onTap,
       child: Padding(
@@ -289,10 +305,7 @@ class _MentionUserTile extends StatelessWidget {
           children: [
             _buildAvatar(colorScheme),
             const SizedBox(width: 10),
-            Text(
-              '@${user.username}',
-              style: Theme.of(context).textTheme.bodyMedium,
-            ),
+            Text('@$label', style: Theme.of(context).textTheme.bodyMedium),
           ],
         ),
       ),
@@ -300,6 +313,17 @@ class _MentionUserTile extends StatelessWidget {
   }
 
   Widget _buildAvatar(ColorScheme colorScheme) {
+    if (user.isEveryone) {
+      return CircleAvatar(
+        radius: 14,
+        backgroundColor: colorScheme.primaryContainer,
+        child: Icon(
+          Icons.groups,
+          size: 16,
+          color: colorScheme.onPrimaryContainer,
+        ),
+      );
+    }
     return ProfilePictureWidget(avatarUrl: user.avatarUrl, radius: 14);
   }
 }

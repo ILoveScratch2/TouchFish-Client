@@ -114,6 +114,9 @@ class AppLocalizationsOch extends AppLocalizations {
   }
 
   @override
+  String get registerErrorUsernameReserved => '此名為系統所留，不可用';
+
+  @override
   String get registerErrorPasswordRequired => '請輸入密碼';
 
   @override
@@ -4223,6 +4226,38 @@ class AppLocalizationsOch extends AppLocalizations {
 
   @override
   String get groupManagement => '羣組管理';
+
+  @override
+  String get mentionEveryoneLabel => '皆';
+
+  @override
+  String get groupRename => '更羣名';
+
+  @override
+  String get groupRenameHint => '書新羣名';
+
+  @override
+  String get groupRenameUpdated => '羣名已更';
+
+  @override
+  String get groupNicknameLabel => '吾之羣昵稱';
+
+  @override
+  String get groupNicknameEditTitle => '改羣昵稱';
+
+  @override
+  String groupNicknameEditOtherTitle(String name) {
+    return '改 $name 之羣昵稱';
+  }
+
+  @override
+  String get groupNicknameHint => '空則用本名';
+
+  @override
+  String get groupNicknameUpdated => '羣昵稱已更';
+
+  @override
+  String get groupNicknameEditAction => '改昵稱';
 
   @override
   String get groupOpen => '打開羣聊';

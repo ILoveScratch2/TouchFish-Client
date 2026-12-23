@@ -43,6 +43,7 @@
       "count": {"type": "int"}
     }
   },
+  "registerErrorUsernameReserved": "该用户名为系统保留，无法使用",
   "registerErrorPasswordRequired": "请输入密码",
   "registerErrorConfirmPasswordRequired": "请再次输入密码",
   "registerErrorPasswordMismatch": "两次输入的密码不一致",
@@ -1660,6 +1661,21 @@
   "groupEnterHintHelp": "成员入群后显示在聊天顶部",
   "groupEnterHintUpdated": "入群提示已更新",
   "groupManagement": "群组管理",
+  "mentionEveryoneLabel": "所有人",
+  "groupRename": "修改群名",
+  "groupRenameHint": "输入新的群名称",
+  "groupRenameUpdated": "群名已更新",
+  "groupNicknameLabel": "我的群昵称",
+  "groupNicknameEditTitle": "修改群昵称",
+  "groupNicknameEditOtherTitle": "修改 {name} 的群昵称",
+  "@groupNicknameEditOtherTitle": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "groupNicknameHint": "留空则使用原用户名",
+  "groupNicknameUpdated": "群昵称已更新",
+  "groupNicknameEditAction": "修改昵称",
   "groupOpen": "打开群聊",
   "groupCreateNameEmpty": "群组名称不能为空",
   "groupCreateNameLength": "群组名称长度需在 {minLen} 到 {maxLen} 个字符之间",
