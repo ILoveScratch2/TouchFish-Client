@@ -5859,6 +5859,21 @@ class TfApiClient {
     }
   }
 
+  /// 管理员查看单个文件的上传者与引用明细
+  Future<Map<String, dynamic>?> adminGetFileDetails(
+    int uid,
+    String password,
+    String hash,
+  ) async {
+    final result = await secretPost(
+      '/file/admin_get_file_details',
+      {'hash': hash},
+      uid: uid,
+      password: password,
+    );
+    return _parseJsonMap(result);
+  }
+
   Future<bool> adminForceDeleteFile(
     int uid,
     String password,

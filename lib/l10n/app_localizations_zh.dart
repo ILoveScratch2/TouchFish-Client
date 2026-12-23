@@ -4124,7 +4124,58 @@ class AppLocalizationsZh extends AppLocalizations {
     int refs,
     int uploads,
   ) {
-    return '所有者：$owner（UID：$uid）· $size · 引用 $refs · 上传者 $uploads';
+    return '所有者：$owner（UID：$uid）· $size · 总引用 $refs · 上传者 $uploads';
+  }
+
+  @override
+  String adminFileUploadersTitle(int count) {
+    return '上传者（$count）';
+  }
+
+  @override
+  String adminFileReferencesTitle(int count) {
+    return '引用（$count）';
+  }
+
+  @override
+  String get adminFileNoUploaders => '暂无上传者记录';
+
+  @override
+  String get adminFileNoReferences => '暂无引用记录';
+
+  @override
+  String get adminFileDetailsLoadFailed => '加载文件详情失败';
+
+  @override
+  String adminFileUserDisplay(String name, String uid) {
+    return '$name（UID：$uid）';
+  }
+
+  @override
+  String adminFileUploaderMeta(String uid, String time) {
+    return 'UID：$uid · $time';
+  }
+
+  @override
+  String adminFileReferenceMeta(String user, String time) {
+    return '$user · $time';
+  }
+
+  @override
+  String get adminFileRefTypeMessage => '消息';
+
+  @override
+  String get adminFileRefTypeForumPost => '论坛帖子';
+
+  @override
+  String get adminFileRefTypeSticker => '表情';
+
+  @override
+  String get adminFileRefTypeUnknown => '其他';
+
+  @override
+  String adminFileReferencesTruncated(int shown, int total) {
+    return '仅显示最近 $shown 条，共 $total 条引用';
   }
 
   @override

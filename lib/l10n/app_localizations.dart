@@ -7897,7 +7897,7 @@ abstract class AppLocalizations {
   /// No description provided for @adminFileTileMeta.
   ///
   /// In en, this message translates to:
-  /// **'Owner: {owner} (UID: {uid}) · {size} · Refs: {refs} · Uploads: {uploads}'**
+  /// **'Owner: {owner} (UID: {uid}) · {size} · Total refs: {refs} · Uploads: {uploads}'**
   String adminFileTileMeta(
     String owner,
     String uid,
@@ -7905,6 +7905,84 @@ abstract class AppLocalizations {
     int refs,
     int uploads,
   );
+
+  /// No description provided for @adminFileUploadersTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Uploaders ({count})'**
+  String adminFileUploadersTitle(int count);
+
+  /// No description provided for @adminFileReferencesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'References ({count})'**
+  String adminFileReferencesTitle(int count);
+
+  /// No description provided for @adminFileNoUploaders.
+  ///
+  /// In en, this message translates to:
+  /// **'No uploader records'**
+  String get adminFileNoUploaders;
+
+  /// No description provided for @adminFileNoReferences.
+  ///
+  /// In en, this message translates to:
+  /// **'No reference records'**
+  String get adminFileNoReferences;
+
+  /// No description provided for @adminFileDetailsLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to load file details'**
+  String get adminFileDetailsLoadFailed;
+
+  /// No description provided for @adminFileUserDisplay.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} (UID: {uid})'**
+  String adminFileUserDisplay(String name, String uid);
+
+  /// No description provided for @adminFileUploaderMeta.
+  ///
+  /// In en, this message translates to:
+  /// **'UID: {uid} · {time}'**
+  String adminFileUploaderMeta(String uid, String time);
+
+  /// No description provided for @adminFileReferenceMeta.
+  ///
+  /// In en, this message translates to:
+  /// **'{user} · {time}'**
+  String adminFileReferenceMeta(String user, String time);
+
+  /// No description provided for @adminFileRefTypeMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Message'**
+  String get adminFileRefTypeMessage;
+
+  /// No description provided for @adminFileRefTypeForumPost.
+  ///
+  /// In en, this message translates to:
+  /// **'Forum post'**
+  String get adminFileRefTypeForumPost;
+
+  /// No description provided for @adminFileRefTypeSticker.
+  ///
+  /// In en, this message translates to:
+  /// **'Sticker'**
+  String get adminFileRefTypeSticker;
+
+  /// No description provided for @adminFileRefTypeUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Other'**
+  String get adminFileRefTypeUnknown;
+
+  /// No description provided for @adminFileReferencesTruncated.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing the latest {shown} of {total} references'**
+  String adminFileReferencesTruncated(int shown, int total);
 
   /// No description provided for @adminFileSummaryStats.
   ///

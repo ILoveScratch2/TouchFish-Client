@@ -4319,7 +4319,58 @@ class AppLocalizationsEn extends AppLocalizations {
     int refs,
     int uploads,
   ) {
-    return 'Owner: $owner (UID: $uid) · $size · Refs: $refs · Uploads: $uploads';
+    return 'Owner: $owner (UID: $uid) · $size · Total refs: $refs · Uploads: $uploads';
+  }
+
+  @override
+  String adminFileUploadersTitle(int count) {
+    return 'Uploaders ($count)';
+  }
+
+  @override
+  String adminFileReferencesTitle(int count) {
+    return 'References ($count)';
+  }
+
+  @override
+  String get adminFileNoUploaders => 'No uploader records';
+
+  @override
+  String get adminFileNoReferences => 'No reference records';
+
+  @override
+  String get adminFileDetailsLoadFailed => 'Failed to load file details';
+
+  @override
+  String adminFileUserDisplay(String name, String uid) {
+    return '$name (UID: $uid)';
+  }
+
+  @override
+  String adminFileUploaderMeta(String uid, String time) {
+    return 'UID: $uid · $time';
+  }
+
+  @override
+  String adminFileReferenceMeta(String user, String time) {
+    return '$user · $time';
+  }
+
+  @override
+  String get adminFileRefTypeMessage => 'Message';
+
+  @override
+  String get adminFileRefTypeForumPost => 'Forum post';
+
+  @override
+  String get adminFileRefTypeSticker => 'Sticker';
+
+  @override
+  String get adminFileRefTypeUnknown => 'Other';
+
+  @override
+  String adminFileReferencesTruncated(int shown, int total) {
+    return 'Showing the latest $shown of $total references';
   }
 
   @override

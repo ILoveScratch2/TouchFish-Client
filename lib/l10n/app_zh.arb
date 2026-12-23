@@ -1593,7 +1593,7 @@
   "adminFileSummaryTotal": "总计",
   "adminFileLoadFailed": "加载文件失败",
   "adminFileUnknown": "未知",
-  "adminFileTileMeta": "所有者：{owner}（UID：{uid}）· {size} · 引用 {refs} · 上传者 {uploads}",
+  "adminFileTileMeta": "所有者：{owner}（UID：{uid}）· {size} · 总引用 {refs} · 上传者 {uploads}",
   "@adminFileTileMeta": {
     "placeholders": {
       "owner": {"type": "String"},
@@ -1601,6 +1601,53 @@
       "size": {"type": "String"},
       "refs": {"type": "int"},
       "uploads": {"type": "int"}
+    }
+  },
+  "adminFileUploadersTitle": "上传者（{count}）",
+  "@adminFileUploadersTitle": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "adminFileReferencesTitle": "引用（{count}）",
+  "@adminFileReferencesTitle": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "adminFileNoUploaders": "暂无上传者记录",
+  "adminFileNoReferences": "暂无引用记录",
+  "adminFileDetailsLoadFailed": "加载文件详情失败",
+  "adminFileUserDisplay": "{name}（UID：{uid}）",
+  "@adminFileUserDisplay": {
+    "placeholders": {
+      "name": {"type": "String"},
+      "uid": {"type": "String"}
+    }
+  },
+  "adminFileUploaderMeta": "UID：{uid} · {time}",
+  "@adminFileUploaderMeta": {
+    "placeholders": {
+      "uid": {"type": "String"},
+      "time": {"type": "String"}
+    }
+  },
+  "adminFileReferenceMeta": "{user} · {time}",
+  "@adminFileReferenceMeta": {
+    "placeholders": {
+      "user": {"type": "String"},
+      "time": {"type": "String"}
+    }
+  },
+  "adminFileRefTypeMessage": "消息",
+  "adminFileRefTypeForumPost": "论坛帖子",
+  "adminFileRefTypeSticker": "表情",
+  "adminFileRefTypeUnknown": "其他",
+  "adminFileReferencesTruncated": "仅显示最近 {shown} 条，共 {total} 条引用",
+  "@adminFileReferencesTruncated": {
+    "placeholders": {
+      "shown": {"type": "int"},
+      "total": {"type": "int"}
     }
   },
   "adminFileSummaryStats": "文件：{files} · 用户：{users} · 总计：{total}",

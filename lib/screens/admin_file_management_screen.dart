@@ -282,19 +282,280 @@ class _AdminFileManagementScreenState extends State<AdminFileManagementScreen> {
   }
 
   Future<void> _showFileActions(Map<String, dynamic> file) {
-    final attachment = FileAttachment.fromMap(file);
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      builder: (context) => SheetScaffold(
-        titleText: attachment.fileName,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: FileAttachmentView(
+      builder: (context) => _FileDetailsSheet(file: file),
+    );
+  }
+}
+
+class _FileDetailsSheet extends StatefulWidget {
+  const _FileDetailsSheet({required this.file});
+
+  final Map<String, dynamic> file;
+
+  @override
+  State<_FileDetailsSheet> createState() => _FileDetailsSheetState();
+}
+
+class _FileDetailsSheetState extends State<_FileDetailsSheet> {
+  bool _isLoading = true;
+  bool _failed = false;
+  Map<String, dynamic>? _details;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadDetails();
+  }
+
+  Future<void> _loadDetails() async {
+    final uid = AuthState.instance.uid;
+    final password = AuthState.instance.password;
+    final hash = widget.file['hash'] as String? ?? '';
+    if (uid == null || password == null || hash.isEmpty) {
+      setState(() {
+        _isLoading = false;
+        _failed = true;
+      });
+      return;
+    }
+    setState(() {
+      _isLoading = true;
+      _failed = false;
+    });
+    final details = await TfApiClient.instance.adminGetFileDetails(
+      uid,
+      password,
+      hash,
+    );
+    if (!mounted) return;
+    setState(() {
+      _isLoading = false;
+      _details = details;
+      _failed = details == null;
+    });
+  }
+
+  List<Map<String, dynamic>> _detailList(String key) {
+    final raw = _details?[key];
+    if (raw is! List) return const [];
+    return raw
+        .whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList();
+  }
+
+  String _referenceTypeLabel(AppLocalizations l10n, String type) {
+    switch (type) {
+      case 'message':
+        return l10n.adminFileRefTypeMessage;
+      case 'forum_post':
+        return l10n.adminFileRefTypeForumPost;
+      case 'sticker':
+        return l10n.adminFileRefTypeSticker;
+      default:
+        return l10n.adminFileRefTypeUnknown;
+    }
+  }
+
+  IconData _referenceIcon(String type) {
+    switch (type) {
+      case 'message':
+        return Icons.chat_bubble_outline;
+      case 'forum_post':
+        return Icons.forum_outlined;
+      case 'sticker':
+        return Icons.emoji_emotions_outlined;
+      default:
+        return Icons.link_outlined;
+    }
+  }
+
+  String _userDisplay(
+    AppLocalizations l10n,
+    Object? uid,
+    String? username,
+  ) {
+    final name = (username ?? '').trim();
+    if (name.isEmpty) {
+      return uid == null ? l10n.adminFileUnknown : 'UID $uid';
+    }
+    return l10n.adminFileUserDisplay(name, '${uid ?? ''}');
+  }
+
+  Widget _sectionHeader(
+    AppLocalizations l10n,
+    ColorScheme colorScheme,
+    IconData icon,
+    String title,
+  ) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 16, bottom: 4),
+      child: Row(
+        children: [
+          Icon(icon, size: 20, color: colorScheme.primary),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              title,
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildUploaders(
+    AppLocalizations l10n,
+    ColorScheme colorScheme,
+    List<Map<String, dynamic>> uploaders,
+    int totalCount,
+  ) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _sectionHeader(
+          l10n,
+          colorScheme,
+          Icons.group_outlined,
+          l10n.adminFileUploadersTitle(totalCount),
+        ),
+        if (uploaders.isEmpty)
+          Text(
+            l10n.adminFileNoUploaders,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: colorScheme.onSurfaceVariant,
+            ),
+          )
+        else
+          ...uploaders.map((uploader) {
+            final uid = uploader['uid'];
+            final username = uploader['username'] as String? ?? '';
+            final createdAt = uploader['created_at'] as num?;
+            return ListTile(
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              leading: const Icon(Icons.person_outline),
+              title: Text(
+                username.trim().isEmpty ? 'UID $uid' : username,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              subtitle: Text(l10n.adminFileUploaderMeta('$uid', formatTimestamp(createdAt))),
+            );
+          }),
+      ],
+    );
+  }
+
+  Widget _buildReferences(
+    AppLocalizations l10n,
+    ColorScheme colorScheme,
+    List<Map<String, dynamic>> references,
+    int totalCount,
+  ) {
+    final truncated = _details?['references_truncated'] == true;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _sectionHeader(
+          l10n,
+          colorScheme,
+          Icons.link_outlined,
+          l10n.adminFileReferencesTitle(totalCount),
+        ),
+        if (references.isEmpty)
+          Text(
+            l10n.adminFileNoReferences,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: colorScheme.onSurfaceVariant,
+            ),
+          )
+        else
+          ...references.map((reference) {
+            final sourceType = reference['source_type'] as String? ?? '';
+            final sourceId = reference['source_id']?.toString() ?? '';
+            final referrerUid = reference['referrer_uid'];
+            final referrerName = reference['referrer_username'] as String? ?? '';
+            final time = reference['last_referenced_at'] as num? ??
+                reference['created_at'] as num?;
+            return ListTile(
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              leading: Icon(_referenceIcon(sourceType)),
+              title: Text(
+                '${_referenceTypeLabel(l10n, sourceType)} · #$sourceId',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              subtitle: Text(
+                l10n.adminFileReferenceMeta(
+                  _userDisplay(l10n, referrerUid, referrerName),
+                  formatTimestamp(time),
+                ),
+              ),
+            );
+          }),
+        if (truncated)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              l10n.adminFileReferencesTruncated(references.length, totalCount),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final colorScheme = Theme.of(context).colorScheme;
+    final attachment = FileAttachment.fromMap(widget.file);
+    final uploaders = _detailList('uploaders');
+    final references = _detailList('references');
+    final uploaderTotal = (_details?['upload_user_count'] as num?)?.toInt() ??
+        uploaders.length;
+    final referenceTotal = (_details?['content_ref_count'] as num?)?.toInt() ??
+        references.length;
+
+    return SheetScaffold(
+      titleText: attachment.fileName,
+      child: ListView(
+        shrinkWrap: true,
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+        children: [
+          FileAttachmentView(
             attachment: attachment,
             allowAutomaticPreview: false,
           ),
-        ),
+          const SizedBox(height: 8),
+          if (_isLoading)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 16),
+              child: LinearProgressIndicator(),
+            ),
+          if (_failed && !_isLoading)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              child: Text(
+                l10n.adminFileDetailsLoadFailed,
+                style: TextStyle(color: colorScheme.error),
+              ),
+            ),
+          if (_details != null && !_isLoading) ...[
+            _buildUploaders(l10n, colorScheme, uploaders, uploaderTotal),
+            _buildReferences(l10n, colorScheme, references, referenceTotal),
+          ],
+        ],
       ),
     );
   }

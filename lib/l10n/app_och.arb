@@ -1612,7 +1612,7 @@
   "adminFileSummaryTotal": "總計",
   "adminFileLoadFailed": "載文件未成",
   "adminFileUnknown": "未知",
-  "adminFileTileMeta": "所有者：{owner}（編號 {uid}）· {size} · 引 {refs} · 傳 {uploads}",
+  "adminFileTileMeta": "所有者：{owner}（編號 {uid}）· {size} · 總引 {refs} · 傳 {uploads}",
   "@adminFileTileMeta": {
     "placeholders": {
       "owner": {"type": "String"},
@@ -1620,6 +1620,53 @@
       "size": {"type": "String"},
       "refs": {"type": "int"},
       "uploads": {"type": "int"}
+    }
+  },
+  "adminFileUploadersTitle": "上傳者（{count}）",
+  "@adminFileUploadersTitle": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "adminFileReferencesTitle": "引用（{count}）",
+  "@adminFileReferencesTitle": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "adminFileNoUploaders": "暫無上傳者記錄",
+  "adminFileNoReferences": "暫無引用記錄",
+  "adminFileDetailsLoadFailed": "加載文件詳情未成",
+  "adminFileUserDisplay": "{name}（編號 {uid}）",
+  "@adminFileUserDisplay": {
+    "placeholders": {
+      "name": {"type": "String"},
+      "uid": {"type": "String"}
+    }
+  },
+  "adminFileUploaderMeta": "編號 {uid} · {time}",
+  "@adminFileUploaderMeta": {
+    "placeholders": {
+      "uid": {"type": "String"},
+      "time": {"type": "String"}
+    }
+  },
+  "adminFileReferenceMeta": "{user} · {time}",
+  "@adminFileReferenceMeta": {
+    "placeholders": {
+      "user": {"type": "String"},
+      "time": {"type": "String"}
+    }
+  },
+  "adminFileRefTypeMessage": "訊息",
+  "adminFileRefTypeForumPost": "論壇帖子",
+  "adminFileRefTypeSticker": "表情",
+  "adminFileRefTypeUnknown": "其他",
+  "adminFileReferencesTruncated": "僅顯示最近 {shown} 條，共 {total} 條引用",
+  "@adminFileReferencesTruncated": {
+    "placeholders": {
+      "shown": {"type": "int"},
+      "total": {"type": "int"}
     }
   },
   "adminFileSummaryStats": "文件：{files} · 用戶：{users} · 總計：{total}",

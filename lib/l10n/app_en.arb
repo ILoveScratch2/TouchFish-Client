@@ -1688,7 +1688,7 @@
   "adminFileSummaryTotal": "Total",
   "adminFileLoadFailed": "Failed to load files",
   "adminFileUnknown": "Unknown",
-  "adminFileTileMeta": "Owner: {owner} (UID: {uid}) · {size} · Refs: {refs} · Uploads: {uploads}",
+  "adminFileTileMeta": "Owner: {owner} (UID: {uid}) · {size} · Total refs: {refs} · Uploads: {uploads}",
   "@adminFileTileMeta": {
     "placeholders": {
       "owner": {"type": "String"},
@@ -1696,6 +1696,53 @@
       "size": {"type": "String"},
       "refs": {"type": "int"},
       "uploads": {"type": "int"}
+    }
+  },
+  "adminFileUploadersTitle": "Uploaders ({count})",
+  "@adminFileUploadersTitle": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "adminFileReferencesTitle": "References ({count})",
+  "@adminFileReferencesTitle": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "adminFileNoUploaders": "No uploader records",
+  "adminFileNoReferences": "No reference records",
+  "adminFileDetailsLoadFailed": "Failed to load file details",
+  "adminFileUserDisplay": "{name} (UID: {uid})",
+  "@adminFileUserDisplay": {
+    "placeholders": {
+      "name": {"type": "String"},
+      "uid": {"type": "String"}
+    }
+  },
+  "adminFileUploaderMeta": "UID: {uid} · {time}",
+  "@adminFileUploaderMeta": {
+    "placeholders": {
+      "uid": {"type": "String"},
+      "time": {"type": "String"}
+    }
+  },
+  "adminFileReferenceMeta": "{user} · {time}",
+  "@adminFileReferenceMeta": {
+    "placeholders": {
+      "user": {"type": "String"},
+      "time": {"type": "String"}
+    }
+  },
+  "adminFileRefTypeMessage": "Message",
+  "adminFileRefTypeForumPost": "Forum post",
+  "adminFileRefTypeSticker": "Sticker",
+  "adminFileRefTypeUnknown": "Other",
+  "adminFileReferencesTruncated": "Showing the latest {shown} of {total} references",
+  "@adminFileReferencesTruncated": {
+    "placeholders": {
+      "shown": {"type": "int"},
+      "total": {"type": "int"}
     }
   },
   "adminFileSummaryStats": "Files: {files} · Users: {users} · Total: {total}",

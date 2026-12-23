@@ -4116,7 +4116,58 @@ class AppLocalizationsOch extends AppLocalizations {
     int refs,
     int uploads,
   ) {
-    return '所有者：$owner（編號 $uid）· $size · 引 $refs · 傳 $uploads';
+    return '所有者：$owner（編號 $uid）· $size · 總引 $refs · 傳 $uploads';
+  }
+
+  @override
+  String adminFileUploadersTitle(int count) {
+    return '上傳者（$count）';
+  }
+
+  @override
+  String adminFileReferencesTitle(int count) {
+    return '引用（$count）';
+  }
+
+  @override
+  String get adminFileNoUploaders => '暫無上傳者記錄';
+
+  @override
+  String get adminFileNoReferences => '暫無引用記錄';
+
+  @override
+  String get adminFileDetailsLoadFailed => '加載文件詳情未成';
+
+  @override
+  String adminFileUserDisplay(String name, String uid) {
+    return '$name（編號 $uid）';
+  }
+
+  @override
+  String adminFileUploaderMeta(String uid, String time) {
+    return '編號 $uid · $time';
+  }
+
+  @override
+  String adminFileReferenceMeta(String user, String time) {
+    return '$user · $time';
+  }
+
+  @override
+  String get adminFileRefTypeMessage => '訊息';
+
+  @override
+  String get adminFileRefTypeForumPost => '論壇帖子';
+
+  @override
+  String get adminFileRefTypeSticker => '表情';
+
+  @override
+  String get adminFileRefTypeUnknown => '其他';
+
+  @override
+  String adminFileReferencesTruncated(int shown, int total) {
+    return '僅顯示最近 $shown 條，共 $total 條引用';
   }
 
   @override
