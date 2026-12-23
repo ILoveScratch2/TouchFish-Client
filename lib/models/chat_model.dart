@@ -9,6 +9,9 @@ class ChatRoom {
   final DateTime? lastMessageTime;
   final int? lastMessageMid;
 
+  /// 最后一条消息已被撤回
+  final bool lastMessageRecalled;
+
   final MessageType? lastMessageType;
   final String? lastMessageFileName;
 
@@ -25,6 +28,7 @@ class ChatRoom {
     this.lastMessage,
     this.lastMessageTime,
     this.lastMessageMid,
+    this.lastMessageRecalled = false,
     this.lastMessageType,
     this.lastMessageFileName,
     this.serverLastSeq,
@@ -40,6 +44,7 @@ class ChatRoom {
     String? lastMessage,
     DateTime? lastMessageTime,
     int? lastMessageMid,
+    bool? lastMessageRecalled,
     MessageType? lastMessageType,
     String? lastMessageFileName,
     int? serverLastSeq,
@@ -54,6 +59,7 @@ class ChatRoom {
       lastMessage: lastMessage ?? this.lastMessage,
       lastMessageTime: lastMessageTime ?? this.lastMessageTime,
       lastMessageMid: lastMessageMid ?? this.lastMessageMid,
+      lastMessageRecalled: lastMessageRecalled ?? this.lastMessageRecalled,
       lastMessageType: lastMessageType ?? this.lastMessageType,
       lastMessageFileName: lastMessageFileName ?? this.lastMessageFileName,
       serverLastSeq: serverLastSeq ?? this.serverLastSeq,

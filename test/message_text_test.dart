@@ -112,7 +112,7 @@ void main() {
       expect(messagePlainText(forward, zh), contains('摸鱼群'));
     });
 
-    test('recalled messages return an empty string', () {
+    test('recalled messages show the recalled placeholder', () {
       final recalled = ChatMessage(
         id: '5',
         text: '',
@@ -120,17 +120,24 @@ void main() {
         isMe: false,
         isDeleted: true,
       );
-      expect(messagePlainText(recalled, zh), '');
+      expect(messagePlainText(recalled, zh), '消息已撤回');
+      expect(messagePlainText(recalled, en), 'Message recalled');
     });
   });
 
   group('roomPreviewText', () {
-    ChatRoom room({MessageType? type, String? fileName, String? lastMessage}) {
+    ChatRoom room({
+      MessageType? type,
+      String? fileName,
+      String? lastMessage,
+      bool lastMessageRecalled = false,
+    }) {
       return ChatRoom(
         id: 'U2',
         name: 'peer',
         type: ChatType.direct,
         lastMessage: lastMessage,
+        lastMessageRecalled: lastMessageRecalled,
         lastMessageType: type,
         lastMessageFileName: fileName,
       );
@@ -154,6 +161,17 @@ void main() {
 
     test('plain text is returned as is', () {
       expect(roomPreviewText(room(lastMessage: '在吗'), zh), '在吗');
+    });
+
+    test('recalled last message shows the recalled placeholder', () {
+      expect(
+        roomPreviewText(room(lastMessage: '', lastMessageRecalled: true), zh),
+        '消息已撤回',
+      );
+      expect(
+        roomPreviewText(room(lastMessage: '', lastMessageRecalled: true), en),
+        'Message recalled',
+      );
     });
   });
 

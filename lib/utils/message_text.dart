@@ -51,7 +51,7 @@ String mediaPreviewText(
 
 /// 一条消息面向用户的完整文本
 String messagePlainText(ChatMessage message, AppLocalizations l10n) {
-  if (message.isDeleted) return '';
+  if (message.isDeleted) return l10n.messageRecalled;
   final forward = message.forwardedMessage;
   if (forward != null) {
     if (forward.contentType == 'redirect') return l10n.forwardCompositeMessage;
@@ -79,6 +79,7 @@ String messagePlainText(ChatMessage message, AppLocalizations l10n) {
 
 /// 会话列表最后一条消息的预览文本
 String roomPreviewText(ChatRoom room, AppLocalizations l10n) {
+  if (room.lastMessageRecalled) return l10n.messageRecalled;
   return _plainText(
     l10n: l10n,
     type: room.lastMessageType,

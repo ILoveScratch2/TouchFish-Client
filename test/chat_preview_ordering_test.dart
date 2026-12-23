@@ -103,4 +103,49 @@ void main() {
     expect(room.lastMessageMid, 4);
     expect(room.lastMessageTime, message(4).timestamp);
   });
+
+  test('recalling the latest message flags the preview as recalled', () {
+    final chatData = ChatDataService.instance;
+    chatData.deliverIncomingMessage('U5', message(60));
+    chatData.markMessageRecalled(60, roomId: 'U5');
+
+    final room = chatData.rooms.firstWhere((room) => room.id == 'U5');
+    expect(room.lastMessage, isEmpty);
+    expect(room.lastMessageRecalled, isTrue);
+
+    // 新消息到达后预览恢复正常
+    chatData.deliverIncomingMessage('U5', message(61));
+    final after = chatData.rooms.firstWhere((room) => room.id == 'U5');
+    expect(after.lastMessageRecalled, isFalse);
+    expect(after.lastMessage, 'm61');
+  });
+
+  test('recalling an older message leaves the preview untouched', () {
+    final chatData = ChatDataService.instance;
+    chatData.deliverIncomingMessage('U6', message(70));
+    chatData.deliverIncomingMessage('U6', message(71));
+    chatData.markMessageRecalled(70, roomId: 'U6');
+
+    final room = chatData.rooms.firstWhere((room) => room.id == 'U6');
+    expect(room.lastMessageRecalled, isFalse);
+    expect(room.lastMessage, 'm71');
+  });
+
+  test('history merge with a recalled tail flags the preview as recalled',
+      () async {
+    final chatData = ChatDataService.instance;
+    chatData.deliverIncomingMessage('U7', message(80));
+    final recalled = message(81).copyWith(isDeleted: true, text: '');
+
+    await chatData.refreshFirstPage(
+      'U7',
+      loadServer: () async => [message(80), recalled],
+      loadLocal: () async => const [],
+      sameAccount: () => true,
+    );
+
+    final room = chatData.rooms.firstWhere((room) => room.id == 'U7');
+    expect(room.lastMessage, isEmpty);
+    expect(room.lastMessageRecalled, isTrue);
+  });
 }

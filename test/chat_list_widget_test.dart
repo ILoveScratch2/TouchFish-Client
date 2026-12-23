@@ -132,6 +132,41 @@ void main() {
     expect(find.text('23:59'), findsNothing);
   });
 
+  testWidgets('a recalled last message shows the recalled placeholder', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('zh'),
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: ChatListWidget(
+            chatRooms: [
+              ChatRoom(
+                id: 'room-recalled',
+                name: 'Room',
+                type: ChatType.direct,
+                lastMessage: '',
+                lastMessageRecalled: true,
+                lastMessageTime: DateTime.now(),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('消息已撤回'), findsOneWidget);
+  });
+
   testWidgets('an empty chat list is still pullable to refresh', (tester) async {
     var refreshed = false;
     await tester.pumpWidget(

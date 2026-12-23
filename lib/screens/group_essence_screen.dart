@@ -349,13 +349,6 @@ class _EssenceMessageTile extends StatelessWidget {
                       color: colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
                     ),
                   )
-                else if (msg?.isDeleted == true)
-                  Text(
-                    l10n.messageRecalled,
-                    style: textTheme.bodySmall?.copyWith(
-                      color: colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
-                    ),
-                  )
                 else
                   Text(
                     '$mid',

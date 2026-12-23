@@ -1111,15 +1111,32 @@ class ChatDataService extends ChangeNotifier {
     if (roomIndex < 0) return false;
     final cached = _messageCache[roomId];
     if (cached == null || cached.isEmpty) return false;
-    final tail = cached.last;
-    // 撤回墓碑 / 事件行不参与预览
-    if (tail.isDeleted || tail.contentType == 'event') return false;
+    // 事件行不参与预览
+    ChatMessage? tail;
+    for (var i = cached.length - 1; i >= 0; i--) {
+      if (cached[i].contentType != 'event') {
+        tail = cached[i];
+        break;
+      }
+    }
+    if (tail == null) return false;
     final room = _rooms[roomIndex];
     if (!_shouldAdvanceRoomPreview(room, tail)) return false;
+    if (tail.isDeleted) {
+      _rooms[roomIndex] = room.copyWith(
+        lastMessage: '',
+        lastMessageTime: tail.timestamp,
+        lastMessageMid: tail.mid,
+        lastMessageRecalled: true,
+        lastMessageType: MessageType.text,
+      );
+      return true;
+    }
     _rooms[roomIndex] = room.copyWith(
       lastMessage: tail.text,
       lastMessageTime: tail.timestamp,
       lastMessageMid: tail.mid,
+      lastMessageRecalled: false,
       lastMessageType: _roomPreviewTypeOf(tail),
       lastMessageFileName: tail.media?.fileName,
     );
@@ -1311,6 +1328,7 @@ class ChatDataService extends ChangeNotifier {
             lastMessage: item.lastDeleted
                 ? ''
                 : item.visibleLastContent ?? existingRoom?.lastMessage,
+            lastMessageRecalled: item.lastDeleted,
             lastMessageType: item.lastDeleted
                 ? MessageType.text
                 : item.lastMessageType,
@@ -1335,6 +1353,7 @@ class ChatDataService extends ChangeNotifier {
             lastMessage: existingRoom.lastMessage,
             lastMessageTime: existingRoom.lastMessageTime,
             lastMessageMid: existingRoom.lastMessageMid,
+            lastMessageRecalled: existingRoom.lastMessageRecalled,
             lastMessageType: existingRoom.lastMessageType,
             lastMessageFileName: existingRoom.lastMessageFileName,
           );
@@ -2008,6 +2027,7 @@ class ChatDataService extends ChangeNotifier {
           lastMessage: msg.text,
           lastMessageTime: msg.timestamp,
           lastMessageMid: msg.mid,
+          lastMessageRecalled: false,
           lastMessageType: _roomPreviewTypeOf(msg),
           lastMessageFileName: msg.media?.fileName,
         );
@@ -2093,6 +2113,7 @@ class ChatDataService extends ChangeNotifier {
           lastMessage: msg.text,
           lastMessageTime: msg.timestamp,
           lastMessageMid: msg.mid,
+          lastMessageRecalled: false,
           lastMessageType: _roomPreviewTypeOf(msg),
           lastMessageFileName: msg.media?.fileName,
         );
@@ -2159,6 +2180,7 @@ class ChatDataService extends ChangeNotifier {
         lastMessage: msg.text,
         lastMessageTime: msg.timestamp,
         lastMessageMid: msg.mid,
+        lastMessageRecalled: false,
         lastMessageType: _roomPreviewTypeOf(msg),
         lastMessageFileName: msg.media?.fileName,
         unreadCount: unreadCount,
@@ -2397,6 +2419,7 @@ class ChatDataService extends ChangeNotifier {
             : lastMessages.last;
         _rooms[roomIndex] = _rooms[roomIndex].copyWith(
           lastMessage: last?.text ?? '',
+          lastMessageRecalled: last?.isDeleted ?? false,
           lastMessageType: last == null ? null : _roomPreviewTypeOf(last),
           lastMessageFileName: last?.media?.fileName,
         );
@@ -2436,6 +2459,7 @@ class ChatDataService extends ChangeNotifier {
       _rooms[idx] = _rooms[idx].copyWith(
         lastMessage: msg.text,
         lastMessageTime: msg.timestamp,
+        lastMessageRecalled: false,
         lastMessageType: _roomPreviewTypeOf(msg),
         lastMessageFileName: msg.media?.fileName,
       );
@@ -2587,7 +2611,10 @@ class ChatDataService extends ChangeNotifier {
       final roomIndex = _rooms.indexWhere((room) => room.id == id);
       if (roomIndex >= 0 &&
           (latestIsRecalled || _rooms[roomIndex].lastMessageMid == mid)) {
-        _rooms[roomIndex] = _rooms[roomIndex].copyWith(lastMessage: '');
+        _rooms[roomIndex] = _rooms[roomIndex].copyWith(
+          lastMessage: '',
+          lastMessageRecalled: true,
+        );
         changed = true;
       }
       if (identical(updated, messages)) continue;
@@ -2602,7 +2629,10 @@ class ChatDataService extends ChangeNotifier {
     if (roomId != null) {
       final roomIndex = _rooms.indexWhere((room) => room.id == roomId);
       if (roomIndex >= 0 && _rooms[roomIndex].lastMessageMid == mid) {
-        _rooms[roomIndex] = _rooms[roomIndex].copyWith(lastMessage: '');
+        _rooms[roomIndex] = _rooms[roomIndex].copyWith(
+          lastMessage: '',
+          lastMessageRecalled: true,
+        );
         changed = true;
       }
     }

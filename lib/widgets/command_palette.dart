@@ -147,7 +147,7 @@ List<CommandPaletteItem> buildDefaultCommands(BuildContext context) {
             ? Icons.group_outlined
             : Icons.person_outline,
         title: room.name,
-        subtitle: room.lastMessage == null
+        subtitle: room.lastMessage == null && !room.lastMessageRecalled
             ? null
             : roomPreviewText(room, l10n),
         onSelect: () => context.go('${AppRoutes.chat}/${room.id}'),

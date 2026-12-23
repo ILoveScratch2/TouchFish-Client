@@ -190,7 +190,7 @@ class _ChatRoomTileState extends ConsumerState<_ChatRoomTile> {
     final timeText = room.lastMessageTime != null
         ? _formatRoomTime(room.lastMessageTime!, context)
         : null;
-    final preview = room.lastMessage == null
+    final preview = room.lastMessage == null && !room.lastMessageRecalled
         ? ''
         : roomPreviewText(room, l10n).trim();
     // 发送状态优先于最后一条消息
