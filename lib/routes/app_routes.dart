@@ -348,6 +348,7 @@ class AppRoutes {
   @visibleForTesting
   static List<RouteBase> forumSectionRoutes() => [
     ShellRoute(
+      navigatorKey: forumShellNavigatorKey,
       builder: (context, state, child) {
         return ForumSectionShell(location: state.uri.path, child: child);
       },
@@ -654,10 +655,12 @@ class AppRoutes {
                 return MainScreen(
                   child: navigationShell,
                   onBranchSelected: (branchIndex) {
+                    // 收起二级页面/二级界面
+                    dismissSectionOverlays();
                     navigationShell.goBranch(
                       branchIndex,
-                      initialLocation:
-                          branchIndex == navigationShell.currentIndex,
+                      // 始终回到分支首屏，避免返回时仍停留在上次的子页面
+                      initialLocation: true,
                     );
                   },
                 );
@@ -667,6 +670,7 @@ class AppRoutes {
                 // 聊天常驻
                 // 跨切换保持不重建
                 StatefulShellBranch(
+                  navigatorKey: chatBranchNavigatorKey,
                   routes: [
                     ShellRoute(
                       navigatorKey: chatShellNavigatorKey,
@@ -797,7 +801,10 @@ class AppRoutes {
                   ],
                 ),
                 // 论坛
-                StatefulShellBranch(routes: forumSectionRoutes()),
+                StatefulShellBranch(
+                  navigatorKey: forumBranchNavigatorKey,
+                  routes: forumSectionRoutes(),
+                ),
                 // 账户
                 StatefulShellBranch(
                   routes: [
