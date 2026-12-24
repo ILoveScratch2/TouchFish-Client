@@ -62,8 +62,6 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
   List<ForumMember> _members = const [];
   final Map<String, UserProfile?> _profileCache = {};
   final ScrollController _scrollController = ScrollController();
-  final PageController _pinnedPageController = PageController();
-  int _pinnedPage = 0;
   bool _showBackToBottom = false;
   Timer? _refreshDebounce;
   static const int _postPageSize = 30;
@@ -236,7 +234,6 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
     ForumDataBus.instance.change.removeListener(_onForumDataChanged);
     _refreshDebounce?.cancel();
     _scrollController.dispose();
-    _pinnedPageController.dispose();
     super.dispose();
   }
 
@@ -862,12 +859,6 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
 
   Widget _buildPinnedPostsCard(BuildContext context, AppLocalizations l10n) {
     if (_pinnedPosts.isEmpty) return const SizedBox.shrink();
-    final colorScheme = Theme.of(context).colorScheme;
-    final activePage = _pinnedPage.clamp(0, _pinnedPosts.length - 1);
-    final carouselHeight = (MediaQuery.sizeOf(context).height * 0.42).clamp(
-      300.0,
-      420.0,
-    );
 
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -884,52 +875,20 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
             borderRadius: BorderRadius.all(Radius.circular(8)),
           ),
           children: [
-            SizedBox(
-              height: carouselHeight,
-              child: PageView.builder(
-                controller: _pinnedPageController,
-                itemCount: _pinnedPosts.length,
-                onPageChanged: (value) => setState(() => _pinnedPage = value),
-                itemBuilder: (context, index) {
-                  final post = _pinnedPosts[index];
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    child: SingleChildScrollView(
-                      child: ForumPostCard(
-                        post: post,
-                        onTap: () => _openPostDetail(context, post),
-                        profileCache: _profileCache,
-                        enableMarkdown: _enableMarkdown,
-                        selected: post.id == widget.openPostId,
-                        canDelete: _canManagePost(post),
-                        onDelete: () => _confirmDeletePost(post),
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-            if (_pinnedPosts.length > 1)
+            for (final post in _pinnedPosts)
               Padding(
-                padding: const EdgeInsets.only(bottom: TFSpace.sm),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    for (var i = 0; i < _pinnedPosts.length; i++)
-                      AnimatedContainer(
-                        duration: TFMotion.fast,
-                        curve: TFMotion.standard,
-                        margin: const EdgeInsets.symmetric(horizontal: 3),
-                        width: i == activePage ? 16 : 6,
-                        height: 6,
-                        decoration: BoxDecoration(
-                          color: i == activePage
-                              ? colorScheme.primary
-                              : colorScheme.outlineVariant,
-                          borderRadius: TFRadius.pillRadius,
-                        ),
-                      ),
-                  ],
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 4,
+                ),
+                child: ForumPostCard(
+                  post: post,
+                  onTap: () => _openPostDetail(context, post),
+                  profileCache: _profileCache,
+                  enableMarkdown: _enableMarkdown,
+                  selected: post.id == widget.openPostId,
+                  canDelete: _canManagePost(post),
+                  onDelete: () => _confirmDeletePost(post),
                 ),
               ),
           ],
