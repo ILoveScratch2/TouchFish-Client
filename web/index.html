@@ -96,6 +96,53 @@
     />
   </picture>
 
+  <!-- 阻止浏览器原生菜单，不然 zrt 又会说我没处理 -->
+  <script>
+    (function () {
+      function preventContextMenu(event) {
+        event.preventDefault();
+      }
+
+      window.addEventListener("contextmenu", preventContextMenu, true);
+
+      var attachedShadowRoots = new WeakSet();
+
+      function attachToHost(host) {
+        var shadowRoot = host && host.shadowRoot;
+        if (!shadowRoot || attachedShadowRoots.has(shadowRoot)) return;
+        attachedShadowRoots.add(shadowRoot);
+        shadowRoot.addEventListener("contextmenu", preventContextMenu, true);
+      }
+
+      function scanForFlutterHosts(root) {
+        attachToHost(root);
+        if (root && root.querySelectorAll) {
+          root.querySelectorAll("flt-glass-pane").forEach(attachToHost);
+        }
+      }
+
+      scanForFlutterHosts(document.documentElement);
+
+      new MutationObserver(function (mutations) {
+        for (var i = 0; i < mutations.length; i++) {
+          var addedNodes = mutations[i].addedNodes;
+          for (var j = 0; j < addedNodes.length; j++) {
+            var node = addedNodes[j];
+            if (node.nodeType !== 1) continue;
+            if (node.tagName === "FLT-GLASS-PANE") {
+              attachToHost(node);
+            } else if (node.tagName === "FLUTTER-VIEW") {
+              scanForFlutterHosts(node);
+            }
+          }
+        }
+      }).observe(document.documentElement, {
+        childList: true,
+        subtree: true,
+      });
+    })();
+  </script>
+
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>
