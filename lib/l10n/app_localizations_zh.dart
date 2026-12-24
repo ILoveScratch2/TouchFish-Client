@@ -3863,8 +3863,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get adminAccountNoSearchResults => '没有匹配的用户';
 
   @override
-  String adminAccountPageIndicator(int page, int totalPages, int total) {
-    return '第 $page / $totalPages 页（共 $total 位用户）';
+  String adminAccountOffsetIndicator(int start, int end, int total) {
+    return '第 $start–$end 位（共 $total 位用户）';
   }
 
   @override

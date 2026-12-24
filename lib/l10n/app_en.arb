@@ -1517,11 +1517,11 @@
   "adminAccountLoadFailed": "Failed to load users",
   "adminAccountEmpty": "No users found",
   "adminAccountNoSearchResults": "No users match your search",
-  "adminAccountPageIndicator": "Page {page} of {totalPages} ({total} users)",
-  "@adminAccountPageIndicator": {
+  "adminAccountOffsetIndicator": "{start}–{end} of {total} users",
+  "@adminAccountOffsetIndicator": {
     "placeholders": {
-      "page": {"type": "int"},
-      "totalPages": {"type": "int"},
+      "start": {"type": "int"},
+      "end": {"type": "int"},
       "total": {"type": "int"}
     }
   },

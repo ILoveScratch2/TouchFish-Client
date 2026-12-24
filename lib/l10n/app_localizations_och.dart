@@ -3855,8 +3855,8 @@ class AppLocalizationsOch extends AppLocalizations {
   String get adminAccountNoSearchResults => '無相符之用戶';
 
   @override
-  String adminAccountPageIndicator(int page, int totalPages, int total) {
-    return '第 $page / $totalPages 頁（共 $total 用戶）';
+  String adminAccountOffsetIndicator(int start, int end, int total) {
+    return '第 $start–$end 位（共 $total 用戶）';
   }
 
   @override

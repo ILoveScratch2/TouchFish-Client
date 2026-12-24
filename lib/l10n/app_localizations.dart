@@ -7462,11 +7462,11 @@ abstract class AppLocalizations {
   /// **'No users match your search'**
   String get adminAccountNoSearchResults;
 
-  /// No description provided for @adminAccountPageIndicator.
+  /// No description provided for @adminAccountOffsetIndicator.
   ///
   /// In en, this message translates to:
-  /// **'Page {page} of {totalPages} ({total} users)'**
-  String adminAccountPageIndicator(int page, int totalPages, int total);
+  /// **'{start}–{end} of {total} users'**
+  String adminAccountOffsetIndicator(int start, int end, int total);
 
   /// No description provided for @adminAccountCreated.
   ///

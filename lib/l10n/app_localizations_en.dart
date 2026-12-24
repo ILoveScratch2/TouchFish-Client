@@ -4055,8 +4055,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get adminAccountNoSearchResults => 'No users match your search';
 
   @override
-  String adminAccountPageIndicator(int page, int totalPages, int total) {
-    return 'Page $page of $totalPages ($total users)';
+  String adminAccountOffsetIndicator(int start, int end, int total) {
+    return '$start–$end of $total users';
   }
 
   @override

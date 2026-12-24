@@ -1446,11 +1446,11 @@
   "adminAccountLoadFailed": "加載用戶列表未成",
   "adminAccountEmpty": "暫無用戶",
   "adminAccountNoSearchResults": "無相符之用戶",
-  "adminAccountPageIndicator": "第 {page} / {totalPages} 頁（共 {total} 用戶）",
-  "@adminAccountPageIndicator": {
+  "adminAccountOffsetIndicator": "第 {start}–{end} 位（共 {total} 用戶）",
+  "@adminAccountOffsetIndicator": {
     "placeholders": {
-      "page": {"type": "int"},
-      "totalPages": {"type": "int"},
+      "start": {"type": "int"},
+      "end": {"type": "int"},
       "total": {"type": "int"}
     }
   },

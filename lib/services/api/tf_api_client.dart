@@ -1126,39 +1126,20 @@ class TfDebugRequestResult {
   });
 }
 
-class UserManagePagination {
-  final int page;
-  final int pageSize;
-  final int total;
-  final int totalPages;
-  final bool hasMore;
-
-  const UserManagePagination({
-    required this.page,
-    required this.pageSize,
-    required this.total,
-    required this.totalPages,
-    required this.hasMore,
-  });
-
-  factory UserManagePagination.fromJson(Map<String, dynamic> json) {
-    int intOr(int fallback, String key) =>
-        (json[key] as num?)?.toInt() ?? fallback;
-    return UserManagePagination(
-      page: intOr(0, 'page'),
-      pageSize: intOr(0, 'page_size'),
-      total: intOr(0, 'total'),
-      totalPages: intOr(0, 'total_pages'),
-      hasMore: json['has_more'] as bool? ?? false,
-    );
-  }
-}
-
 class UserManageResult {
   final List<UserProfile> users;
-  final UserManagePagination pagination;
+  final int offset;
+  final int limit;
+  final int total;
+  final bool hasMore;
 
-  const UserManageResult({required this.users, required this.pagination});
+  const UserManageResult({
+    required this.users,
+    required this.offset,
+    required this.limit,
+    required this.total,
+    required this.hasMore,
+  });
 }
 
 class _PreparedSecretPostRequest {
@@ -5486,13 +5467,19 @@ class TfApiClient {
   Future<UserManageResult?> manageListUsers(
     int uid,
     String password, {
-    int page = 1,
-    int pageSize = 50,
+    int offset = 0,
+    int limit = 50,
+    String? query,
   }) async {
     final baseUrl = await getBaseUrl();
+    final keyword = (query ?? '').trim();
     final result = await secretPost(
       '/auth/manage/list',
-      {'page': page, 'page_size': pageSize},
+      {
+        'offset': offset,
+        'limit': limit,
+        if (keyword.isNotEmpty) 'query': keyword,
+      },
       uid: uid,
       password: password,
     );
@@ -5500,14 +5487,14 @@ class TfApiClient {
     if (result == null) return null;
 
     try {
-      final data = jsonDecode(result);
-      if (data is! Map<String, dynamic>) return null;
+      final data = _parseJsonMap(result);
+      if (data == null) return null;
 
       final usersRaw = data['users'] as List<dynamic>?;
       if (usersRaw == null) return null;
 
       final users = usersRaw.map((u) {
-        final userJson = u as Map<String, dynamic>;
+        final userJson = Map<String, dynamic>.from(u as Map);
         final userUid = userJson['uid'].toString();
         return UserProfile.fromServerJson(
           userJson,
@@ -5515,11 +5502,13 @@ class TfApiClient {
         );
       }).toList();
 
-      final paginationRaw = data['pagination'];
-      if (paginationRaw is! Map<String, dynamic>) return null;
-      final pagination = UserManagePagination.fromJson(paginationRaw);
-
-      return UserManageResult(users: users, pagination: pagination);
+      return UserManageResult(
+        users: users,
+        offset: (data['offset'] as num?)?.toInt() ?? offset,
+        limit: (data['limit'] as num?)?.toInt() ?? limit,
+        total: (data['total'] as num?)?.toInt() ?? users.length,
+        hasMore: data['has_more'] == true,
+      );
     } catch (e) {
       talker.error('manageListUsers parse failed', e);
       return null;

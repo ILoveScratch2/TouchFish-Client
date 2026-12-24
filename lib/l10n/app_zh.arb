@@ -1427,11 +1427,11 @@
   "adminAccountLoadFailed": "加载用户列表失败",
   "adminAccountEmpty": "暂无用户",
   "adminAccountNoSearchResults": "没有匹配的用户",
-  "adminAccountPageIndicator": "第 {page} / {totalPages} 页（共 {total} 位用户）",
-  "@adminAccountPageIndicator": {
+  "adminAccountOffsetIndicator": "第 {start}–{end} 位（共 {total} 位用户）",
+  "@adminAccountOffsetIndicator": {
     "placeholders": {
-      "page": {"type": "int"},
-      "totalPages": {"type": "int"},
+      "start": {"type": "int"},
+      "end": {"type": "int"},
       "total": {"type": "int"}
     }
   },

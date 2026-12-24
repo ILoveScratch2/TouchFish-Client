@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -26,13 +28,16 @@ class AccountManagementScreen extends StatefulWidget {
 
 class _AccountManagementScreenState extends State<AccountManagementScreen> {
   List<UserProfile> _users = const [];
-  UserManagePagination? _pagination;
   bool _isLoading = true;
   bool _isCreating = false;
   String? _error;
   String _query = '';
   final _searchController = TextEditingController();
-  int _currentPage = 1;
+  Timer? _searchDebounce;
+  int _requestSeq = 0;
+  int _offset = 0;
+  int _total = 0;
+  bool _hasMore = false;
   static const _pageSize = 50;
 
   @override
@@ -43,11 +48,12 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _searchController.dispose();
     super.dispose();
   }
 
-  Future<void> _loadUsers({int page = 1}) async {
+  Future<void> _loadUsers({int offset = 0}) async {
     final uid = AuthState.instance.uid;
     final password = AuthState.instance.password;
 
@@ -60,6 +66,8 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
       return;
     }
 
+    final requestSeq = ++_requestSeq;
+    final query = _query;
     setState(() {
       _isLoading = true;
       _error = null;
@@ -69,24 +77,65 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
       final result = await TfApiClient.instance.manageListUsers(
         uid,
         password,
-        page: page,
-        pageSize: _pageSize,
+        offset: offset,
+        limit: _pageSize,
+        query: query,
       );
-      if (!mounted) return;
+      if (!mounted || requestSeq != _requestSeq) return;
+      if (result == null) {
+        setState(() {
+          _isLoading = false;
+          _error = 'loadFailed';
+        });
+        return;
+      }
+      final users = result.users;
+      if (users.isEmpty && offset > 0) {
+        // 当前偏移已超出结果范围（例如删除了最后一页的最后一位用户），回退到末页
+        final fallbackOffset = result.total > 0
+            ? ((result.total - 1) ~/ _pageSize) * _pageSize
+            : 0;
+        setState(() => _isLoading = false);
+        if (fallbackOffset != offset) {
+          await _loadUsers(offset: fallbackOffset);
+          return;
+        }
+      }
       setState(() {
-        _users = result?.users ?? [];
-        _pagination = result?.pagination;
-        _currentPage = page;
+        _users = users;
+        _offset = result.offset;
+        _total = result.total;
+        _hasMore = result.hasMore;
         _isLoading = false;
       });
     } catch (e) {
       talker.error('AccountManagementScreen: manageListUsers failed', e);
-      if (!mounted) return;
+      if (!mounted || requestSeq != _requestSeq) return;
       setState(() {
         _isLoading = false;
         _error = 'loadFailed';
       });
     }
+  }
+
+  void _onSearchChanged(String value) {
+    final trimmed = value.trim();
+    if (trimmed == _query) return;
+    setState(() => _query = trimmed);
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 350), () {
+      if (!mounted) return;
+      _loadUsers(offset: 0);
+    });
+  }
+
+  void _onSearchSubmitted(String value) {
+    _searchDebounce?.cancel();
+    final trimmed = value.trim();
+    if (trimmed != _query) {
+      setState(() => _query = trimmed);
+    }
+    _loadUsers(offset: 0);
   }
 
   Future<void> _changeUserStat(UserProfile user, String newStat) async {
@@ -114,7 +163,7 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
             _statDisplayName(l10n, newStat),
           ),
         );
-        await _loadUsers(page: _currentPage);
+        await _loadUsers(offset: _offset);
       } else {
         TouchFishSnackbarService.instance.show(
           _roleChangeFailedMessage(l10n),
@@ -172,7 +221,7 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
               ? l10n.adminAccountUnbanSuccess(user.username)
               : l10n.adminAccountBanSuccess(user.username),
         );
-        await _loadUsers(page: _currentPage);
+        await _loadUsers(offset: _offset);
       } else {
         TouchFishSnackbarService.instance.show(
           isBanned
@@ -223,7 +272,7 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
         TouchFishSnackbarService.instance.show(
           l10n.adminAccountDeleteSuccess(user.username),
         );
-        await _loadUsers(page: _currentPage);
+        await _loadUsers(offset: _offset);
       } else {
         TouchFishSnackbarService.instance.show(
           l10n.adminAccountDeleteFailed,
@@ -532,7 +581,7 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
             ? l10n.adminAccountCreateSuccess
             : l10n.adminAccountCreateFailed,
       );
-      if (success) await _loadUsers(page: 1);
+      if (success) await _loadUsers(offset: 0);
     } catch (e) {
       talker.error('AccountManagementScreen: create user failed', e);
       if (mounted) {
@@ -704,7 +753,7 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
       TouchFishSnackbarService.instance.show(
         success ? l10n.adminAccountEditSuccess : l10n.adminAccountEditFailed,
       );
-      if (success) await _loadUsers(page: _currentPage);
+      if (success) await _loadUsers(offset: _offset);
     } catch (e) {
       talker.error('AccountManagementScreen: edit user failed', e);
       if (mounted) {
@@ -714,7 +763,7 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
   }
 
   Widget _buildToolbar(AppLocalizations l10n) {
-    final total = _pagination?.total ?? _users.length;
+    final total = _total;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
       child: Row(
@@ -723,7 +772,8 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
             child: AdminSearchField(
               controller: _searchController,
               hintText: l10n.adminAccountSearch,
-              onChanged: (value) => setState(() => _query = value.trim()),
+              onChanged: _onSearchChanged,
+              onSubmitted: _onSearchSubmitted,
             ),
           ),
           const SizedBox(width: 12),
@@ -937,58 +987,58 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
               message: l10n.adminAccessDenied,
               icon: Icons.lock_outline_rounded,
             )
-          : _isLoading
-          ? const LoadingIndicator()
-          : _error != null
-          ? AdminErrorState(
-              message: l10n.adminAccountLoadFailed,
-              onRetry: () => _loadUsers(page: _currentPage),
-            )
           : Column(
               children: [
                 _buildToolbar(l10n),
-                Expanded(child: _buildUserList(l10n)),
+                Expanded(child: _buildBody(l10n)),
               ],
             ),
-      bottomNavigationBar: _pagination != null && _pagination!.totalPages > 1
-          ? _buildPaginationBar(l10n)
+      bottomNavigationBar:
+          hasAdminAccess && (_total > _pageSize || _offset > 0 || _hasMore)
+          ? _buildOffsetBar(l10n)
           : null,
     );
   }
 
+  Widget _buildBody(AppLocalizations l10n) {
+    if (_isLoading && _users.isEmpty) return const LoadingIndicator();
+    if (_error != null) {
+      return AdminErrorState(
+        message: l10n.adminAccountLoadFailed,
+        onRetry: () => _loadUsers(offset: _offset),
+      );
+    }
+    return Stack(
+      children: [
+        _buildUserList(l10n),
+        if (_isLoading) const LinearProgressIndicator(minHeight: 2),
+      ],
+    );
+  }
+
   Widget _buildUserList(AppLocalizations l10n) {
-    final query = _query.toLowerCase();
-    final visibleUsers = query.isEmpty
-        ? _users
-        : _users
-              .where(
-                (user) =>
-                    user.username.toLowerCase().contains(query) ||
-                    user.email.toLowerCase().contains(query) ||
-                    user.uid.contains(query),
-              )
-              .toList();
     return RefreshIndicator(
-      onRefresh: () => _loadUsers(page: _currentPage),
-      child: visibleUsers.isEmpty
+      onRefresh: () => _loadUsers(offset: _offset),
+      child: _users.isEmpty
           ? AdminEmptyState(
-              message: query.isEmpty
+              message: _query.isEmpty
                   ? l10n.adminAccountEmpty
                   : l10n.adminAccountNoSearchResults,
               icon: Icons.people_outline,
             )
           : ListView.separated(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-              itemCount: visibleUsers.length,
+              itemCount: _users.length,
               separatorBuilder: (_, _) => const SizedBox(height: 8),
               itemBuilder: (context, index) =>
-                  _buildUserCard(visibleUsers[index], l10n),
+                  _buildUserCard(_users[index], l10n),
             ),
     );
   }
 
-  Widget _buildPaginationBar(AppLocalizations l10n) {
-    final p = _pagination!;
+  Widget _buildOffsetBar(AppLocalizations l10n) {
+    final start = _users.isEmpty ? 0 : _offset + 1;
+    final end = _offset + _users.length;
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -996,19 +1046,21 @@ class _AccountManagementScreenState extends State<AccountManagementScreen> {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             IconButton(
-              onPressed: _currentPage > 1
-                  ? () => _loadUsers(page: _currentPage - 1)
-                  : null,
+              onPressed: _isLoading || _offset <= 0
+                  ? null
+                  : () => _loadUsers(
+                      offset: _offset > _pageSize ? _offset - _pageSize : 0,
+                    ),
               icon: const Icon(Icons.chevron_left),
             ),
             Text(
-              l10n.adminAccountPageIndicator(p.page, p.totalPages, p.total),
+              l10n.adminAccountOffsetIndicator(start, end, _total),
               style: Theme.of(context).textTheme.bodyMedium,
             ),
             IconButton(
-              onPressed: p.hasMore
-                  ? () => _loadUsers(page: _currentPage + 1)
-                  : null,
+              onPressed: _isLoading || !_hasMore
+                  ? null
+                  : () => _loadUsers(offset: _offset + _pageSize),
               icon: const Icon(Icons.chevron_right),
             ),
           ],
