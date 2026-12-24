@@ -23,6 +23,7 @@ import '../services/snackbar_service.dart';
 import '../theme/tokens.dart';
 import '../models/settings_service.dart';
 import '../routes/app_routes.dart';
+import '../routes/chat_shell_navigator.dart';
 import '../utils/wide_screen_helper.dart';
 import 'group_create_screen.dart';
 
@@ -784,6 +785,7 @@ class _CollapsedRoomButton extends StatelessWidget {
       child: IconButton(
         tooltip: room.name,
         onPressed: () {
+          dismissChatShellOverlays();
           context.go('/chat/${room.id}');
         },
         padding: EdgeInsets.zero,

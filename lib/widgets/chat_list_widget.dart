@@ -10,6 +10,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../models/chat_model.dart';
 import '../l10n/app_localizations.dart';
 import '../providers/chat/message_provider.dart';
+import '../routes/chat_shell_navigator.dart';
 import '../services/chat_data_service.dart';
 import '../services/snackbar_service.dart';
 import '../theme/tokens.dart';
@@ -277,6 +278,7 @@ class _ChatRoomTileState extends ConsumerState<_ChatRoomTile> {
         final router = GoRouter.of(context);
         final from = GoRouterState.of(context).uri.toString();
         talker.info('chat list tap: $from -> $target');
+        dismissChatShellOverlays();
         context.go(target);
         if (!kDebugMode) return;
         await Future<void>.delayed(const Duration(milliseconds: 400));

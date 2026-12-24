@@ -19,6 +19,7 @@ import '../screens/forgot_password_screen.dart';
 import '../services/playback_coordinator.dart';
 import '../theme/tokens.dart';
 import '../screens/change_password_screen.dart';
+import 'chat_shell_navigator.dart';
 import '../screens/chat_screen.dart';
 import '../screens/chat_detail_screen.dart';
 import '../screens/announcement_screen.dart';
@@ -668,6 +669,7 @@ class AppRoutes {
                 StatefulShellBranch(
                   routes: [
                     ShellRoute(
+                      navigatorKey: chatShellNavigatorKey,
                       builder: (context, state, child) {
                         return ChatShellScreen(child: child);
                       },
