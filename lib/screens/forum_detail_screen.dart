@@ -603,6 +603,8 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
                 onRefresh: _refresh,
                 onEditForum: () => _handleEditForum(context),
                 onPinPost: () => _handlePinPost(context),
+                hasPinnedPost: _pinnedPosts.isNotEmpty,
+                onUnpinPost: _handleUnpinPost,
               ),
           ],
         ),
@@ -699,6 +701,8 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
           onRefresh: _refresh,
           onEditForum: () => _handleEditForum(context),
           onPinPost: () => _handlePinPost(context),
+          hasPinnedPost: _pinnedPosts.isNotEmpty,
+          onUnpinPost: _handleUnpinPost,
         ),
         const SizedBox(width: 8),
       ],
@@ -765,6 +769,8 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
               onRefresh: _refresh,
               onEditForum: () => _handleEditForum(context),
               onPinPost: () => _handlePinPost(context),
+              hasPinnedPost: _pinnedPosts.isNotEmpty,
+              onUnpinPost: _handleUnpinPost,
             ),
             const SizedBox(width: 8),
           ],
@@ -1197,7 +1203,7 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
       TouchFishSnackbarService.instance.show(l10n.forumNoPosts);
       return;
     }
-    final selectedPid = await showModalBottomSheet<String>(
+    final selectedPost = await showModalBottomSheet<ForumPost>(
       context: context,
       isScrollControlled: true,
       builder: (ctx) => Container(
@@ -1254,7 +1260,15 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  onTap: () => Navigator.pop(ctx, allPosts[i].id),
+                  trailing: allPosts[i].isPinned
+                      ? Text(
+                          l10n.forumUnpinPost,
+                          style: Theme.of(ctx).textTheme.labelLarge?.copyWith(
+                            color: Theme.of(ctx).colorScheme.error,
+                          ),
+                        )
+                      : null,
+                  onTap: () => Navigator.pop(ctx, allPosts[i]),
                 ),
               ),
             ),
@@ -1262,18 +1276,42 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
         ),
       ),
     );
-    if (selectedPid == null || !mounted) return;
+    if (selectedPost == null || !mounted) return;
+
+    if (selectedPost.isPinned) {
+      await _unpinCurrentPost();
+      return;
+    }
 
     final uid = AuthState.instance.uid;
     final password = AuthState.instance.password;
     final fid = int.tryParse(widget.forumId);
-    final pid = int.tryParse(selectedPid);
+    final pid = int.tryParse(selectedPost.id);
     if (uid == null || password == null || fid == null || pid == null) return;
 
     final ok = await TfApiClient.instance.pinPost(uid, password, fid, pid);
     if (!mounted) return;
     TouchFishSnackbarService.instance.show(
       ok ? l10n.forumPinPost : l10n.forumCreateFailed,
+    );
+    if (ok) _refresh();
+  }
+
+  void _handleUnpinPost() {
+    unawaited(_unpinCurrentPost());
+  }
+
+  Future<void> _unpinCurrentPost() async {
+    final uid = AuthState.instance.uid;
+    final password = AuthState.instance.password;
+    final fid = int.tryParse(widget.forumId);
+    if (uid == null || password == null || fid == null) return;
+
+    final ok = await TfApiClient.instance.unpinPost(uid, password, fid);
+    if (!mounted) return;
+    final l10n = AppLocalizations.of(context)!;
+    TouchFishSnackbarService.instance.show(
+      ok ? l10n.forumUnpinPost : l10n.forumCreateFailed,
     );
     if (ok) _refresh();
   }

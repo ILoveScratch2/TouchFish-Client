@@ -15,6 +15,8 @@ class ForumActionMenu extends StatelessWidget {
   final VoidCallback onRefresh;
   final VoidCallback onEditForum;
   final VoidCallback onPinPost;
+  final bool hasPinnedPost;
+  final VoidCallback onUnpinPost;
 
   const ForumActionMenu({
     super.key,
@@ -24,6 +26,8 @@ class ForumActionMenu extends StatelessWidget {
     required this.onRefresh,
     required this.onEditForum,
     required this.onPinPost,
+    required this.hasPinnedPost,
+    required this.onUnpinPost,
   });
 
   @override
@@ -61,6 +65,20 @@ class ForumActionMenu extends StatelessWidget {
               ],
             ),
           ),
+          if (hasPinnedPost)
+            PopupMenuItem(
+              onTap: onUnpinPost,
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.push_pin_outlined,
+                    color: Theme.of(context).colorScheme.onSecondaryContainer,
+                  ),
+                  const SizedBox(width: 12),
+                  Text(l10n.forumUnpinPost),
+                ],
+              ),
+            ),
         ],
         if (isAdmin)
           PopupMenuItem(
