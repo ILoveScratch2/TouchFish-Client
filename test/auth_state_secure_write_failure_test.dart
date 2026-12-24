@@ -65,7 +65,8 @@ void main() {
     // 密文没写成 -> 明文必须保留，否则登录态直接丢失
     expect(prefs.getString('auth_token'), 'plain-token');
     expect(prefs.getString('auth_refresh_token'), 'plain-refresh');
-    expect(prefs.getString('auth_password'), 'plain-pw');
+    expect(prefs.getString('auth_password'), isNull,
+        reason: '旧版密码已废弃，应被清理');
     expect(store.containsKey('auth_token'), isFalse);
     expect(store.containsKey('auth_refresh_token'), isFalse);
 

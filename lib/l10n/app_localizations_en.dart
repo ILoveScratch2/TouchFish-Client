@@ -156,10 +156,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get loginErrorSessionLimit => 'Too many logged-in devices';
 
   @override
-  String get loginDegradedToLegacy =>
-      'This server does not support JWT auth. Automatically fell back to legacy login (UID + PASSWORD)';
-
-  @override
   String get sessionExpiredMessage =>
       'Login session expired, please sign in again';
 
@@ -1798,13 +1794,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get adminServerAuthDescription => 'Controls how clients authenticate.';
-
-  @override
-  String get adminServerFieldLegacyAuth => 'Allow legacy UID + PASSWORD login';
-
-  @override
-  String get adminServerLegacyAuthDescription =>
-      'When off, only JWT authentication is accepted and legacy clients can\'t log in.';
 
   @override
   String get adminServerFieldJwtExpires => 'JWT Expiry (seconds)';
@@ -3525,18 +3514,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get debugApiTesterMethodPost => 'POST';
 
   @override
-  String get debugApiTesterUseCredentials =>
-      'Include current login credentials';
-
-  @override
-  String get debugApiTesterUseCredentialsDescription =>
-      'Append the current uid and password to the submitted parameters.';
-
-  @override
-  String get debugApiTesterNoCredentials =>
-      'Current login credentials are unavailable.';
-
-  @override
   String get debugApiTesterUseToken => 'Attach JWT token';
 
   @override
@@ -3615,10 +3592,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get debugApiTesterInvalidBody => 'Request body must be a JSON object.';
-
-  @override
-  String get debugApiTesterCredentialsUnavailable =>
-      'No current login credentials were found.';
 
   @override
   String get forumTitle => 'Forum';
@@ -6123,14 +6096,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settingsRsaKeysDesc =>
       'Manage saved server RSA public keys and view the current server key SHA';
-
-  @override
-  String get settingsLegacyAuthTitle =>
-      'Compatibility: use UID and PASSWORD as login option (not recommended)';
-
-  @override
-  String get settingsLegacyAuthDesc =>
-      'Uses the legacy authentication flow for login and requests. Only needed with old servers or servers without JWT support';
 
   @override
   String get rsaKeyManagement => 'RSA Key Management';

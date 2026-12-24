@@ -64,7 +64,6 @@ void main() {
     // 之前这里会静默变成未登录；现在启动时会强制重探一次并重读凭据。
     expect(AuthState.instance.token, 'secret-token');
     expect(AuthState.instance.refreshToken, 'secret-refresh');
-    expect(AuthState.instance.isJwtMode, isTrue);
     expect(AuthState.instance.hasStoredCredentials, isTrue);
     expect(AuthState.instance.rememberedUid, 7);
   });

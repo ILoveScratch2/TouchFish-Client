@@ -64,7 +64,6 @@ class _LoginScreenState extends State<LoginScreen> {
         AuthState.instance.rememberedUsername ??
         AuthState.instance.currentUser?.username ??
         '';
-    _passwordController.text = AuthState.instance.rememberedPassword ?? '';
     _initConnectivity();
     _subscribeToConnectivityChanges();
     unawaited(ServerBrandingService.instance.refresh());
@@ -172,10 +171,6 @@ class _LoginScreenState extends State<LoginScreen> {
 
     if (error == null) {
       TextInput.finishAutofillContext();
-      // 自动降级为旧版认证时提示一次
-      if (AuthState.instance.degradedToLegacy) {
-        TouchFishSnackbarService.instance.show(l10n.loginDegradedToLegacy);
-      }
       final shouldContinue = await _maybePromptFirstConnect();
       if (!mounted || !shouldContinue) return;
       context.go(AppRoutes.main);

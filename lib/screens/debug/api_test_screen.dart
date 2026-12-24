@@ -24,26 +24,13 @@ class _ApiTestScreenState extends State<ApiTestScreen> {
 
   TfDebugRequestResult? _result;
   bool _isSending = false;
-  bool _includeCredentials = false;
   bool _useAuthToken = true;
   bool _encryptRequest = true;
   TfDebugRequestMethod _requestMethod = TfDebugRequestMethod.post;
 
-  bool get _hasCredentials {
-    return AuthState.instance.uid != null &&
-        AuthState.instance.password != null;
-  }
-
-  bool get _canUseAuthToken =>
-      _includeCredentials && AuthState.instance.isJwtMode;
+  bool get _canUseAuthToken => AuthState.instance.token != null;
 
   bool get _canEncryptRequest => _requestMethod == TfDebugRequestMethod.post;
-
-  @override
-  void initState() {
-    super.initState();
-    _includeCredentials = _hasCredentials;
-  }
 
   @override
   void dispose() {
@@ -128,11 +115,6 @@ class _ApiTestScreenState extends State<ApiTestScreen> {
       return;
     }
 
-    if (_includeCredentials && !_hasCredentials) {
-      _showMessage(l10n.debugApiTesterCredentialsUnavailable);
-      return;
-    }
-
     late final Map<String, dynamic> requestBody;
     try {
       requestBody = _parseRequestBody(_requestBodyController.text);
@@ -148,9 +130,8 @@ class _ApiTestScreenState extends State<ApiTestScreen> {
       endpoint,
       requestBody,
       encryptRequest: _canEncryptRequest && _encryptRequest,
-      uid: _includeCredentials ? AuthState.instance.uid : null,
-      password: _includeCredentials ? AuthState.instance.password : null,
-      useAuthToken: _canUseAuthToken && _useAuthToken,
+      uid: _useAuthToken ? AuthState.instance.uid : null,
+      useAuthToken: _useAuthToken && _canUseAuthToken,
     );
 
     if (!mounted) {
@@ -254,22 +235,6 @@ class _ApiTestScreenState extends State<ApiTestScreen> {
                       }
                       setState(() => _requestMethod = value);
                     },
-            ),
-            const SizedBox(height: 8),
-            SwitchListTile.adaptive(
-              contentPadding: EdgeInsets.zero,
-              value: _includeCredentials,
-              title: Text(l10n.debugApiTesterUseCredentials),
-              subtitle: Text(
-                _hasCredentials
-                    ? l10n.debugApiTesterUseCredentialsDescription
-                    : l10n.debugApiTesterNoCredentials,
-              ),
-              onChanged: _hasCredentials
-                  ? (value) {
-                      setState(() => _includeCredentials = value);
-                    }
-                  : null,
             ),
             const SizedBox(height: 8),
             SwitchListTile.adaptive(

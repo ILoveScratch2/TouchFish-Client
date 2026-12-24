@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../l10n/app_localizations.dart';
 import 'account/profile_picture.dart';
 import 'ui/page_backdrop.dart';
@@ -54,13 +56,17 @@ class MentionTextField extends StatefulWidget {
 }
 
 class _MentionTextFieldState extends State<MentionTextField> {
-  late final FocusNode _focusNode;
+  late FocusNode _focusNode;
   bool _ownedFocusNode = false;
+  FocusOnKeyEventCallback? _hostOnKeyEvent;
+  bool _hookedHostFocusNode = false;
   OverlayEntry? _overlayEntry;
   final LayerLink _layerLink = LayerLink();
   final ValueNotifier<List<MentionUser>> _suggestionsNotifier = ValueNotifier(
     const [],
   );
+  final ValueNotifier<int> _activeIndexNotifier = ValueNotifier(-1);
+  String? _currentQuery;
   bool _disposed = false;
 
   LayerLink get _activeLink => widget.layerLink ?? _layerLink;
@@ -68,14 +74,8 @@ class _MentionTextFieldState extends State<MentionTextField> {
   @override
   void initState() {
     super.initState();
-    if (widget.focusNode != null) {
-      _focusNode = widget.focusNode!;
-    } else {
-      _focusNode = FocusNode();
-      _ownedFocusNode = true;
-    }
+    _bindFocusNode();
     widget.controller.addListener(_onTextChanged);
-    _focusNode.addListener(_onFocusChanged);
   }
 
   @override
@@ -85,17 +85,50 @@ class _MentionTextFieldState extends State<MentionTextField> {
       oldWidget.controller.removeListener(_onTextChanged);
       widget.controller.addListener(_onTextChanged);
     }
+    if (oldWidget.focusNode != widget.focusNode) {
+      _detachFocusNode();
+      _bindFocusNode();
+    }
   }
 
   @override
   void dispose() {
     _disposed = true;
     widget.controller.removeListener(_onTextChanged);
-    _focusNode.removeListener(_onFocusChanged);
-    if (_ownedFocusNode) _focusNode.dispose();
+    _detachFocusNode();
     _hideSuggestions();
     _suggestionsNotifier.dispose();
+    _activeIndexNotifier.dispose();
     super.dispose();
+  }
+
+  void _bindFocusNode() {
+    final provided = widget.focusNode;
+    if (provided != null) {
+      _focusNode = provided;
+      _ownedFocusNode = false;
+      // 借用宿主 FocusNode 按键回调
+      _hostOnKeyEvent = provided.onKeyEvent;
+      provided.onKeyEvent = _handleKeyEvent;
+      _hookedHostFocusNode = true;
+    } else {
+      _focusNode = FocusNode(onKeyEvent: _handleKeyEvent);
+      _ownedFocusNode = true;
+      _hookedHostFocusNode = false;
+    }
+    _focusNode.addListener(_onFocusChanged);
+  }
+
+  void _detachFocusNode() {
+    _focusNode.removeListener(_onFocusChanged);
+    if (_hookedHostFocusNode) {
+      if (identical(_focusNode.onKeyEvent, _handleKeyEvent)) {
+        _focusNode.onKeyEvent = _hostOnKeyEvent;
+      }
+      _hookedHostFocusNode = false;
+      _hostOnKeyEvent = null;
+    }
+    if (_ownedFocusNode) _focusNode.dispose();
   }
 
   void _onFocusChanged() {
@@ -136,7 +169,14 @@ class _MentionTextFieldState extends State<MentionTextField> {
       return;
     }
 
+    final queryChanged = query != _currentQuery;
+    _currentQuery = query;
     _suggestionsNotifier.value = filtered;
+    if (queryChanged) {
+      _setActiveIndex(_activeIndexNotifier.value >= 0 ? 0 : -1);
+    } else if (_activeIndexNotifier.value >= filtered.length) {
+      _setActiveIndex(filtered.length - 1);
+    }
     _showSuggestions();
   }
 
@@ -176,7 +216,93 @@ class _MentionTextFieldState extends State<MentionTextField> {
   void _hideSuggestions() {
     _overlayEntry?.remove();
     _overlayEntry = null;
-    if (!_disposed) _suggestionsNotifier.value = const [];
+    _currentQuery = null;
+    if (!_disposed) {
+      _activeIndexNotifier.value = -1;
+      _suggestionsNotifier.value = const [];
+    }
+  }
+
+  void _setActiveIndex(int index) {
+    final users = _suggestionsNotifier.value;
+    final normalized = index < 0 || users.isEmpty
+        ? -1
+        : index.clamp(0, users.length - 1);
+    if (_activeIndexNotifier.value == normalized) return;
+    _activeIndexNotifier.value = normalized;
+  }
+
+  /// 提及候选栏
+  KeyEventResult _handleMentionKeyEvent(KeyEvent event) {
+    if (_disposed || !_focusNode.hasFocus) return KeyEventResult.ignored;
+    final users = _suggestionsNotifier.value;
+    if (users.isEmpty || _overlayEntry == null) return KeyEventResult.ignored;
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+      return KeyEventResult.ignored;
+    }
+    // 输入法组字期间
+    final value = widget.controller.value;
+    if (value.composing.isValid && !value.composing.isCollapsed) {
+      return KeyEventResult.ignored;
+    }
+    final keyboard = HardwareKeyboard.instance;
+    if (keyboard.isControlPressed ||
+        keyboard.isMetaPressed ||
+        keyboard.isAltPressed ||
+        keyboard.isShiftPressed) {
+      return KeyEventResult.ignored;
+    }
+
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.arrowUp) {
+      final active = _activeIndexNotifier.value;
+      if (active < 0) {
+        _setActiveIndex(users.length - 1);
+      } else if (active > 0) {
+        _setActiveIndex(active - 1);
+      }
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowDown) {
+      final active = _activeIndexNotifier.value;
+      if (active < 0) {
+        _setActiveIndex(0);
+      } else if (active < users.length - 1) {
+        _setActiveIndex(active + 1);
+      }
+      return KeyEventResult.handled;
+    }
+
+    // 以下动作键不响应长按重复触发
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+
+    if (key == LogicalKeyboardKey.escape) {
+      if (_activeIndexNotifier.value >= 0) {
+        _setActiveIndex(-1);
+      } else {
+        _hideSuggestions();
+      }
+      return KeyEventResult.handled;
+    }
+
+    final isConfirmKey =
+        key == LogicalKeyboardKey.enter ||
+        key == LogicalKeyboardKey.numpadEnter ||
+        key == LogicalKeyboardKey.tab;
+    if (isConfirmKey) {
+      final active = _activeIndexNotifier.value;
+      if (active >= 0 && active < users.length) {
+        _selectUser(users[active]);
+        return KeyEventResult.handled;
+      }
+    }
+    return KeyEventResult.ignored;
+  }
+
+  KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
+    final handled = _handleMentionKeyEvent(event);
+    if (handled != KeyEventResult.ignored) return handled;
+    return _hostOnKeyEvent?.call(node, event) ?? KeyEventResult.ignored;
   }
 
   void _selectUser(MentionUser user) {
@@ -211,7 +337,8 @@ class _MentionTextFieldState extends State<MentionTextField> {
           followerAnchor: Alignment.bottomLeft,
           offset: const Offset(0, -4),
           child: _MentionSuggestionList(
-            notifier: _suggestionsNotifier,
+            usersListenable: _suggestionsNotifier,
+            activeIndexListenable: _activeIndexNotifier,
             onSelect: _selectUser,
           ),
         ),
@@ -239,44 +366,105 @@ class _MentionTextFieldState extends State<MentionTextField> {
   }
 }
 
-class _MentionSuggestionList extends StatelessWidget {
-  final ValueNotifier<List<MentionUser>> notifier;
+class _MentionSuggestionList extends StatefulWidget {
+  final ValueListenable<List<MentionUser>> usersListenable;
+  final ValueListenable<int> activeIndexListenable;
   final ValueChanged<MentionUser> onSelect;
 
   const _MentionSuggestionList({
-    required this.notifier,
+    required this.usersListenable,
+    required this.activeIndexListenable,
     required this.onSelect,
   });
 
   @override
+  State<_MentionSuggestionList> createState() => _MentionSuggestionListState();
+}
+
+class _MentionSuggestionListState extends State<_MentionSuggestionList> {
+  final ScrollController _scrollController = ScrollController();
+  final Map<int, GlobalKey> _itemKeys = {};
+
+  @override
+  void initState() {
+    super.initState();
+    widget.activeIndexListenable.addListener(_onActiveIndexChanged);
+  }
+
+  @override
+  void didUpdateWidget(_MentionSuggestionList oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.activeIndexListenable != widget.activeIndexListenable) {
+      oldWidget.activeIndexListenable.removeListener(_onActiveIndexChanged);
+      widget.activeIndexListenable.addListener(_onActiveIndexChanged);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.activeIndexListenable.removeListener(_onActiveIndexChanged);
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _onActiveIndexChanged() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final index = widget.activeIndexListenable.value;
+      final ctx = _itemKeys[index]?.currentContext;
+      if (ctx == null) return;
+      Scrollable.ensureVisible(
+        ctx,
+        alignment: 0.5,
+        duration: const Duration(milliseconds: 120),
+        curve: Curves.easeOut,
+      );
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    return ValueListenableBuilder<List<MentionUser>>(
-      valueListenable: notifier,
-      builder: (context, users, _) {
-        if (users.isEmpty) return const SizedBox.shrink();
-        return Material(
-          elevation: 8,
-          borderRadius: BorderRadius.circular(12),
-          color: tfGlassFill(colorScheme.surfaceContainerHigh, alpha: 0.85),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(12),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 240, maxWidth: 300),
-              child: ListView.builder(
-                shrinkWrap: true,
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                itemCount: users.length,
-                itemBuilder: (context, index) {
-                  final user = users[index];
-                  return _MentionUserTile(
-                    user: user,
-                    onTap: () => onSelect(user),
-                  );
-                },
+    return ValueListenableBuilder<int>(
+      valueListenable: widget.activeIndexListenable,
+      builder: (context, activeIndex, _) {
+        return ValueListenableBuilder<List<MentionUser>>(
+          valueListenable: widget.usersListenable,
+          builder: (context, users, _) {
+            if (users.isEmpty) return const SizedBox.shrink();
+            return Material(
+              elevation: 8,
+              borderRadius: BorderRadius.circular(12),
+              color: tfGlassFill(colorScheme.surfaceContainerHigh, alpha: 0.85),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    maxHeight: 240,
+                    maxWidth: 300,
+                  ),
+                  child: ListView.builder(
+                    controller: _scrollController,
+                    shrinkWrap: true,
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    itemCount: users.length,
+                    itemBuilder: (context, index) {
+                      final user = users[index];
+                      final key = _itemKeys.putIfAbsent(index, GlobalKey.new);
+                      return KeyedSubtree(
+                        key: key,
+                        child: _MentionUserTile(
+                          user: user,
+                          active: index == activeIndex,
+                          onTap: () => widget.onSelect(user),
+                        ),
+                      );
+                    },
+                  ),
+                ),
               ),
-            ),
-          ),
+            );
+          },
         );
       },
     );
@@ -285,9 +473,14 @@ class _MentionSuggestionList extends StatelessWidget {
 
 class _MentionUserTile extends StatelessWidget {
   final MentionUser user;
+  final bool active;
   final VoidCallback onTap;
 
-  const _MentionUserTile({required this.user, required this.onTap});
+  const _MentionUserTile({
+    required this.user,
+    required this.active,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -296,17 +489,22 @@ class _MentionUserTile extends StatelessWidget {
     final label = user.isEveryone
         ? (l10n?.mentionEveryoneLabel ?? 'everyone')
         : user.username;
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _buildAvatar(colorScheme),
-            const SizedBox(width: 10),
-            Text('@$label', style: Theme.of(context).textTheme.bodyMedium),
-          ],
+    return Ink(
+      color: active
+          ? colorScheme.primary.withValues(alpha: 0.14)
+          : Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _buildAvatar(colorScheme),
+              const SizedBox(width: 10),
+              Text('@$label', style: Theme.of(context).textTheme.bodyMedium),
+            ],
+          ),
         ),
       ),
     );

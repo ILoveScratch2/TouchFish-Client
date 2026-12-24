@@ -6,24 +6,22 @@ import 'package:touchfish_client/services/inline_reply_service.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('background isolate initializes AuthState and resolves legacy credentials',
-      () async {
+  test('legacy uid/password credentials are no longer accepted', () async {
     SharedPreferences.setMockInitialValues({
       'auth_uid': 7,
       'auth_username': 'alice',
       'auth_password': 'plain-pw',
     });
 
-    // 背景 isolate 不会执行 main()，AuthState 只会在这里被按需初始化
+    // 仅存旧版密码、没有 access token 时不再视为可用凭据
     final credentials = await InlineReplyService.resolveCredentials();
 
-    expect(credentials, isNotNull);
-    expect(credentials!.uid, 7);
-    expect(credentials.password, 'plain-pw');
+    expect(credentials, isNull);
     expect(AuthState.instance.rememberedUid, 7);
+    expect(AuthState.instance.token, isNull);
   });
 
-  test('jwt mode resolves without a password', () async {
+  test('background isolate resolves persisted access token', () async {
     SharedPreferences.setMockInitialValues({
       'auth_uid': 7,
       'auth_username': 'alice',
@@ -32,13 +30,11 @@ void main() {
       'auth_token_expires_at': 1900000000,
     });
     await AuthState.instance.init();
-    expect(AuthState.instance.isJwtMode, isTrue);
 
     final credentials = await InlineReplyService.resolveCredentials();
 
-    // JWT 模式下没有密码是正常的：请求会带 token，旧实现会在这里直接放弃
     expect(credentials, isNotNull);
     expect(credentials!.uid, 7);
-    expect(credentials.password, isEmpty);
+    expect(credentials.token, 'jwt-token');
   });
 }

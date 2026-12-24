@@ -133,10 +133,7 @@ class ChatWsService extends ChangeNotifier {
   Future<bool> _connectUnchecked(int generation) async {
     if (generation != _connectionGeneration) return false;
     final uid = AuthState.instance.uid;
-    final password = AuthState.instance.password;
-    final jwtMode = AuthState.instance.isJwtMode;
-    if (uid == null) return false;
-    if (!jwtMode && password == null) return false;
+    if (uid == null || AuthState.instance.token == null) return false;
 
     _ensureConnectivityWatch();
     final hasNetwork = await _hasNetworkConnectivity();
@@ -170,16 +167,15 @@ class ChatWsService extends ChangeNotifier {
             uid != AuthState.instance.uid) {
           return false;
         }
-        var result = await _connectToCandidate(uri, uid, password, generation);
+        var result = await _connectToCandidate(uri, generation);
         if (generation != _connectionGeneration) return false;
         if (result == _CandidateConnectionResult.authenticationFailed &&
-            AuthState.instance.isJwtMode &&
             !reloginAttempted) {
           reloginAttempted = true;
           if (await AuthState.instance.relogin(_lastAuthFailureCode) &&
               generation == _connectionGeneration &&
               uid == AuthState.instance.uid) {
-            result = await _connectToCandidate(uri, uid, password, generation);
+            result = await _connectToCandidate(uri, generation);
           }
         }
         if (result == _CandidateConnectionResult.authenticated) {
@@ -205,15 +201,10 @@ class ChatWsService extends ChangeNotifier {
     return false;
   }
 
-  static String _buildAuthLoginPayload(int uid, String? password) {
-    if (AuthState.instance.isJwtMode) {
-      return jsonEncode({
-        'type': 'AUTH.LOGIN',
-        'token': AuthState.instance.token,
-      });
-    }
-    return jsonEncode({'type': 'AUTH.LOGIN', 'uid': uid, 'password': password});
-  }
+  static String _buildAuthLoginPayload() => jsonEncode({
+    'type': 'AUTH.LOGIN',
+    'token': AuthState.instance.token,
+  });
 
   @visibleForTesting
   static List<Uri> candidateWebSocketUris(
@@ -227,10 +218,9 @@ class ChatWsService extends ChangeNotifier {
 
   Future<_CandidateConnectionResult> _connectToCandidate(
     Uri uri,
-    int uid,
-    String? password,
     int generation,
   ) async {
+    final uid = AuthState.instance.uid;
     WebSocketChannel? candidateChannel;
     bool isCurrent() => generation == _connectionGeneration;
     _lastAuthFailureCode = null;
@@ -269,7 +259,9 @@ class ChatWsService extends ChangeNotifier {
       if (!isCurrent()) return _CandidateConnectionResult.connectionFailed;
 
       final pubKey = await TfApiClient.instance.getRsaPublicKey();
-      if (!isCurrent() || uid != AuthState.instance.uid) {
+      if (!isCurrent() ||
+          AuthState.instance.uid == null ||
+          AuthState.instance.token == null) {
         if (isCurrent()) _disconnectCleanup();
         return _CandidateConnectionResult.connectionFailed;
       }
@@ -286,7 +278,7 @@ class ChatWsService extends ChangeNotifier {
           'aes_key': base64.encode(encryptedAesKey),
         }),
       );
-      _sendEncrypted(_buildAuthLoginPayload(uid, password));
+      _sendEncrypted(_buildAuthLoginPayload());
 
       final success = await completer.future.timeout(
         const Duration(seconds: 10),

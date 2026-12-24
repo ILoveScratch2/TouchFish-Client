@@ -5,7 +5,8 @@ import 'dart:ui' show FlutterView, ImageFilter;
 import 'package:flutter/cupertino.dart' show CupertinoLocalizations;
 import 'package:flutter/foundation.dart' show kDebugMode, kIsWeb;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show LogicalKeyboardKey;
+import 'package:flutter/services.dart'
+    show BrowserContextMenu, LogicalKeyboardKey;
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
@@ -47,7 +48,6 @@ import 'services/server_connection_status_service.dart';
 import 'services/ip_override_service.dart';
 import 'services/lock_service.dart';
 import 'services/lock_screen_visibility_service.dart';
-import 'services/snackbar_service.dart';
 import 'services/file_cache_service.dart';
 import 'utils/talker.dart';
 import 'widgets/app_alert_dialog.dart';
@@ -101,6 +101,10 @@ Widget _buildErrorWidget(FlutterErrorDetails details) {
 Future<void> main() async {
   await runZonedGuarded(() async {
     WidgetsFlutterBinding.ensureInitialized();
+    if (kIsWeb) {
+      // Web 端右键交给应用自绘上下文菜单，禁用浏览器默认右键菜单避免双菜单叠加
+      await BrowserContextMenu.disableContextMenu();
+    }
     // 优雅一点提示
     // 而且这样一个 bug 不会整页全 BOOM
     ErrorWidget.builder = _buildErrorWidget;
@@ -458,7 +462,6 @@ class _TouchFishAppState extends State<TouchFishApp>
   );
   bool _didShowStartupResetNotice = false;
   bool _didStartSavedSessionRestore = false;
-  bool _didShowDeprecationNotice = false;
   bool _sessionEndDialogScheduled = false;
   late bool _wasLoggedIn;
   RsaKeyCheckResult? _pendingRestoreKeyCheck;
@@ -481,7 +484,6 @@ class _TouchFishAppState extends State<TouchFishApp>
     WidgetsBinding.instance.addObserver(this);
     _wasLoggedIn = AuthState.instance.isLoggedIn;
     AuthState.instance.sessionListenable.addListener(_onAuthStateChanged);
-    AuthState.instance.addListener(_onAuthNotice);
     CallService.instance.init();
     unawaited(AppNotificationService.instance.initialize(_router));
     BackgroundPermissionService.instance.installNotificationRouteHandler();
@@ -604,24 +606,9 @@ class _TouchFishAppState extends State<TouchFishApp>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     AuthState.instance.sessionListenable.removeListener(_onAuthStateChanged);
-    AuthState.instance.removeListener(_onAuthNotice);
     NotificationService.instance.stopPolling();
     ForumPendingService.instance.stopWatching();
     super.dispose();
-  }
-
-  /// 服务器 deprecation note
-  void _onAuthNotice() {
-    final notice = AuthState.instance.deprecationNotice;
-    if (notice == null || notice.isEmpty) {
-      _didShowDeprecationNotice = false;
-      return;
-    }
-    if (_didShowDeprecationNotice) return;
-    _didShowDeprecationNotice = true;
-    final navigatorContext = _router.routerDelegate.navigatorKey.currentContext;
-    if (navigatorContext == null || !navigatorContext.mounted) return;
-    TouchFishSnackbarService.instance.show(notice);
   }
 
   void _onAuthStateChanged() {

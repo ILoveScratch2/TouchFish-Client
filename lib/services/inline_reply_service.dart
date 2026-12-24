@@ -23,14 +23,11 @@ class InlineReplyService {
     _notificationsInitialized = true;
   }
 
-  /// 解析快捷回复所需的凭据；null 表示这个 isolate 里没有可用凭据。
+  /// 解析快捷回复所需的凭据
   ///
-  /// 通知栏动作可能跑在后台 isolate（见 `onNotificationActionBackground`），
-  /// 那里不会执行 `main()`，[AuthState] 必须自己初始化一次；
-  /// 而且 `init()` 只填 `rememberedUid` / `rememberedPassword`，
-  /// `uid` / `password` 仍是空的（后者是已登录会话才有的运行时值）。
+  /// 通知栏动作可能在后台 isolate（见 onNotificationActionBackground）
   @visibleForTesting
-  static Future<({int uid, String password})?> resolveCredentials() async {
+  static Future<({int uid, String token})?> resolveCredentials() async {
     final auth = AuthState.instance;
     if (auth.uid == null && auth.rememberedUid == null) {
       try {
@@ -41,11 +38,9 @@ class InlineReplyService {
       }
     }
     final uid = auth.uid ?? auth.rememberedUid;
-    if (uid == null) return null;
-    final password = auth.password ?? auth.rememberedPassword ?? '';
-    // JWT 模式拿不到密码是正常的：请求会走 token，不该被拦
-    if (!auth.isJwtMode && password.isEmpty) return null;
-    return (uid: uid, password: password);
+    final token = auth.token;
+    if (uid == null || token == null || token.isEmpty) return null;
+    return (uid: uid, token: token);
   }
 
   static Future<bool> handle(NotificationResponse response) async {
@@ -70,7 +65,7 @@ class InlineReplyService {
 
     final result = await TfApiClient.instance.sendMessage(
       credentials.uid,
-      credentials.password,
+      '',
       recipient: roomId,
       content: input,
       clientMid: 'c${DateTime.now().microsecondsSinceEpoch}',

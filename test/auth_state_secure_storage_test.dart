@@ -62,11 +62,12 @@ void main() {
     expect(prefs.getString('auth_refresh_token'), isNull,
         reason: 'refresh token 不得继续留在明文 prefs');
     expect(prefs.getString('auth_password'), isNull,
-        reason: '密码不得继续留在明文 prefs');
+        reason: '旧版密码不得继续留在明文 prefs');
 
     expect(store['auth_token'], 'plain-token');
     expect(store['auth_refresh_token'], 'plain-refresh');
-    expect(store['auth_password'], 'plain-pw');
+    expect(store['auth_password'], isNull,
+        reason: '旧版密码应被清理，不再迁移到安全存储');
 
     // 会话本身仍然可用（迁移不丢登录态）
     expect(AuthState.instance.token, 'plain-token');

@@ -150,10 +150,6 @@ class AppLocalizationsOch extends AppLocalizations {
   String get loginErrorSessionLimit => '登入裝置數量已達上限';
 
   @override
-  String get loginDegradedToLegacy =>
-      '此伺服器不支援 JWT 認證，已自動降級為相容登入（UID + PASSWORD）';
-
-  @override
   String get sessionExpiredMessage => '登錄已過期，請重新登錄';
 
   @override
@@ -1682,12 +1678,6 @@ class AppLocalizationsOch extends AppLocalizations {
 
   @override
   String get adminServerAuthDescription => '定客戶端登入認證之方式。';
-
-  @override
-  String get adminServerFieldLegacyAuth => '許舊版 UID+PASSWORD 登入';
-
-  @override
-  String get adminServerLegacyAuthDescription => '閉之則唯受 JWT 認證，舊版客戶端不能登。';
 
   @override
   String get adminServerFieldJwtExpires => 'JWT 之有效期（秒）';
@@ -3343,16 +3333,6 @@ class AppLocalizationsOch extends AppLocalizations {
   String get debugApiTesterMethodPost => 'POST';
 
   @override
-  String get debugApiTesterUseCredentials => '附今所登之據';
-
-  @override
-  String get debugApiTesterUseCredentialsDescription =>
-      '自加今之 uid 與 password 於今次所提交之參。';
-
-  @override
-  String get debugApiTesterNoCredentials => '今無可用之登據。';
-
-  @override
   String get debugApiTesterUseToken => '攜 JWT Token';
 
   @override
@@ -3425,9 +3405,6 @@ class AppLocalizationsOch extends AppLocalizations {
 
   @override
   String get debugApiTesterInvalidBody => '請求之體須為 JSON 之象。';
-
-  @override
-  String get debugApiTesterCredentialsUnavailable => '未得今之登據。';
 
   @override
   String get forumTitle => '論壇';
@@ -5811,13 +5788,6 @@ class AppLocalizationsOch extends AppLocalizations {
 
   @override
   String get settingsRsaKeysDesc => '管理已存之伺服器 RSA 公鑰，查閱當前伺服器之密鑰 SHA';
-
-  @override
-  String get settingsLegacyAuthTitle => '相容性：使用 UID 與 PASSWORD 作為登入選項（不建議）';
-
-  @override
-  String get settingsLegacyAuthDesc =>
-      '開啟後使用舊版認證方式登入與請求，僅於連接舊版或不支援 JWT 之伺服器時使用';
 
   @override
   String get rsaKeyManagement => 'RSA 密鑰管理';

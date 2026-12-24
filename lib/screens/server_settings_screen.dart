@@ -75,13 +75,11 @@ class _ServerSettingsScreenState extends State<ServerSettingsScreen> {
   bool _emailEnabled = false;
   bool _smtpUseSsl = true;
   bool _reverseProxyEnabled = false;
-  bool _legacyAuthEnabled = true;
   bool _allowRegister = true;
   bool _platformAuthEnabled = false;
-  /// 共享令牌不回显：只标记"服务端是否已配置"，用于切换输入框的提示文案
+  /// 共享令牌不回显
   bool _platformAuthTokenConfigured = false;
-  /// 显式清除已配置的令牌。空输入框默认表示"不修改"，清除必须勾选此处，
-  /// 免得管理员不小心清空输入框就把令牌删了。
+  /// 显式清除已配置的令牌
   bool _platformAuthTokenClear = false;
   bool _isLoading = true;
   bool _isSaving = false;
@@ -98,8 +96,8 @@ class _ServerSettingsScreenState extends State<ServerSettingsScreen> {
   static const _captchaProviders = ['image', 'turnstile', 'hcaptcha', 'recaptcha'];
   static const _fileDownloadModes = ['redirect', 'proxy'];
 
-  /// 客户端字段 key → 服务端 `settings_spec` 的 snake_case key。
-  /// 未列出的字段（客户端本地管理，如验证码密钥/端口/限流）不受 spec 过滤。
+  /// 客户端字段 key 
+  /// 服务端 `settings_spec` 的 snake_case key
   static const Map<String, String> _specKeyMap = {
     'serverName': 'server_name',
     'captcha': 'captcha',
@@ -119,7 +117,6 @@ class _ServerSettingsScreenState extends State<ServerSettingsScreen> {
     'smtpUseSsl': 'smtp_use_ssl',
     'reverseProxyEnabled': 'reverse_proxy_enabled',
     'proxyCount': 'proxy_count',
-    'legacyAuthEnabled': 'legacy_auth_enabled',
     'jwtExpiresSeconds': 'jwt_expires_seconds',
     'jwtRefreshExpiresSeconds': 'jwt_refresh_expires_seconds',
     'jwtMaxPerUser': 'jwt_max_per_user',
@@ -265,7 +262,7 @@ class _ServerSettingsScreenState extends State<ServerSettingsScreen> {
   bool get _canManageServer {
     return AuthState.instance.currentUser?.isRoot == true &&
         AuthState.instance.uid != null &&
-        (AuthState.instance.password != null || AuthState.instance.isJwtMode);
+        AuthState.instance.token != null;
   }
 
   void _applySettings(TfServerConfig settings) {
@@ -323,7 +320,6 @@ class _ServerSettingsScreenState extends State<ServerSettingsScreen> {
     _verifyEmailController.text = settings.verifyEmail ?? '';
     _emailPasswordController.clear();
     _defaultJoinTargetsController.text = settings.defaultJoinTargets.join(' ');
-    _legacyAuthEnabled = settings.legacyAuthEnabled ?? true;
     _jwtExpiresSecondsController.text =
         (settings.jwtExpiresSeconds ?? 604800).toString();
     _jwtMaxPerUserController.text =
@@ -379,7 +375,6 @@ class _ServerSettingsScreenState extends State<ServerSettingsScreen> {
     'emailEnabled': _emailEnabled,
     'smtpUseSsl': _smtpUseSsl,
     'reverseProxyEnabled': _reverseProxyEnabled,
-    'legacyAuthEnabled': _legacyAuthEnabled,
     'allowRegister': _allowRegister,
     'platformAuthEnabled': _platformAuthEnabled,
     'platformAuthTokenClear': _platformAuthTokenClear,
@@ -770,7 +765,6 @@ class _ServerSettingsScreenState extends State<ServerSettingsScreen> {
         reverseProxyEnabled: _reverseProxyEnabled,
         proxyCount: _reverseProxyEnabled ? proxyCount : 1,
         defaultJoinTargets: defaultJoinTargets,
-        legacyAuthEnabled: _legacyAuthEnabled,
         jwtExpiresSeconds: jwtExpiresSeconds,
         jwtRefreshExpiresSeconds: jwtRefreshExpiresSeconds,
         jwtMaxPerUser: jwtMaxPerUser,
@@ -1580,21 +1574,6 @@ class _ServerSettingsScreenState extends State<ServerSettingsScreen> {
         ),
       ),
       // 认证与令牌
-      _SettingField(
-        key: 'legacyAuthEnabled',
-        section: _SettingsSection.auth,
-        label: (l10n) => l10n.adminServerFieldLegacyAuth,
-        keywords: const ['legacy', 'auth', 'uid', 'password'],
-        build: (context, l10n) => _switchField(
-          value: _legacyAuthEnabled,
-          title: l10n.adminServerFieldLegacyAuth,
-          subtitle: l10n.adminServerLegacyAuthDescription,
-          onChanged: (value) {
-            setState(() => _legacyAuthEnabled = value);
-            _handleFieldChanged();
-          },
-        ),
-      ),
       _SettingField(
         key: 'jwtExpiresSeconds',
         section: _SettingsSection.auth,

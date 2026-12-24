@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../models/settings_service.dart';
 import '../models/user_profile.dart';
 import '../utils/talker.dart';
 import 'api/tf_api_client.dart';
@@ -51,24 +50,18 @@ class AuthState extends ChangeNotifier {
   static const _kTokenExpiresAtKey = 'auth_token_expires_at';
   static const _kRefreshTokenKey = 'auth_refresh_token';
   static const _kRefreshExpiresAtKey = 'auth_refresh_expires_at';
-  static const _kPasswordKey = 'auth_password';
+  static const _kLegacyPasswordKey = 'auth_password';
 
   UserProfile? _currentUser;
   int? _uid;
-  String? _password;
   String? _token;
   int? _tokenExpiresAt;
   String? _refreshToken;
   int? _refreshExpiresAt;
-  TfAuthMode _authMode = TfAuthMode.jwt;
   int _sessionEpoch = 0;
-  bool _degradedToLegacy = false;
-  String? _deprecationNotice;
-  bool _deprecationNoticeShown = false;
   Future<_AuthAttemptOutcome>? _reloginFuture;
   int? _rememberedUid;
   String? _rememberedUsername;
-  String? _rememberedPassword;
   SavedSessionRestoreStatus _savedSessionRestoreStatus =
       SavedSessionRestoreStatus.idle;
   RestoreFailureReason _restoreFailureReason = RestoreFailureReason.none;
@@ -89,20 +82,13 @@ class AuthState extends ChangeNotifier {
   /// 通知栏快捷回复这类后台 isolate 不会执行 `main()`
   int? get rememberedUid => _rememberedUid;
 
-  /// JWT 模式下若内存密码不可用（token 恢复会话），返回空串占位
-  String? get password =>
-      _password ?? (isJwtMode ? '' : null);
+  String? get password => _uid == null ? null : '';
   String? get token => _token;
   int? get tokenExpiresAt => _tokenExpiresAt;
   String? get refreshToken => _refreshToken;
-  TfAuthMode get authMode => _authMode;
-  bool get isJwtMode => _authMode == TfAuthMode.jwt && _token != null;
-  bool get degradedToLegacy => _degradedToLegacy;
-  String? get deprecationNotice => _deprecationNotice;
   String? get rememberedUsername => _rememberedUsername;
-  String? get rememberedPassword => _rememberedPassword;
   bool get hasStoredCredentials =>
-      _rememberedUid != null && (_rememberedPassword != null || _token != null);
+      _rememberedUid != null && _token != null;
   bool get isAwaitingSavedSession =>
       hasStoredCredentials &&
       !isLoggedIn &&
@@ -145,16 +131,11 @@ class AuthState extends ChangeNotifier {
     _tokenExpiresAt = prefs.getInt(_kTokenExpiresAtKey);
     _refreshExpiresAt = prefs.getInt(_kRefreshExpiresAtKey);
     await _loadSecrets(prefs);
-    if (_rememberedUid != null && _token == null && _rememberedPassword == null) {
+    if (_rememberedUid != null && _token == null) {
       await _reloadSecretsFromSecure();
     }
-    _authMode = _token != null ? TfAuthMode.jwt : TfAuthMode.legacy;
-    TfApiClient.instance.setAuthContext(
-      token: _token,
-      legacyMode: !isJwtMode,
-    );
+    TfApiClient.instance.setAuthContext(token: _token);
     TfApiClient.instance.setTokenExpiredHandler(relogin);
-    TfApiClient.instance.setAuthNoteHandler(_handleAuthNote);
     _savedSessionRestoreStatus = SavedSessionRestoreStatus.idle;
     _restoreFailureReason = RestoreFailureReason.none;
   }
@@ -165,11 +146,7 @@ class AuthState extends ChangeNotifier {
       if (!await SecureCredentials.instance.probe(force: true)) return;
       final prefs = await SharedPreferences.getInstance();
       await _loadSecrets(prefs);
-      _authMode = _token != null ? TfAuthMode.jwt : TfAuthMode.legacy;
-      TfApiClient.instance.setAuthContext(
-        token: _token,
-        legacyMode: _authMode == TfAuthMode.legacy,
-      );
+      TfApiClient.instance.setAuthContext(token: _token);
     } catch (e) {
       talker.warning('AuthState: reloading secure credentials failed: $e');
     }
@@ -177,22 +154,21 @@ class AuthState extends ChangeNotifier {
 
   Future<void> _loadSecrets(SharedPreferences prefs) async {
     final secure = SecureCredentials.instance;
-    const keys = [_kTokenKey, _kRefreshTokenKey, _kPasswordKey];
+    const keys = [_kTokenKey, _kRefreshTokenKey];
     String? nonEmpty(String? value) =>
         (value == null || value.isEmpty) ? null : value;
 
     if (await secure.probe()) {
+      // 清理历史遗留的密码存储
+      await secure.delete(_kLegacyPasswordKey);
       final stored = await secure.readAll(keys);
       final plaintext = {
         _kTokenKey: nonEmpty(prefs.getString(_kTokenKey)),
         _kRefreshTokenKey: nonEmpty(prefs.getString(_kRefreshTokenKey)),
-        _kPasswordKey: nonEmpty(prefs.getString(_kPasswordKey)),
       };
       _token = plaintext[_kTokenKey] ?? nonEmpty(stored[_kTokenKey]);
       _refreshToken =
           plaintext[_kRefreshTokenKey] ?? nonEmpty(stored[_kRefreshTokenKey]);
-      _rememberedPassword =
-          plaintext[_kPasswordKey] ?? nonEmpty(stored[_kPasswordKey]);
 
       for (final key in keys) {
         final value = plaintext[key];
@@ -216,18 +192,19 @@ class AuthState extends ChangeNotifier {
           );
         }
       }
-      return;
+    } else {
+      // 平台不支持安全存储
+      _token = prefs.getString(_kTokenKey);
+      _refreshToken = prefs.getString(_kRefreshTokenKey);
+      if (_token != null) {
+        talker.warning(
+          'AuthState: secure storage unavailable, credentials stay in '
+          'SharedPreferences on this platform',
+        );
+      }
     }
-    // 平台不支持安全存储
-    _token = prefs.getString(_kTokenKey);
-    _refreshToken = prefs.getString(_kRefreshTokenKey);
-    _rememberedPassword = prefs.getString(_kPasswordKey);
-    if (_token != null || _rememberedPassword != null) {
-      talker.warning(
-        'AuthState: secure storage unavailable, credentials stay in '
-        'SharedPreferences on this platform',
-      );
-    }
+    // 旧版本曾把密码以明文/安全存储保存，启动时一并清除
+    await prefs.remove(_kLegacyPasswordKey);
   }
 
   Future<bool> restoreSavedSession() async {
@@ -253,20 +230,15 @@ class AuthState extends ChangeNotifier {
     }
 
     final savedUid = _rememberedUid!;
-    final legacyForced = SettingsService.instance.getValue<bool>(
-      'legacyAuthMode',
-      false,
-    );
-
     try {
       final profile = await TfApiClient.instance.getUserByUid(
         savedUid,
         avatarVersion: _avatarVersion,
       );
 
-      if (_token != null && !legacyForced) {
-        // JWT 模式
-        TfApiClient.instance.setAuthContext(token: _token, legacyMode: false);
+      if (_token != null) {
+        // 仅支持 access token 会话恢复
+        TfApiClient.instance.setAuthContext(token: _token);
         var valid = await TfApiClient.instance.validateToken();
         if (valid == null) {
           // 网络/服务器异常
@@ -319,9 +291,7 @@ class AuthState extends ChangeNotifier {
           }
           LocalMessageStore.instance.configureScope(baseUrl, savedUid);
           _uid = savedUid;
-          _password = null;
           _currentUser = profile;
-          _authMode = TfAuthMode.jwt;
           _rememberedUsername ??= profile.username;
           _savedSessionRestoreStatus = SavedSessionRestoreStatus.succeeded;
           _restoreFailureReason = RestoreFailureReason.none;
@@ -351,69 +321,11 @@ class AuthState extends ChangeNotifier {
           'AuthState.restoreSavedSession: saved JWT was rejected by the server '
           '(${_restoreFailureReason.name}).',
         );
-      } else if (_rememberedPassword != null) {
-        // 旧版（兼容）模式
-        final savedPassword = _rememberedPassword!;
-        final result = await TfApiClient.instance.login(
-          savedUid,
-          savedPassword,
-          legacyMode: true,
-        );
-        if (result.error == null && profile != null) {
-          // 多开互斥
-          final acquired = await MultiInstanceGuard.instance.acquire(
-            uid: savedUid,
-            username: profile.username,
-          );
-          if (!acquired) {
-            talker.info(
-              'AuthState.restoreSavedSession: (server, uid=$savedUid) already held by another instance.',
-            );
-            _restoreFailureReason = RestoreFailureReason.duplicateSession;
-            _savedSessionRestoreStatus = SavedSessionRestoreStatus.failed;
-            _notifySessionChanged();
-            return false;
-          }
-          if (epoch != _sessionEpoch) {
-            unawaited(MultiInstanceGuard.instance.release());
-            talker.info(
-              'AuthState.restoreSavedSession: session changed during legacy restore, dropped.',
-            );
-            return false;
-          }
-          final baseUrl = await TfApiClient.instance.getBaseUrl();
-          LocalMessageStore.instance.configureScope(baseUrl, savedUid);
-          _uid = savedUid;
-          _password = savedPassword;
-          _token = null;
-          _tokenExpiresAt = null;
-          _refreshToken = null;
-          _refreshExpiresAt = null;
-          _currentUser = profile;
-          _authMode = TfAuthMode.legacy;
-          _rememberedUsername ??= profile.username;
-          TfApiClient.instance.setAuthContext(
-            token: null,
-            legacyMode: true,
-          );
-          _savedSessionRestoreStatus = SavedSessionRestoreStatus.succeeded;
-          _restoreFailureReason = RestoreFailureReason.none;
-
-          final prefs = await SharedPreferences.getInstance();
-          await _persistCredentials(
-            prefs,
-            uid: savedUid,
-            username: _rememberedUsername ?? profile.username,
-            password: savedPassword,
-          );
-
-          _notifySessionChanged();
-          unawaited(refreshProfile());
-          return true;
-        }
+      } else {
+        // 旧版 uid+password 恢复已移除，没有 access token 即无法恢复会话
         _restoreFailureReason = RestoreFailureReason.credentials;
         talker.warning(
-          'AuthState.restoreSavedSession: saved session was rejected by the server.',
+          'AuthState.restoreSavedSession: no access token for uid=$savedUid.',
         );
       }
     } catch (e, stackTrace) {
@@ -427,13 +339,12 @@ class AuthState extends ChangeNotifier {
     }
 
     _uid = null;
-    _password = null;
     _token = null;
     _tokenExpiresAt = null;
     _refreshToken = null;
     _refreshExpiresAt = null;
     _currentUser = null;
-    TfApiClient.instance.setAuthContext(token: null, legacyMode: true);
+    TfApiClient.instance.setAuthContext(token: null);
     _savedSessionRestoreStatus = SavedSessionRestoreStatus.failed;
     _notifySessionChanged();
     return false;
@@ -473,18 +384,9 @@ class AuthState extends ChangeNotifier {
       final uid = int.tryParse(profile.uid);
       if (uid == null) return 'serverError';
 
-      final legacyForced = SettingsService.instance.getValue<bool>(
-        'legacyAuthMode',
-        false,
-      );
-      final result = await TfApiClient.instance.login(
-        uid,
-        password,
-        legacyMode: legacyForced,
-      );
-
-      if (result.error != null) {
-        return switch (result.error!) {
+      final result = await TfApiClient.instance.login(uid, password);
+      if (result.error != null || result.token == null) {
+        return switch (result.error) {
           'authFailed' => 'invalidCredentials',
           'tokenLimitReached' => 'sessionLimitReached',
           'pendingActivation' => 'pendingActivation',
@@ -499,34 +401,18 @@ class AuthState extends ChangeNotifier {
         username: profile.username,
       );
       if (!acquired) {
-        if (result.mode == TfAuthMode.jwt && result.token != null) {
-          unawaited(TfApiClient.instance.logoutCurrentToken(result.token!));
-        }
+        unawaited(TfApiClient.instance.logoutCurrentToken(result.token!));
         talker.info(
           'AuthState.login: (server, uid=$uid) already held by another instance; rejecting.',
         );
         return 'duplicateLogin';
       }
 
-      _degradedToLegacy = result.degraded;
-      if (result.mode == TfAuthMode.jwt && result.token != null) {
-        _token = result.token;
-        _tokenExpiresAt = result.expiresAt;
-        _refreshToken = result.refreshToken;
-        _refreshExpiresAt = result.refreshExpiresAt;
-        _authMode = TfAuthMode.jwt;
-      } else {
-        _token = null;
-        _tokenExpiresAt = null;
-        _refreshToken = null;
-        _refreshExpiresAt = null;
-        _authMode = TfAuthMode.legacy;
-      }
-      _password = password;
-      TfApiClient.instance.setAuthContext(
-        token: _token,
-        legacyMode: _authMode == TfAuthMode.legacy,
-      );
+      _token = result.token;
+      _tokenExpiresAt = result.expiresAt;
+      _refreshToken = result.refreshToken;
+      _refreshExpiresAt = result.refreshExpiresAt;
+      TfApiClient.instance.setAuthContext(token: _token);
 
       final baseUrl = await TfApiClient.instance.getBaseUrl();
       // 会话落定
@@ -536,8 +422,6 @@ class AuthState extends ChangeNotifier {
       _currentUser = profile;
       _rememberedUid = uid;
       _rememberedUsername = profile.username;
-      _rememberedPassword =
-          _authMode == TfAuthMode.legacy ? password : null;
       _savedSessionRestoreStatus = SavedSessionRestoreStatus.idle;
       _restoreFailureReason = RestoreFailureReason.none;
       _sessionEndedNotice = false;
@@ -549,13 +433,10 @@ class AuthState extends ChangeNotifier {
         prefs,
         uid: uid,
         username: profile.username,
-        password: _rememberedPassword,
       );
 
-      // 启动 token 自动刷新（JWT 模式）
-      if (_authMode == TfAuthMode.jwt) {
-        TokenRefreshManager.instance.startAutoRefresh(_tokenExpiresAt);
-      }
+      // 启动 token 自动刷新
+      TokenRefreshManager.instance.startAutoRefresh(_tokenExpiresAt);
 
       _notifySessionChanged();
       return null;
@@ -568,21 +449,14 @@ class AuthState extends ChangeNotifier {
   /// 用外部登录平台（TouchFish Auth）的凭据换取本服务器会话
   Future<String?> loginWithExternalSession(String externalToken) async {
     final previousToken = _token;
-    final previousMode = _authMode;
-    final previousDegraded = _degradedToLegacy;
     String? issuedToken;
     var committed = false;
 
     void rollback() {
       if (committed) return;
-      TfApiClient.instance.setAuthContext(
-        token: previousToken,
-        legacyMode: previousMode == TfAuthMode.legacy,
-      );
+      TfApiClient.instance.setAuthContext(token: previousToken);
       // 同步切回
       _token = previousToken;
-      _authMode = previousMode;
-      _degradedToLegacy = previousDegraded;
       if (issuedToken != null) {
         unawaited(TfApiClient.instance.logoutCurrentToken(issuedToken));
       }
@@ -602,11 +476,11 @@ class AuthState extends ChangeNotifier {
           _ => 'networkError',
         };
       }
-      if (result.mode != TfAuthMode.jwt || result.token == null) {
+      if (result.token == null || result.refreshToken == null) {
         return 'serverError';
       }
       issuedToken = result.token;
-      TfApiClient.instance.setAuthContext(token: result.token, legacyMode: false);
+      TfApiClient.instance.setAuthContext(token: result.token);
 
       final profile = await TfApiClient.instance.getSelfProfile();
       if (profile == null) {
@@ -633,9 +507,7 @@ class AuthState extends ChangeNotifier {
       _tokenExpiresAt = result.expiresAt;
       _refreshToken = result.refreshToken;
       _refreshExpiresAt = result.refreshExpiresAt;
-      _authMode = TfAuthMode.jwt;
-      _degradedToLegacy = false;
-      TfApiClient.instance.setAuthContext(token: _token, legacyMode: false);
+      TfApiClient.instance.setAuthContext(token: _token);
 
       final baseUrl = await TfApiClient.instance.getBaseUrl();
       // 会话落定
@@ -645,9 +517,6 @@ class AuthState extends ChangeNotifier {
       _currentUser = profile;
       _rememberedUid = uid;
       _rememberedUsername = profile.username;
-      // 不掌握服务器密码
-      _password = null;
-      _rememberedPassword = null;
       _savedSessionRestoreStatus = SavedSessionRestoreStatus.idle;
       _restoreFailureReason = RestoreFailureReason.none;
       _sessionEndedNotice = false;
@@ -659,7 +528,6 @@ class AuthState extends ChangeNotifier {
         prefs,
         uid: uid,
         username: profile.username,
-        password: null,
       );
 
       TokenRefreshManager.instance.startAutoRefresh(_tokenExpiresAt);
@@ -676,8 +544,7 @@ class AuthState extends ChangeNotifier {
 
   /// 静默重登
   Future<bool> relogin([String? triggerErrorCode]) async {
-    if (_uid == null) return false;
-    if (_authMode != TfAuthMode.jwt) return false;
+    if (_uid == null || _token == null) return false;
     final pending = _reloginFuture;
     if (pending != null) {
       final later = _reasonFromErrorCode(triggerErrorCode);
@@ -772,24 +639,8 @@ class AuthState extends ChangeNotifier {
         return _AuthAttemptOutcome.authFailed;
       }
 
-      // refresh token 被拒
-      if (_password == null) return _AuthAttemptOutcome.authFailed;
-      final result = await TfApiClient.instance.login(
-        _uid!,
-        _password!,
-        legacyMode: false,
-      );
-      if (result.error != null || result.token == null) {
-        return result.error == 'networkError'
-            ? _AuthAttemptOutcome.networkError
-            : _AuthAttemptOutcome.authFailed;
-      }
-      if (!await _applyTokenResult(result)) {
-        return _AuthAttemptOutcome.authFailed;
-      }
-      // 重新启动 token 自动刷新
-      TokenRefreshManager.instance.startAutoRefresh(_tokenExpiresAt);
-      return _AuthAttemptOutcome.success;
+      // refresh token 被拒：旧的 uid+password 重登兜底已移除
+      return _AuthAttemptOutcome.authFailed;
     } catch (e) {
       talker.error('AuthState.relogin failed', e);
       return _AuthAttemptOutcome.networkError;
@@ -804,7 +655,7 @@ class AuthState extends ChangeNotifier {
 
   Future<_AuthAttemptOutcome> _refreshAccessTokenOutcome({int? uid}) {
     final targetUid = uid ?? _uid;
-    if (targetUid == null || _authMode != TfAuthMode.jwt) {
+    if (targetUid == null || _token == null) {
       _lastRefreshWasNetworkError = false;
       return Future.value(_AuthAttemptOutcome.authFailed);
     }
@@ -888,15 +739,12 @@ class AuthState extends ChangeNotifier {
     _tokenExpiresAt = result.expiresAt;
     _refreshToken = result.refreshToken ?? _refreshToken;
     _refreshExpiresAt = result.refreshExpiresAt ?? _refreshExpiresAt;
-    _authMode = TfAuthMode.jwt;
-    _degradedToLegacy = false;
-    TfApiClient.instance.setAuthContext(token: _token, legacyMode: false);
+    TfApiClient.instance.setAuthContext(token: _token);
     final prefs = await SharedPreferences.getInstance();
     await _persistCredentials(
       prefs,
       uid: targetUid,
       username: _rememberedUsername ?? _currentUser?.username ?? '',
-      password: null,
     );
     return true;
   }
@@ -906,27 +754,21 @@ class AuthState extends ChangeNotifier {
     TokenRefreshManager.instance.stop();
     _sessionEpoch++;
     // 先快照当前 token 并请求服务器吊销
-    final currentToken = isJwtMode ? _token : null;
+    final currentToken = _token;
     if (currentToken != null) {
       unawaited(TfApiClient.instance.logoutCurrentToken(currentToken));
     }
     _uid = null;
-    _password = null;
     _token = null;
     _tokenExpiresAt = null;
     _refreshToken = null;
     _refreshExpiresAt = null;
     _currentUser = null;
-    _authMode = TfAuthMode.jwt;
-    _degradedToLegacy = false;
-    _deprecationNotice = null;
-    _deprecationNoticeShown = false;
     _rememberedUid = null;
     _rememberedUsername = null;
-    _rememberedPassword = null;
     _savedSessionRestoreStatus = SavedSessionRestoreStatus.idle;
     _restoreFailureReason = RestoreFailureReason.none;
-    TfApiClient.instance.setAuthContext(token: null, legacyMode: true);
+    TfApiClient.instance.setAuthContext(token: null);
     _notifySessionChanged();
     LocalMessageStore.instance.clearScope();
     // 释放多开
@@ -938,11 +780,9 @@ class AuthState extends ChangeNotifier {
   Future<void> refreshProfile() async {
     if (_uid == null) return;
     try {
-      // 本人资料优先走鉴权端点
+      // 本人资料走鉴权端点（access token）
       final profile =
           await TfApiClient.instance.getSelfProfile(
-            uid: _uid,
-            password: _password,
             avatarVersion: _avatarVersion,
           ) ??
           await TfApiClient.instance.getUserByUid(
@@ -962,29 +802,24 @@ class AuthState extends ChangeNotifier {
     _avatarVersion++;
   }
 
-  void _handleAuthNote(String note) {
-    _deprecationNotice = note;
-    if (!_deprecationNoticeShown) {
-      _deprecationNoticeShown = true;
-      _notifySessionChanged();
-    }
-  }
-
   Future<void> _forgetSavedSession() async {
     _rememberedUid = null;
     _rememberedUsername = null;
-    _rememberedPassword = null;
     final prefs = await SharedPreferences.getInstance();
     await _clearStorage(prefs);
   }
 
   Future<void> _clearStorage(SharedPreferences prefs) async {
-    for (final key in const [_kTokenKey, _kRefreshTokenKey, _kPasswordKey]) {
+    for (final key in const [
+      _kTokenKey,
+      _kRefreshTokenKey,
+      _kLegacyPasswordKey,
+    ]) {
       await SecureCredentials.instance.delete(key);
     }
     await prefs.remove('auth_uid');
     await prefs.remove('auth_username');
-    await prefs.remove('auth_password');
+    await prefs.remove(_kLegacyPasswordKey);
     await prefs.remove(_kTokenKey);
     await prefs.remove(_kTokenExpiresAtKey);
     await prefs.remove(_kRefreshTokenKey);
@@ -1017,12 +852,11 @@ class AuthState extends ChangeNotifier {
     SharedPreferences prefs, {
     required int uid,
     required String username,
-    required String? password,
   }) async {
     await prefs.setInt('auth_uid', uid);
     await prefs.setString('auth_username', username);
     final hasSecure = await SecureCredentials.instance.probe();
-    if (_authMode == TfAuthMode.jwt && _token != null) {
+    if (_token != null) {
       await _writeSecret(prefs, hasSecure, _kTokenKey, _token!);
       if (_tokenExpiresAt != null) {
         await prefs.setInt(_kTokenExpiresAtKey, _tokenExpiresAt!);
@@ -1040,18 +874,14 @@ class AuthState extends ChangeNotifier {
         await _deleteSecret(prefs, hasSecure, _kRefreshTokenKey);
         await prefs.remove(_kRefreshExpiresAtKey);
       }
-      await _deleteSecret(prefs, hasSecure, _kPasswordKey);
     } else {
-      if (password != null) {
-        await _writeSecret(prefs, hasSecure, _kPasswordKey, password);
-      } else {
-        await _deleteSecret(prefs, hasSecure, _kPasswordKey);
-      }
       await _deleteSecret(prefs, hasSecure, _kTokenKey);
       await prefs.remove(_kTokenExpiresAtKey);
       await _deleteSecret(prefs, hasSecure, _kRefreshTokenKey);
       await prefs.remove(_kRefreshExpiresAtKey);
     }
+    // 旧版密码存储已废弃，持久化时顺手清理
+    await _deleteSecret(prefs, hasSecure, _kLegacyPasswordKey);
   }
 
   /// 敏感字段：安全存储可用就写安全存储，并在 prefs 里删掉同名键。

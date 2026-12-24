@@ -38,7 +38,7 @@ class _DefaultAssetsScreenState extends State<DefaultAssetsScreen> {
   bool get _canManageAssets {
     return AuthState.instance.currentUser?.hasAdminAccess == true &&
         AuthState.instance.uid != null &&
-        AuthState.instance.password != null;
+        AuthState.instance.token != null;
   }
 
   Future<void> _loadServerInfo({bool showError = false}) async {

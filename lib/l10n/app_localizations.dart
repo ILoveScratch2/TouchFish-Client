@@ -376,12 +376,6 @@ abstract class AppLocalizations {
   /// **'Too many logged-in devices'**
   String get loginErrorSessionLimit;
 
-  /// No description provided for @loginDegradedToLegacy.
-  ///
-  /// In en, this message translates to:
-  /// **'This server does not support JWT auth. Automatically fell back to legacy login (UID + PASSWORD)'**
-  String get loginDegradedToLegacy;
-
   /// No description provided for @sessionExpiredMessage.
   ///
   /// In en, this message translates to:
@@ -3387,18 +3381,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Controls how clients authenticate.'**
   String get adminServerAuthDescription;
-
-  /// No description provided for @adminServerFieldLegacyAuth.
-  ///
-  /// In en, this message translates to:
-  /// **'Allow legacy UID + PASSWORD login'**
-  String get adminServerFieldLegacyAuth;
-
-  /// No description provided for @adminServerLegacyAuthDescription.
-  ///
-  /// In en, this message translates to:
-  /// **'When off, only JWT authentication is accepted and legacy clients can\'t log in.'**
-  String get adminServerLegacyAuthDescription;
 
   /// No description provided for @adminServerFieldJwtExpires.
   ///
@@ -6484,24 +6466,6 @@ abstract class AppLocalizations {
   /// **'POST'**
   String get debugApiTesterMethodPost;
 
-  /// No description provided for @debugApiTesterUseCredentials.
-  ///
-  /// In en, this message translates to:
-  /// **'Include current login credentials'**
-  String get debugApiTesterUseCredentials;
-
-  /// No description provided for @debugApiTesterUseCredentialsDescription.
-  ///
-  /// In en, this message translates to:
-  /// **'Append the current uid and password to the submitted parameters.'**
-  String get debugApiTesterUseCredentialsDescription;
-
-  /// No description provided for @debugApiTesterNoCredentials.
-  ///
-  /// In en, this message translates to:
-  /// **'Current login credentials are unavailable.'**
-  String get debugApiTesterNoCredentials;
-
   /// No description provided for @debugApiTesterUseToken.
   ///
   /// In en, this message translates to:
@@ -6645,12 +6609,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Request body must be a JSON object.'**
   String get debugApiTesterInvalidBody;
-
-  /// No description provided for @debugApiTesterCredentialsUnavailable.
-  ///
-  /// In en, this message translates to:
-  /// **'No current login credentials were found.'**
-  String get debugApiTesterCredentialsUnavailable;
 
   /// No description provided for @forumTitle.
   ///
@@ -11127,18 +11085,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Manage saved server RSA public keys and view the current server key SHA'**
   String get settingsRsaKeysDesc;
-
-  /// No description provided for @settingsLegacyAuthTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Compatibility: use UID and PASSWORD as login option (not recommended)'**
-  String get settingsLegacyAuthTitle;
-
-  /// No description provided for @settingsLegacyAuthDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Uses the legacy authentication flow for login and requests. Only needed with old servers or servers without JWT support'**
-  String get settingsLegacyAuthDesc;
 
   /// No description provided for @rsaKeyManagement.
   ///

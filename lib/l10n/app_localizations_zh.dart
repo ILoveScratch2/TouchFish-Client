@@ -150,10 +150,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get loginErrorSessionLimit => '登录设备数量已达上限';
 
   @override
-  String get loginDegradedToLegacy =>
-      '该服务器不支持 JWT 认证，已自动降级为兼容登录（UID + PASSWORD）';
-
-  @override
   String get sessionExpiredMessage => '登录已过期，请重新登录';
 
   @override
@@ -1689,12 +1685,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get adminServerAuthDescription => '控制客户端登录认证方式。';
-
-  @override
-  String get adminServerFieldLegacyAuth => '允许旧版 UID+PASSWORD 登录';
-
-  @override
-  String get adminServerLegacyAuthDescription => '关闭后仅接受 JWT 认证，旧版客户端将无法登录。';
 
   @override
   String get adminServerFieldJwtExpires => 'JWT 有效期（秒）';
@@ -3351,16 +3341,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get debugApiTesterMethodPost => 'POST';
 
   @override
-  String get debugApiTesterUseCredentials => '附带当前登录凭据';
-
-  @override
-  String get debugApiTesterUseCredentialsDescription =>
-      '会把当前 uid 和 password 追加到本次提交的参数中。';
-
-  @override
-  String get debugApiTesterNoCredentials => '当前没有可用的登录凭据。';
-
-  @override
   String get debugApiTesterUseToken => '携带 JWT Token';
 
   @override
@@ -3433,9 +3413,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get debugApiTesterInvalidBody => '请求体必须是 JSON 对象。';
-
-  @override
-  String get debugApiTesterCredentialsUnavailable => '未找到当前登录凭据。';
 
   @override
   String get forumTitle => '论坛';
@@ -5824,13 +5801,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsRsaKeysDesc => '管理已保存的服务器 RSA 公钥，查看当前服务器的密钥 SHA';
-
-  @override
-  String get settingsLegacyAuthTitle => '兼容性：使用 UID 和 PASSWORD 作为登录选项（不推荐）';
-
-  @override
-  String get settingsLegacyAuthDesc =>
-      '开启后使用旧版认证方式登录与请求，仅在与旧版服务器或不支持 JWT 的服务器连接时使用';
 
   @override
   String get rsaKeyManagement => 'RSA 密钥管理';

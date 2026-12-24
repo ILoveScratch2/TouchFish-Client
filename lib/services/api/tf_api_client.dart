@@ -52,43 +52,26 @@ enum GroupJoinRequestOutcome {
   failed,
 }
 
-/// 认证模式：JWT（推荐）或旧版 uid+password。
-enum TfAuthMode { jwt, legacy }
-
 /// /auth/login
 class TfLoginResult {
-  final TfAuthMode mode;
   final String? token;
   final int? expiresAt;
   final String? refreshToken;
   final int? refreshExpiresAt;
   final String? error;
-  final bool degraded;
 
   const TfLoginResult.jwt({
-    required this.token,
-    required this.expiresAt,
-    this.refreshToken,
-    this.refreshExpiresAt,
-  }) : mode = TfAuthMode.jwt,
-       error = null,
-       degraded = false;
-
-  const TfLoginResult.legacy({this.degraded = false})
-    : mode = TfAuthMode.legacy,
-      token = null,
-      expiresAt = null,
-      refreshToken = null,
-      refreshExpiresAt = null,
-      error = null;
+    required String this.token,
+    required int this.expiresAt,
+    required String this.refreshToken,
+    required int this.refreshExpiresAt,
+  }) : error = null;
 
   const TfLoginResult.error(this.error)
-    : mode = TfAuthMode.legacy,
-      token = null,
+    : token = null,
       expiresAt = null,
       refreshToken = null,
-      refreshExpiresAt = null,
-      degraded = false;
+      refreshExpiresAt = null;
 }
 
 /// refresh token
@@ -705,7 +688,6 @@ class TfServerConfig {
   final bool? reverseProxyEnabled;
   final int? proxyCount;
   final List<String> defaultJoinTargets;
-  final bool? legacyAuthEnabled;
   final int? jwtExpiresSeconds;
   final int? jwtRefreshExpiresSeconds;
   final int? jwtMaxPerUser;
@@ -774,7 +756,6 @@ class TfServerConfig {
     this.reverseProxyEnabled,
     this.proxyCount,
     this.defaultJoinTargets = const [],
-    this.legacyAuthEnabled,
     this.jwtExpiresSeconds,
     this.jwtRefreshExpiresSeconds,
     this.jwtMaxPerUser,
@@ -914,7 +895,6 @@ class TfServerConfig {
           (json['default_join_targets'] as List<dynamic>? ?? const [])
               .map((value) => value.toString())
               .toList(),
-      legacyAuthEnabled: json['legacy_auth_enabled'] as bool?,
       jwtExpiresSeconds: _parseOptionalIntValue(json['jwt_expires_seconds']),
       jwtRefreshExpiresSeconds: _parseOptionalIntValue(
         json['jwt_refresh_expires_seconds'],
@@ -1219,24 +1199,18 @@ class TfApiClient {
   String? _cachedAppVersion;
 
   String? _authToken;
-  bool _legacyAuthMode = false;
   Future<bool> Function(String? errorCode)? _tokenExpiredHandler;
-  void Function(String note)? _authNoteHandler;
 
-  void setAuthContext({String? token, required bool legacyMode}) {
+  /// 认证上下文仅接受 access token；旧的 uid+password 模式已移除。
+  void setAuthContext({String? token}) {
     _authToken = token;
-    _legacyAuthMode = legacyMode;
   }
+
+  bool get hasAuthToken => _authToken != null;
 
   void setTokenExpiredHandler(Future<bool> Function(String? errorCode)? handler) {
     _tokenExpiredHandler = handler;
   }
-
-  void setAuthNoteHandler(void Function(String note)? handler) {
-    _authNoteHandler = handler;
-  }
-
-  bool get isJwtAuthActive => _authToken != null && !_legacyAuthMode;
 
   Future<String> _appVersion() async {
     if (_cachedAppVersion != null) return _cachedAppVersion!;
@@ -1543,14 +1517,16 @@ class TfApiClient {
     String? tokenOverride,
   }) {
     final fullBody = Map<String, dynamic>.from(body);
-    final token = tokenOverride ?? (isJwtAuthActive ? _authToken : null);
+    final token = tokenOverride ?? _authToken;
     if (token != null && !skipToken) {
       fullBody['token'] = token;
       if (uid != null) fullBody['uid'] = uid;
       return fullBody;
     }
-    if (uid != null) fullBody['uid'] = uid;
-    if (password != null) fullBody['password'] = password;
+    if (skipToken) {
+      if (uid != null) fullBody['uid'] = uid;
+      if (password != null) fullBody['password'] = password;
+    }
     return fullBody;
   }
 
@@ -1745,17 +1721,8 @@ class TfApiClient {
         throw TfRateLimitException(retryAfterSeconds: retryAfter);
       }
     }
-    _captureAuthNote(responseData);
     onDecoded?.call(responseData);
     return plain;
-  }
-
-  void _captureAuthNote(Map<String, dynamic>? data) {
-    if (data == null) return;
-    final note = data['note'];
-    if (note is String && note.isNotEmpty) {
-      _authNoteHandler?.call(note);
-    }
   }
 
   Future<TfDebugRequestResult> debugRequest(
@@ -1944,7 +1911,6 @@ class TfApiClient {
     bool? reverseProxyEnabled,
     int? proxyCount,
     List<String>? defaultJoinTargets,
-    bool? legacyAuthEnabled,
     int? jwtExpiresSeconds,
     int? jwtRefreshExpiresSeconds,
     int? jwtMaxPerUser,
@@ -1990,7 +1956,6 @@ class TfApiClient {
         'reverse_proxy_enabled': ?reverseProxyEnabled,
         'proxy_count': ?proxyCount,
         'default_join_targets': ?defaultJoinTargets,
-        'legacy_auth_enabled': ?legacyAuthEnabled,
         'jwt_expires_seconds': ?jwtExpiresSeconds,
         'jwt_refresh_expires_seconds': ?jwtRefreshExpiresSeconds,
         'jwt_max_per_user': ?jwtMaxPerUser,
@@ -2222,70 +2187,62 @@ class TfApiClient {
     }
   }
 
-  /// 登录。默认优先 JWT
-  Future<TfLoginResult> login(
-    int uid,
-    String password, {
-    bool legacyMode = false,
-  }) async {
+  /// 登录
+  Future<TfLoginResult> login(int uid, String password) async {
     try {
-      final body = <String, dynamic>{};
-      if (!legacyMode) {
-        body['jwt'] = true;
-        // 仅供新服务器识别设备
-        final device = await DeviceIdentityService.instance.get();
-        body['device_id'] = device.deviceId;
-        body['device_name'] = device.deviceName;
-        body['platform'] = device.platform;
-      }
+      final device = await DeviceIdentityService.instance.get();
       final result = await _secretPostInternal(
         '/auth/login',
-        body,
+        {
+          'device_id': device.deviceId,
+          'device_name': device.deviceName,
+          'platform': device.platform,
+        },
         uid: uid,
         password: password,
         skipToken: true,
       );
       final data = _parseJsonMap(result);
-      if (data != null) {
-        final error = data['error'];
-        if (error != null) {
-          final code = switch (error) {
-            'auth_failed' => 'authFailed',
-            'token_limit_reached' => 'tokenLimitReached',
-            'AUTH_FAILED' => 'authFailed',
-            'AUTH_TOKEN_LIMIT_REACHED' => 'tokenLimitReached',
-            'AUTH_INVALID_PASSWORD' => 'authFailed',
-            'pending_activation' => 'pendingActivation',
-            'account_banned' => 'accountBanned',
-            _ => 'serverError',
-          };
-          return TfLoginResult.error(code);
-        }
-        final token = data['token'];
-        if (token is String && token.isNotEmpty) {
-          final refreshToken = data['refresh_token'];
-          final refreshExpiresIn = (data['refresh_expires_in'] as num?)?.toInt();
-          final expiresAt = (data['expires_at'] as num?)?.toInt();
-          return TfLoginResult.jwt(
-            token: token,
-            expiresAt: expiresAt,
-            refreshToken: refreshToken is String && refreshToken.isNotEmpty
-                ? refreshToken
-                : null,
-            refreshExpiresAt: (expiresAt != null && refreshExpiresIn != null)
-                ? expiresAt + refreshExpiresIn
-                : null,
-          );
-        }
-        return TfLoginResult.error('serverError');
+      if (data == null) {
+        return const TfLoginResult.error('serverError');
       }
-      if (_parseBool(result)) {
-        return TfLoginResult.legacy(degraded: !legacyMode);
+      final error = data['error'];
+      if (error != null) {
+        final code = switch (error) {
+          'auth_failed' => 'authFailed',
+          'token_limit_reached' => 'tokenLimitReached',
+          'AUTH_FAILED' => 'authFailed',
+          'AUTH_TOKEN_LIMIT_REACHED' => 'tokenLimitReached',
+          'AUTH_INVALID_PASSWORD' => 'authFailed',
+          'pending_activation' => 'pendingActivation',
+          'PENDING_ACTIVATION' => 'pendingActivation',
+          'account_banned' => 'accountBanned',
+          'ACCOUNT_BANNED' => 'accountBanned',
+          _ => 'serverError',
+        };
+        return TfLoginResult.error(code);
       }
-      return TfLoginResult.error('authFailed');
+      final token = data['token'];
+      final refreshToken = data['refresh_token'];
+      final refreshExpiresIn = (data['refresh_expires_in'] as num?)?.toInt();
+      final expiresAt = (data['expires_at'] as num?)?.toInt();
+      if (token is! String ||
+          token.isEmpty ||
+          refreshToken is! String ||
+          refreshToken.isEmpty ||
+          expiresAt == null ||
+          refreshExpiresIn == null) {
+        return const TfLoginResult.error('serverError');
+      }
+      return TfLoginResult.jwt(
+        token: token,
+        expiresAt: expiresAt,
+        refreshToken: refreshToken,
+        refreshExpiresAt: expiresAt + refreshExpiresIn,
+      );
     } catch (e) {
       talker.error('TfApiClient.login failed', e);
-      return TfLoginResult.error('networkError');
+      return const TfLoginResult.error('networkError');
     }
   }
 
@@ -2321,21 +2278,22 @@ class TfApiClient {
         return TfLoginResult.error(code);
       }
       final token = data['token'];
-      if (token is! String || token.isEmpty) {
-        return TfLoginResult.error('serverError');
-      }
       final refreshToken = data['refresh_token'];
       final refreshExpiresIn = (data['refresh_expires_in'] as num?)?.toInt();
       final expiresAt = (data['expires_at'] as num?)?.toInt();
+      if (token is! String ||
+          token.isEmpty ||
+          refreshToken is! String ||
+          refreshToken.isEmpty ||
+          expiresAt == null ||
+          refreshExpiresIn == null) {
+        return const TfLoginResult.error('serverError');
+      }
       return TfLoginResult.jwt(
         token: token,
         expiresAt: expiresAt,
-        refreshToken: refreshToken is String && refreshToken.isNotEmpty
-            ? refreshToken
-            : null,
-        refreshExpiresAt: (expiresAt != null && refreshExpiresIn != null)
-            ? expiresAt + refreshExpiresIn
-            : null,
+        refreshToken: refreshToken,
+        refreshExpiresAt: expiresAt + refreshExpiresIn,
       );
     } catch (e) {
       talker.error('TfApiClient.loginWithExternalToken failed', e);
@@ -2365,18 +2323,19 @@ class TfApiClient {
         final newRefreshToken = data['refresh_token'];
         final refreshExpiresIn = (data['refresh_expires_in'] as num?)?.toInt();
         final expiresAt = (data['expires_at'] as num?)?.toInt();
+        if (newRefreshToken is! String ||
+            newRefreshToken.isEmpty ||
+            expiresAt == null ||
+            refreshExpiresIn == null) {
+          return const TfRefreshResult(TfRefreshStatus.rejected, null);
+        }
         return TfRefreshResult(
           TfRefreshStatus.success,
           TfLoginResult.jwt(
             token: token,
             expiresAt: expiresAt,
-            refreshToken:
-                newRefreshToken is String && newRefreshToken.isNotEmpty
-                    ? newRefreshToken
-                    : null,
-            refreshExpiresAt: (expiresAt != null && refreshExpiresIn != null)
-                ? expiresAt + refreshExpiresIn
-                : null,
+            refreshToken: newRefreshToken,
+            refreshExpiresAt: expiresAt + refreshExpiresIn,
           ),
         );
       }
@@ -2807,9 +2766,8 @@ class TfApiClient {
   ) async {
     final result = await secretPost(
       '/auth/change_pwd',
-      {'new_pwd': newPassword},
+      {'password': password, 'new_pwd': newPassword},
       uid: uid,
-      password: password,
     );
     return _parseBool(result);
   }
@@ -2817,9 +2775,8 @@ class TfApiClient {
   Future<bool> changeEmail(int uid, String password, String newEmail) async {
     final result = await secretPost(
       '/auth/change_email',
-      {'new_email': newEmail},
+      {'password': password, 'new_email': newEmail},
       uid: uid,
-      password: password,
     );
     return _parseBool(result);
   }
@@ -5689,9 +5646,7 @@ class TfApiClient {
       ServerConnectionStatusService.instance.reportReachable();
       if (response.data == null) return null;
       final plain = await _decryptSecretResponse(response.data!, preparedRequest.aesKey);
-      final data = _parseJsonMap(plain);
-      _captureAuthNote(data);
-      return data;
+      return _parseJsonMap(plain);
     }
 
     try {
