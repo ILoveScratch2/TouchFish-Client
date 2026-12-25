@@ -4,8 +4,8 @@ class AppConstants {
   static const String packageName = 'touchfish_client';
 
   // Default info
-  static const String defaultVersion = '0.5.2';
-  static const String defaultBuildNumber = '52';
+  static const String defaultVersion = '0.5.4';
+  static const String defaultBuildNumber = '54';
 
   // URLs
   static const String documentationUrl = 'https://touchfish.ilovescratch.us.ci';

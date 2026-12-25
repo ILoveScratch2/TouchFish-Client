@@ -1,13 +1,13 @@
 ; ==================================================
 ; Actions 覆盖
 #ifndef AppVersion
-  #define AppVersion "0.5.2"
+  #define AppVersion "0.5.4"
 #endif
 #ifndef BuildNumber
-  #define BuildNumber "52"
+  #define BuildNumber "54"
 #endif
 #ifndef VersionInfoVersion
-  #define VersionInfoVersion "0.5.2.52"
+  #define VersionInfoVersion "0.5.4.54"
 #endif
 ; ==================================================
 
