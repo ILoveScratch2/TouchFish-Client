@@ -2398,6 +2398,8 @@ class TfApiClient {
       final result = await _secretPostInternal(
         '/auth/login',
         {
+          // 服务器 v0.5.4 前仍需要该标记
+          'jwt': true,
           'device_id': device.deviceId,
           'device_name': device.deviceName,
           'platform': device.platform,
