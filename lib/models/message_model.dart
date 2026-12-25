@@ -2,7 +2,16 @@ import 'dart:convert';
 import 'notification_model.dart';
 import 'file_attachment.dart';
 
-enum MessageType { text, image, video, audio, file, mergedForward, forward }
+enum MessageType {
+  text,
+  image,
+  video,
+  audio,
+  file,
+  mergedForward,
+  forward,
+  unsupported,
+}
 
 enum MessageStatus { pending, sent, delivered, failed }
 
@@ -442,6 +451,12 @@ class ChatMessage {
   final DateTime? deletedAt;
   final int? deletedBy;
 
+  /// 服务端下发的原始消息体
+  final Map<String, dynamic>? rawPayload;
+
+  /// 当前客户端无法解析/渲染的消息类型
+  bool get isUnsupported => type == MessageType.unsupported;
+
   /// 最后一次编辑时间
   final DateTime? editedAt;
   final int? roomSeq;
@@ -481,6 +496,7 @@ class ChatMessage {
     this.isDeleted = false,
     this.deletedAt,
     this.deletedBy,
+    this.rawPayload,
     this.editedAt,
     this.roomSeq,
     this.eventKind,
@@ -556,6 +572,7 @@ class ChatMessage {
         a.editedAt == b.editedAt &&
         a.type == b.type &&
         a.contentType == b.contentType &&
+        _sameRawPayload(a.rawPayload, b.rawPayload) &&
         _sameMergedForward(a.mergedForward, b.mergedForward) &&
         _sameForwardedMessage(a.forwardedMessage, b.forwardedMessage) &&
         a.senderUid == b.senderUid &&
@@ -580,6 +597,19 @@ class ChatMessage {
       if (a[i] != b[i]) return false;
     }
     return true;
+  }
+
+  static bool _sameRawPayload(
+    Map<String, dynamic>? a,
+    Map<String, dynamic>? b,
+  ) {
+    if (identical(a, b)) return true;
+    if (a == null || b == null) return false;
+    try {
+      return jsonEncode(a) == jsonEncode(b);
+    } catch (_) {
+      return false;
+    }
   }
 
   static bool _samePreview(QuotedMessagePreview? a, QuotedMessagePreview? b) {
@@ -715,6 +745,7 @@ class ChatMessage {
     bool? isDeleted,
     DateTime? deletedAt,
     int? deletedBy,
+    Map<String, dynamic>? rawPayload,
     DateTime? editedAt,
     int? roomSeq,
     String? eventKind,
@@ -750,6 +781,7 @@ class ChatMessage {
       isDeleted: isDeleted ?? this.isDeleted,
       deletedAt: deletedAt ?? this.deletedAt,
       deletedBy: deletedBy ?? this.deletedBy,
+      rawPayload: rawPayload ?? this.rawPayload,
       editedAt: editedAt ?? this.editedAt,
       roomSeq: roomSeq ?? this.roomSeq,
       eventKind: eventKind ?? this.eventKind,
@@ -850,6 +882,42 @@ class ChatMessage {
         .toList();
 
     final rawContentType = (json['content_type'] as String?) ?? '';
+    final knownEvent =
+        event == 'message.plain' ||
+        event == 'message.file' ||
+        event == 'message.forward' ||
+        event == 'message.redirect';
+    final knownContentType =
+        rawContentType.isEmpty ||
+        rawContentType == 'plain' ||
+        rawContentType == 'file' ||
+        rawContentType == 'forward' ||
+        rawContentType == 'redirect';
+    if (!knownEvent || !knownContentType) {
+      return ChatMessage(
+        id: id,
+        mid: mid,
+        clientMid: clientMid,
+        senderUid: suid,
+        text: '',
+        timestamp: dt,
+        isMe: isMe,
+        senderName: resolvedName,
+        senderAvatar: senderAvatar,
+        type: MessageType.unsupported,
+        contentType: rawContentType.isEmpty ? 'unsupported' : rawContentType,
+        rawPayload: Map<String, dynamic>.from(json),
+        mentionedUids: mentionedUids,
+        mentionsMe: json['mentions_me'] as bool? ?? false,
+        shouldAlert: json['should_alert'] as bool?,
+        quoteMid: quotePreview?.mid,
+        quotePreview: quotePreview,
+        forwardedMid: forwardedMid,
+        forwardPreview: forwardPreview,
+        editedAt: _dateTimeFromServer(json['edited_at']),
+        roomSeq: roomSeq,
+      );
+    }
     if (event == 'message.redirect' || rawContentType == 'redirect') {
       final mergedForward = MergedForwardPreview.parse(content);
       return ChatMessage(
@@ -1356,6 +1424,32 @@ class ChatMessage {
       );
     }
 
+    if (contentType != 'plain') {
+      return ChatMessage(
+        id:
+            mid?.toString() ??
+            '${dt.millisecondsSinceEpoch}-${senderUid ?? 0}-${clientMid ?? roomSeq?.toString() ?? ''}',
+        mid: mid,
+        clientMid: clientMid,
+        senderUid: senderUid,
+        text: '',
+        timestamp: dt,
+        isMe: isMe,
+        senderName: senderName,
+        type: MessageType.unsupported,
+        contentType: contentType.isEmpty ? 'unsupported' : contentType,
+        rawPayload: Map<String, dynamic>.from(json),
+        mentionedUids: mentionedUids,
+        mentionsMe: mentionedUids.contains(myUid),
+        quoteMid: quoteMid,
+        quotePreview: quotePreview,
+        forwardedMid: forwardedMid,
+        forwardPreview: forwardPreview,
+        editedAt: _dateTimeFromServer(json['edited_at']),
+        roomSeq: roomSeq,
+      );
+    }
+
     return ChatMessage(
       id:
           mid?.toString() ??
@@ -1406,6 +1500,7 @@ class ChatMessage {
       'isDeleted': isDeleted,
       if (deletedAt != null) 'deletedAt': deletedAt!.millisecondsSinceEpoch,
       if (editedAt != null) 'editedAt': editedAt!.millisecondsSinceEpoch,
+      if (rawPayload != null) 'rawPayload': rawPayload,
       'deletedBy': deletedBy,
       'roomSeq': roomSeq,
       if (media != null)
@@ -1452,7 +1547,22 @@ class ChatMessage {
         : MessageStatus.sent;
     var type = rawType >= 0 && rawType < MessageType.values.length
         ? MessageType.values[rawType]
-        : MessageType.text;
+        : MessageType.unsupported;
+    var contentType = json['contentType'] as String? ?? 'plain';
+    if (const {
+      'plain',
+      'file',
+      'forward',
+      'redirect',
+      'event',
+    }.contains(contentType) == false) {
+      type = MessageType.unsupported;
+    }
+    final rawPayload = json['rawPayload'] is Map
+        ? Map<String, dynamic>.from(json['rawPayload'] as Map)
+        : (type == MessageType.unsupported
+              ? Map<String, dynamic>.from(json)
+              : null);
     if (type == MessageType.file && media != null) {
       final name = media.fileName;
       if (name != null && name.isNotEmpty) {
@@ -1497,7 +1607,8 @@ class ChatMessage {
       senderAvatar: json['senderAvatar'] as String?,
       type: type,
       media: media,
-      contentType: json['contentType'] as String? ?? 'plain',
+      contentType: contentType,
+      rawPayload: rawPayload,
       mergedForward: json['mergedForward'] is Map
           ? MergedForwardPreview.fromMap(
               Map<String, dynamic>.from(json['mergedForward'] as Map),

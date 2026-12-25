@@ -392,6 +392,31 @@ class LocalMessageStore {
     return null;
   }
 
+  /// 单会话内本地搜索
+  Future<List<ChatMessage>> searchInRoom(
+    String roomId,
+    String query, {
+    int limit = 200,
+  }) async {
+    final scope = _requireScope();
+    final normalized = query.trim().toLowerCase();
+    if (normalized.isEmpty) return [];
+    await _awaitPendingWrites(scope, roomId);
+    final prefs = await SharedPreferences.getInstance();
+    final messages = await _loadMessages(prefs, scope, roomId);
+    final hits =
+        messages
+            .where(
+              (message) =>
+                  !message.isDeleted &&
+                  message.text.toLowerCase().contains(normalized),
+            )
+            .toList()
+          ..sort((a, b) => b.timestamp.compareTo(a.timestamp));
+    if (hits.length > limit) return hits.sublist(0, limit);
+    return hits;
+  }
+
   Future<List<LocalMessageSearchResult>> searchAllRooms(
     String query, {
     int limit = 200,

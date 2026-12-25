@@ -2839,5 +2839,8 @@
   "fileDownloadHttpError": "Download failed (HTTP {status})",
   "@fileDownloadHttpError": {"placeholders": {"status": {"type": "int"}}},
   "fileDownloadWriteFailed": "Failed to save file. Check disk space or write permissions",
-  "fileDownloadInvalidUrl": "Invalid download URL"
+  "fileDownloadInvalidUrl": "Invalid download URL",
+  "messageUnsupported": "This message type is not supported by the current version. Please try updating.",
+  "messageUnsupportedViewRaw": "View raw message",
+  "messageUnsupportedHideRaw": "Hide raw message"
 }

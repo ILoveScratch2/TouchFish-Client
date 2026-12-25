@@ -273,10 +273,32 @@ class VideoViewerState extends State<VideoViewer> with RouteAware {
           fit: StackFit.expand,
           children: [
             if (widget.posterUrl != null)
-              Image.network(
-                widget.posterUrl!,
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => const SizedBox.shrink(),
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final dpr = MediaQuery.devicePixelRatioOf(context);
+                  int? w;
+                  int? h;
+                  if (constraints.hasBoundedWidth && constraints.maxWidth > 0) {
+                    w = (constraints.maxWidth * dpr).round().clamp(1, 1920);
+                  }
+                  if (constraints.hasBoundedHeight &&
+                      constraints.maxHeight > 0) {
+                    h = (constraints.maxHeight * dpr).round().clamp(1, 1920);
+                  }
+                  final base = NetworkImage(widget.posterUrl!);
+                  return Image(
+                    image: (w == null && h == null)
+                        ? base
+                        : ResizeImage(
+                            base,
+                            width: w,
+                            height: h,
+                            policy: ResizeImagePolicy.fit,
+                          ),
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                  );
+                },
               ),
             if (widget.posterUrl != null)
               const DecoratedBox(

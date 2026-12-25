@@ -2698,5 +2698,8 @@
   "fileDownloadHttpError": "文件下載未成（HTTP {status}）",
   "@fileDownloadHttpError": {"placeholders": {"status": {"type": "int"}}},
   "fileDownloadWriteFailed": "文件保存未成，請檢查磁盤空間或寫入權限",
-  "fileDownloadInvalidUrl": "下載地址無效"
+  "fileDownloadInvalidUrl": "下載地址無效",
+  "messageUnsupported": "當前版本不支援該類型訊息，請嘗試升級版本",
+  "messageUnsupportedViewRaw": "查看原始訊息體",
+  "messageUnsupportedHideRaw": "收起原始訊息體"
 }

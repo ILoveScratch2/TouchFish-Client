@@ -24,6 +24,7 @@ String mediaTypeLabel(MessageType type, AppLocalizations l10n) {
     MessageType.video => l10n.mediaVideoMessage,
     MessageType.audio => l10n.mediaAudioMessage,
     MessageType.file => l10n.mediaFileMessage,
+    MessageType.unsupported => l10n.messageUnsupported,
     _ => '',
   };
 }
@@ -52,6 +53,7 @@ String mediaPreviewText(
 /// 一条消息面向用户的完整文本
 String messagePlainText(ChatMessage message, AppLocalizations l10n) {
   if (message.isDeleted) return l10n.messageRecalled;
+  if (message.isUnsupported) return l10n.messageUnsupported;
   final forward = message.forwardedMessage;
   if (forward != null) {
     if (forward.contentType == 'redirect') return l10n.forwardCompositeMessage;
@@ -98,6 +100,10 @@ String _plainText({
   String? mergedForwardRoomName,
 }) {
   final trimmed = raw.trim();
+
+  if (type == MessageType.unsupported) {
+    return l10n.messageUnsupported;
+  }
 
   if (type != null && type != MessageType.text) {
     if (type == MessageType.forward) {

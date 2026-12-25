@@ -12939,6 +12939,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Invalid download URL'**
   String get fileDownloadInvalidUrl;
+
+  /// No description provided for @messageUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'This message type is not supported by the current version. Please try updating.'**
+  String get messageUnsupported;
+
+  /// No description provided for @messageUnsupportedViewRaw.
+  ///
+  /// In en, this message translates to:
+  /// **'View raw message'**
+  String get messageUnsupportedViewRaw;
+
+  /// No description provided for @messageUnsupportedHideRaw.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide raw message'**
+  String get messageUnsupportedHideRaw;
 }
 
 class _AppLocalizationsDelegate

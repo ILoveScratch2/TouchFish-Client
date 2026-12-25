@@ -681,6 +681,8 @@ class _LoginScreenState extends State<LoginScreen> {
         child: Image.network(
           logoUrl,
           fit: BoxFit.contain,
+          // 64px logo 不按原图解码
+          cacheWidth: (64 * MediaQuery.devicePixelRatioOf(context)).round(),
           errorBuilder: (context, error, stackTrace) => Image.asset(
             'assets/logo.png',
             width: 64,

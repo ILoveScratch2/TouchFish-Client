@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -1747,6 +1748,9 @@ class _MessageBubbleState extends State<_MessageBubbleContent>
               colorScheme,
               textTheme,
             ),
+            MessageType.unsupported => _UnsupportedMessageView(
+              message: widget.message,
+            ),
             MessageType.forward ||
             MessageType.text => _buildTextMessage(
               context,
@@ -2666,6 +2670,114 @@ class _EditedMark extends StatelessWidget {
     return Text(
       l10n?.chatMessageEdited ?? '',
       style: style?.copyWith(color: color),
+    );
+  }
+}
+
+/// 当前版本无法识别的消息类型
+class _UnsupportedMessageView extends HookWidget {
+  const _UnsupportedMessageView({required this.message});
+
+  final ChatMessage message;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final expanded = useState(false);
+    final rawPayload = message.rawPayload;
+    String? rawText;
+    if (rawPayload != null) {
+      try {
+        rawText = const JsonEncoder.withIndent('  ').convert(rawPayload);
+      } catch (_) {
+        rawText = rawPayload.toString();
+      }
+    }
+
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 520),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 1),
+                child: Icon(
+                  Icons.info_outline,
+                  size: 16,
+                  color: colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  l10n.messageUnsupported,
+                  style: textTheme.bodyMedium?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (rawText != null && rawText.isNotEmpty) ...[
+            const SizedBox(height: 2),
+            TextButton.icon(
+              onPressed: () => expanded.value = !expanded.value,
+              style: TextButton.styleFrom(
+                foregroundColor: colorScheme.primary,
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                minimumSize: const Size(0, 30),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                visualDensity: VisualDensity.compact,
+              ),
+              icon: Icon(
+                expanded.value ? Icons.expand_less : Icons.code,
+                size: 16,
+              ),
+              label: Text(
+                expanded.value
+                    ? l10n.messageUnsupportedHideRaw
+                    : l10n.messageUnsupportedViewRaw,
+                style: textTheme.labelMedium,
+              ),
+            ),
+            if (expanded.value)
+              Container(
+                width: double.infinity,
+                constraints: const BoxConstraints(maxHeight: 240),
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: colorScheme.surfaceContainerHighest.withValues(
+                    alpha: 0.65,
+                  ),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: colorScheme.outlineVariant),
+                ),
+                child: SingleChildScrollView(
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: SelectableText(
+                      rawText,
+                      contextMenuBuilder: buildAppSelectableTextContextMenu,
+                      style: TextStyle(
+                        fontFamily: 'monospace',
+                        fontSize: 12,
+                        height: 1.4,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ],
+      ),
     );
   }
 }

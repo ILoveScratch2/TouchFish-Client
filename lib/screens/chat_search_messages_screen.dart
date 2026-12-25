@@ -116,18 +116,11 @@ class _ChatSearchMessagesScreenState extends State<ChatSearchMessagesScreen> {
 
     // 本地
     try {
-      final local = await ChatDataService.instance.getSearchableMessages(
+      final hits = await ChatDataService.instance.searchLocalMessagesInRoom(
         widget.roomId,
+        query,
       );
       if (!mounted || seq != _searchSeq) return;
-      final normalized = query.toLowerCase();
-      final hits = local
-          .where(
-            (message) =>
-                !message.isDeleted &&
-                message.text.toLowerCase().contains(normalized),
-          )
-          .toList();
       setState(() => _appendResults(hits));
     } catch (e) {
       talker.warning('ChatSearchMessages: local search failed', e);

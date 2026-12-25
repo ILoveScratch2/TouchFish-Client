@@ -140,6 +140,16 @@ class _StickerImageState extends State<StickerImage> {
     });
   }
 
+  /// 贴图最大解码边长
+  static const int _maxDecodeEdge = 512;
+
+  static int? _clampDecodeEdge(double? logical, double dpr) {
+    if (logical == null || !logical.isFinite || logical <= 0) return null;
+    final px = (logical * dpr).round();
+    if (px <= 0) return null;
+    return px > _maxDecodeEdge ? _maxDecodeEdge : px;
+  }
+
   @override
   Widget build(BuildContext context) {
     if (!_autoLoad && _payload == null) {
@@ -181,12 +191,34 @@ class _StickerImageState extends State<StickerImage> {
           case DetectedFileType.bmp:
           case DetectedFileType.webp:
           case DetectedFileType.unknown:
-            return Image.memory(
-              payload.bytes,
-              fit: widget.fit,
-              gaplessPlayback: true,
-              errorBuilder: (_, _, _) =>
-                  widget.error ?? const Icon(Icons.broken_image_outlined),
+            return LayoutBuilder(
+              builder: (context, constraints) {
+                final dpr = MediaQuery.devicePixelRatioOf(context);
+                final decodeWidth = _clampDecodeEdge(
+                  constraints.hasBoundedWidth ? constraints.maxWidth : null,
+                  dpr,
+                );
+                final decodeHeight = _clampDecodeEdge(
+                  constraints.hasBoundedHeight ? constraints.maxHeight : null,
+                  dpr,
+                );
+                ImageProvider provider = MemoryImage(payload.bytes);
+                if (decodeWidth != null || decodeHeight != null) {
+                  provider = ResizeImage(
+                    provider,
+                    width: decodeWidth,
+                    height: decodeHeight,
+                    policy: ResizeImagePolicy.fit,
+                  );
+                }
+                return Image(
+                  image: provider,
+                  fit: widget.fit,
+                  gaplessPlayback: true,
+                  errorBuilder: (_, _, _) =>
+                      widget.error ?? const Icon(Icons.broken_image_outlined),
+                );
+              },
             );
         }
       },

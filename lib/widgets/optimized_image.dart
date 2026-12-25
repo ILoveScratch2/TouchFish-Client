@@ -7,6 +7,14 @@ import '../services/file_cache_service.dart';
 import '../utils/blurhash_utils.dart';
 import 'media/image_error_view.dart';
 
+/// 单边解码上限
+const int kMaxImageDecodeEdge = 4096;
+
+int? _clampedDecodeEdge(int? edge) {
+  if (edge == null || edge <= 0) return null;
+  return edge > kMaxImageDecodeEdge ? kMaxImageDecodeEdge : edge;
+}
+
 /// 计算图片解码的缓存！
 ({int? width, int? height}) imageDecodeSize(
   double devicePixelRatio, {
@@ -15,12 +23,14 @@ import 'media/image_error_view.dart';
 }) {
   if (kIsWeb) return (width: null, height: null);
   return (
-    width: width != null && width > 0
-        ? (width * devicePixelRatio).round()
-        : null,
-    height: height != null && height > 0
-        ? (height * devicePixelRatio).round()
-        : null,
+    width: _clampedDecodeEdge(
+      width != null && width > 0 ? (width * devicePixelRatio).round() : null,
+    ),
+    height: _clampedDecodeEdge(
+      height != null && height > 0
+          ? (height * devicePixelRatio).round()
+          : null,
+    ),
   );
 }
 
@@ -41,9 +51,7 @@ ImageProvider resizedImageProvider(
   );
 }
 
-/// 按实际渲染尺寸下采样解码的图片。
-///
-/// 网络图片通过磁盘缓存（FileCacheService）加载，支持离线查看。
+/// 按实际渲染尺寸下采样解码的图片
 class OptimizedImage extends StatefulWidget {
   final ImageProvider provider;
   final BoxFit fit;
@@ -55,8 +63,7 @@ class OptimizedImage extends StatefulWidget {
 
   final String? blurhash;
 
-  /// 显式尺寸：给定后按此尺寸约束布局，并按该尺寸下采样解码
-  /// （用于头像/缩略图等已知尺寸场景）。为空时按父级约束自适应。
+  /// 显式尺寸
   final double? width;
   final double? height;
 
@@ -162,9 +169,12 @@ class _OptimizedImageState extends State<OptimizedImage> {
           imageUrl: thumbUrl,
           cacheManager: _cacheManager,
           fit: widget.fit,
+          // 缩略图同样按显示尺寸下采样
+          memCacheWidth: _cachedDecodeSize?.width,
+          memCacheHeight: _cachedDecodeSize?.height,
           fadeInDuration: const Duration(milliseconds: 150),
           placeholder: (context, url) => const SizedBox.shrink(),
-          // 缩略图缺失/未生成时静默回退到 blurhash/底色，不显示错误块
+          // 缩略图缺失/未生成时静默回退到 blurhash/底色
           errorWidget: (context, url, error) => const SizedBox.shrink(),
         ),
       ],

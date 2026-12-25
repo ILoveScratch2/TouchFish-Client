@@ -242,6 +242,24 @@ class _ImageLightboxState extends State<ImageLightbox> {
         cacheManager: FileCacheService.instance.cacheManager,
       );
 
+  /// 按当前 vp 物理像素
+  ImageProvider _boundPhotoProvider(
+    BuildContext context,
+    ImageProvider provider,
+  ) {
+    if (kIsWeb) return provider;
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final size = MediaQuery.sizeOf(context);
+    final maxWidth = (size.width * dpr * 2).round().clamp(1, 4096);
+    final maxHeight = (size.height * dpr * 2).round().clamp(1, 4096);
+    return ResizeImage(
+      provider,
+      width: maxWidth,
+      height: maxHeight,
+      policy: ResizeImagePolicy.fit,
+    );
+  }
+
   /// 失败
   ImageErrorWidgetBuilder _photoErrorBuilder(LightboxImageItem item) =>
       (context, error, stackTrace) =>
@@ -452,7 +470,7 @@ class _ImageLightboxState extends State<ImageLightbox> {
     }
   }
 
-  PhotoViewGalleryPageOptions _pageOptions(int index) {
+  PhotoViewGalleryPageOptions _pageOptions(BuildContext context, int index) {
     final item = _items[index];
     final isHero = index == widget.initialIndex && widget.heroTag.isNotEmpty;
     final syncProvider = _resolveProviderSync(item);
@@ -482,7 +500,7 @@ class _ImageLightboxState extends State<ImageLightbox> {
             children: [
               background,
               PhotoView(
-                imageProvider: provider,
+                imageProvider: _boundPhotoProvider(context, provider),
                 controller: controller,
                 basePosition: Alignment.center,
                 minScale: PhotoViewComputedScale.contained * 0.9,
@@ -502,7 +520,7 @@ class _ImageLightboxState extends State<ImageLightbox> {
       }
       return PhotoViewGalleryPageOptions.customChild(
         child: PhotoView(
-          imageProvider: provider,
+          imageProvider: _boundPhotoProvider(context, provider),
           controller: controller,
           basePosition: Alignment.center,
           minScale: PhotoViewComputedScale.contained * 0.9,
@@ -545,7 +563,10 @@ class _ImageLightboxState extends State<ImageLightbox> {
               children: [
                 ?background,
                 PhotoView(
-                  imageProvider: _thumbnailProvider(thumbUrl),
+                  imageProvider: _boundPhotoProvider(
+                    context,
+                    _thumbnailProvider(thumbUrl),
+                  ),
                   controller: controller,
                   basePosition: Alignment.center,
                   minScale: PhotoViewComputedScale.contained * 0.9,
@@ -571,7 +592,10 @@ class _ImageLightboxState extends State<ImageLightbox> {
               }
               final file = fileSnapshot.data;
               return PhotoView(
-                imageProvider: file != null ? FileImage(file) : NetworkImage(url),
+                imageProvider: _boundPhotoProvider(
+                  context,
+                  file != null ? FileImage(file) : NetworkImage(url),
+                ),
                 controller: controller,
                 basePosition: Alignment.center,
                 minScale: PhotoViewComputedScale.contained * 0.9,
@@ -800,7 +824,7 @@ class _ImageLightboxState extends State<ImageLightbox> {
                   _revealControls();
                   _ensureBlurhash(_items[index]);
                 },
-                builder: (context, index) => _pageOptions(index),
+                builder: (context, index) => _pageOptions(context, index),
                 loadingBuilder: (context, event) {
                   if (event == null || event.expectedTotalBytes == null) {
                     return const Center(

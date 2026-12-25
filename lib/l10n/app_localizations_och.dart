@@ -6759,4 +6759,13 @@ class AppLocalizationsOch extends AppLocalizations {
 
   @override
   String get fileDownloadInvalidUrl => '下載地址無效';
+
+  @override
+  String get messageUnsupported => '當前版本不支援該類型訊息，請嘗試升級版本';
+
+  @override
+  String get messageUnsupportedViewRaw => '查看原始訊息體';
+
+  @override
+  String get messageUnsupportedHideRaw => '收起原始訊息體';
 }

@@ -979,6 +979,103 @@ class LocalMessageStore {
     return results;
   }
 
+  /// 单会话内本地搜索
+  Future<List<ChatMessage>> searchInRoom(
+    String roomId,
+    String query, {
+    int limit = 200,
+  }) async {
+    final scope = _requireScope();
+    final trimmed = query.trim();
+    if (trimmed.isEmpty) return [];
+    final server = scope.server;
+    final uid = scope.uid;
+    try {
+      await _db(server, uid);
+      final dbPath = await _databasePath(server, uid);
+      final rawRows = await Isolate.run(
+        () => _searchRoomRowsInIsolate(
+          dbPath,
+          server,
+          uid,
+          roomId,
+          trimmed,
+          limit,
+        ),
+      );
+      final results = <ChatMessage>[];
+      for (final payload in rawRows) {
+        try {
+          results.add(
+            ChatMessage.fromJson(
+              jsonDecode(payload as String) as Map<String, dynamic>,
+              activeUid: uid,
+            ),
+          );
+        } catch (_) {}
+      }
+      return results;
+    } catch (e) {
+      talker.warning(
+        'LocalMessageStore: room isolate search failed, falling back: $e',
+      );
+    }
+
+    final db = await _db(server, uid);
+    ResultSet rows;
+    if (trimmed.runes.length >= _ftsMinQueryLength) {
+      try {
+        rows = db.select(
+          '''SELECT m.payload FROM message_search_fts f
+             JOIN message_search s ON s.rowid = f.rowid
+             JOIN messages m
+               ON m.server_key = s.server_key AND m.uid = s.uid
+              AND m.room_id = s.room_id AND m.message_key = s.message_key
+             WHERE message_search_fts MATCH ?
+               AND s.server_key = ? AND s.uid = ? AND s.room_id = ?
+             ORDER BY m.timestamp DESC LIMIT ?''',
+          [_ftsPhrase(trimmed), server, uid, roomId, limit],
+        );
+      } catch (e) {
+        talker.warning(
+          'LocalMessageStore: FTS room search failed, falling back: $e',
+        );
+        rows = _substringSearchInRoom(db, server, uid, roomId, trimmed, limit);
+      }
+    } else {
+      rows = _substringSearchInRoom(db, server, uid, roomId, trimmed, limit);
+    }
+    final results = <ChatMessage>[];
+    for (final row in rows) {
+      try {
+        results.add(
+          ChatMessage.fromJson(
+            jsonDecode(row['payload'] as String) as Map<String, dynamic>,
+            activeUid: uid,
+          ),
+        );
+      } catch (_) {}
+    }
+    return results;
+  }
+
+  ResultSet _substringSearchInRoom(
+    Database db,
+    String server,
+    int uid,
+    String roomId,
+    String query,
+    int limit,
+  ) {
+    return db.select(
+      '''SELECT payload FROM messages
+         WHERE server_key = ? AND uid = ? AND room_id = ?
+           AND $contentSubstringMatch
+         ORDER BY timestamp DESC LIMIT ?''',
+      [server, uid, roomId, query.toLowerCase(), limit],
+    );
+  }
+
   /// 子串扫描
   ResultSet _substringSearch(
     Database db,
@@ -999,6 +1096,62 @@ class LocalMessageStore {
   /// trigram FTS 的子串查询
   String _ftsPhrase(String query) =>
       '"${query.replaceAll('"', '""')}"';
+}
+
+/// 在后台 isolate 执行单会话搜索
+List<Object?> _searchRoomRowsInIsolate(
+  String dbPath,
+  String server,
+  int uid,
+  String roomId,
+  String query,
+  int limit,
+) {
+  final db = sqlite3.open(dbPath);
+  try {
+    db.execute('PRAGMA busy_timeout = 10000');
+    ResultSet rows;
+    if (query.runes.length >= LocalMessageStore._ftsMinQueryLength) {
+      try {
+        rows = db.select(
+          '''SELECT m.payload FROM message_search_fts f
+             JOIN message_search s ON s.rowid = f.rowid
+             JOIN messages m
+               ON m.server_key = s.server_key AND m.uid = s.uid
+              AND m.room_id = s.room_id AND m.message_key = s.message_key
+             WHERE message_search_fts MATCH ?
+               AND s.server_key = ? AND s.uid = ? AND s.room_id = ?
+             ORDER BY m.timestamp DESC LIMIT ?''',
+          [
+            '"${query.replaceAll('"', '""')}"',
+            server,
+            uid,
+            roomId,
+            limit,
+          ],
+        );
+      } catch (_) {
+        rows = db.select(
+          '''SELECT payload FROM messages
+             WHERE server_key = ? AND uid = ? AND room_id = ?
+               AND ${LocalMessageStore.contentSubstringMatch}
+             ORDER BY timestamp DESC LIMIT ?''',
+          [server, uid, roomId, query.toLowerCase(), limit],
+        );
+      }
+    } else {
+      rows = db.select(
+        '''SELECT payload FROM messages
+           WHERE server_key = ? AND uid = ? AND room_id = ?
+             AND ${LocalMessageStore.contentSubstringMatch}
+           ORDER BY timestamp DESC LIMIT ?''',
+        [server, uid, roomId, query.toLowerCase(), limit],
+      );
+    }
+    return [for (final row in rows) row['payload']];
+  } finally {
+    db.dispose();
+  }
 }
 
 /// 在后台 isolate 执行搜索

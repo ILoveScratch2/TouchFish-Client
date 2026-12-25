@@ -7152,4 +7152,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get fileDownloadInvalidUrl => 'Invalid download URL';
+
+  @override
+  String get messageUnsupported =>
+      'This message type is not supported by the current version. Please try updating.';
+
+  @override
+  String get messageUnsupportedViewRaw => 'View raw message';
+
+  @override
+  String get messageUnsupportedHideRaw => 'Hide raw message';
 }

@@ -168,6 +168,13 @@ class TfChatListItem {
     if (lastDeleted) return null;
     if (lastContentType == 'redirect') return MessageType.mergedForward;
     if (lastContentType == 'forward') return MessageType.forward;
+    if (lastContentType != null &&
+        lastContentType!.isNotEmpty &&
+        lastContentType != 'plain' &&
+        lastContentType != 'file' &&
+        lastContentType != 'event') {
+      return MessageType.unsupported;
+    }
     if (lastContentType != 'file') return MessageType.text;
     final file = lastFile;
     if (file == null) return MessageType.file;

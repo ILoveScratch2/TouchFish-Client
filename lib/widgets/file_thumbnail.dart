@@ -49,6 +49,10 @@ class _FileThumbnailState extends State<FileThumbnail> {
         imageUrl: url,
         cacheManager: cache.cacheManager,
         fit: BoxFit.cover,
+        memCacheWidth:
+            (widget.size * MediaQuery.devicePixelRatioOf(context)).round(),
+        memCacheHeight:
+            (widget.size * MediaQuery.devicePixelRatioOf(context)).round(),
         fadeInDuration: const Duration(milliseconds: 150),
         placeholder: (context, url) => widget.fallback,
         errorWidget: (context, url, error) => widget.fallback,

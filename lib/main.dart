@@ -50,6 +50,8 @@ import 'services/lock_service.dart';
 import 'services/lock_screen_visibility_service.dart';
 import 'services/file_cache_service.dart';
 import 'utils/talker.dart';
+import 'utils/image_cache_budget.dart';
+import 'widgets/foreground_ticker_mode.dart';
 import 'widgets/app_alert_dialog.dart';
 import 'widgets/rsa_key_prompts.dart';
 import 'widgets/app_virtual_keyboard.dart';
@@ -101,6 +103,8 @@ Widget _buildErrorWidget(FlutterErrorDetails details) {
 Future<void> main() async {
   await runZonedGuarded(() async {
     WidgetsFlutterBinding.ensureInitialized();
+    // 全局图片内存缓存硬上限：解码后的 RGBA 位图是最大的常驻内存项
+    TfImageCacheBudget.apply();
     if (kIsWeb) {
       // Web 端右键交给应用自绘上下文菜单，禁用浏览器默认右键菜单避免双菜单叠加
       await BrowserContextMenu.disableContextMenu();
@@ -501,6 +505,11 @@ class _TouchFishAppState extends State<TouchFishApp>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    // 退到后台/被遮挡时释放已解码图片
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      TfImageCacheBudget.trimOnMemoryPressure();
+    }
     if (state != AppLifecycleState.resumed) return;
     if (!kIsWeb && Platform.isAndroid) {
       unawaited(LockScreenVisibilityService.instance.applyFromSettings());
@@ -508,6 +517,11 @@ class _TouchFishAppState extends State<TouchFishApp>
     if (AuthState.instance.isLoggedIn) {
       unawaited(PresenceService.instance.refreshFriends());
     }
+  }
+
+  @override
+  void didHaveMemoryPressure() {
+    TfImageCacheBudget.trimOnMemoryPressure();
   }
 
   Future<void> _runStartupChecks() async {
@@ -1134,8 +1148,24 @@ class _TouchFishAppState extends State<TouchFishApp>
                                 sigmaX: backgroundImageBlur,
                                 sigmaY: backgroundImageBlur,
                               ),
-                              child: Image.file(
-                                File(backgroundImagePath!),
+                              child: Image(
+                                // 背景图只按屏幕物理像素解码
+                                image: ResizeImage(
+                                  FileImage(File(backgroundImagePath!)),
+                                  width:
+                                      (MediaQuery.sizeOf(context).width *
+                                              MediaQuery.devicePixelRatioOf(
+                                                context,
+                                              ))
+                                          .round(),
+                                  height:
+                                      (MediaQuery.sizeOf(context).height *
+                                              MediaQuery.devicePixelRatioOf(
+                                                context,
+                                              ))
+                                          .round(),
+                                  policy: ResizeImagePolicy.fit,
+                                ),
                                 fit: BoxFit.cover,
                                 filterQuality: FilterQuality.medium,
                                 errorBuilder: (context, error, stackTrace) =>
@@ -1171,7 +1201,11 @@ class _TouchFishAppState extends State<TouchFishApp>
               );
             }
             // 标题栏在导航之外
-            return WindowFrame(title: AppConstants.appName, child: app);
+            // 失焦/后台时暂停动画与动态图片帧解码（TickerMode）
+            return WindowFrame(
+              title: AppConstants.appName,
+              child: ForegroundTickerMode(child: app),
+            );
           },
         );
       },

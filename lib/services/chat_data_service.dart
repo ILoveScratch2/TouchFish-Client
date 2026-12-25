@@ -191,6 +191,49 @@ class ChatDataService extends ChangeNotifier {
   int get _maxCachedRooms =>
       SettingsService.instance.getValue<int>('maxCachedRooms', 50);
 
+  /// 所有缓存房间合计的消息条数预算
+  int get _maxCachedMessagesTotal =>
+      SettingsService.instance.getValue<int>('maxCachedMessagesTotal', 5000);
+
+  /// 超出总预算时
+  void _enforceMessageBudget() {
+    final budget = _maxCachedMessagesTotal;
+    if (budget <= 0) return;
+    var total = 0;
+    for (final history in _messageCache.values) {
+      total += history.length;
+    }
+    if (total <= budget) return;
+    final ordered = _cacheAccessOrder.toList(growable: false);
+    final extra = _messageCache.keys.where(
+      (roomId) => !_cacheAccessOrder.contains(roomId),
+    );
+    for (final roomId in [...ordered, ...extra]) {
+      if (total <= budget) return;
+      if (_messageCache.length <= 1) return;
+      final history = _messageCache[roomId];
+      if (history == null) {
+        _cacheAccessOrder.remove(roomId);
+        continue;
+      }
+      _messageCache.remove(roomId);
+      _cacheAccessOrder.remove(roomId);
+      _activeHistoryReads.remove(roomId);
+      total -= history.length;
+      _midToRoom.removeWhere((_, room) => room == roomId);
+      _hashToRooms.removeWhere((_, rooms) {
+        rooms.remove(roomId);
+        return rooms.isEmpty;
+      });
+      _pendingClientMidRooms.removeWhere((_, room) => room == roomId);
+      _notifyRoom(roomId);
+      talker.info(
+        'ChatDataService: evicted message cache for room $roomId '
+        '(messages budget=$budget, remaining=${_messageCache.length} rooms)',
+      );
+    }
+  }
+
   void addRoomListener(String roomId, VoidCallback listener) {
     _roomListeners.putIfAbsent(roomId, () => []).add(listener);
   }
@@ -261,6 +304,7 @@ class ChatDataService extends ChangeNotifier {
         'ChatDataService: evicted message cache for room $oldest (limit=$limit)',
       );
     }
+    _enforceMessageBudget();
     _evictUsersIfNeeded();
   }
 
@@ -375,6 +419,43 @@ class ChatDataService extends ChangeNotifier {
       return _fillSenderInfo((await refreshMessagesForContact(roomId)).messages);
     }
     return _fillSenderInfo(merged);
+  }
+
+  /// 在单个会话内按关键字搜索本地消息（磁盘索引 + 内存缓存），
+  /// 结果按时间倒序、最多 [limit] 条，避免把整间历史全部读入内存。
+  Future<List<ChatMessage>> searchLocalMessagesInRoom(
+    String roomId,
+    String query, {
+    int limit = 200,
+  }) async {
+    final trimmed = query.trim();
+    if (trimmed.isEmpty) return const [];
+    final normalized = trimmed.toLowerCase();
+    final persisted = await _localStore.searchInRoom(
+      roomId,
+      trimmed,
+      limit: limit,
+    );
+    final byKey = <String, ChatMessage>{
+      for (final message in persisted) message.localIdentityKey: message,
+    };
+    final cached = _messageCache[roomId];
+    if (cached != null) {
+      for (final message in cached) {
+        if (message.isDeleted) continue;
+        if (!message.text.toLowerCase().contains(normalized)) continue;
+        byKey.putIfAbsent(message.localIdentityKey, () => message);
+      }
+    }
+    final results = byKey.values.where((m) => !m.isDeleted).toList()
+      ..sort((a, b) {
+        final byTime = b.timestamp.compareTo(a.timestamp);
+        if (byTime != 0) return byTime;
+        return (b.mid ?? 0).compareTo(a.mid ?? 0);
+      });
+    return _fillSenderInfo(
+      results.length > limit ? results.sublist(0, limit) : results,
+    );
   }
   Future<MessageSearchPage> searchRoomMessagesFromServer(
     String roomId,
@@ -1844,10 +1925,9 @@ class ChatDataService extends ChangeNotifier {
         return;
       }
 
-      if (eventType != 'message.plain' &&
-          eventType != 'message.file' &&
-          eventType != 'message.redirect' &&
-          eventType != 'message.forward') {
+      // 未知的 message.* 事件不丢弃，交给解析层降级为“不支持的消息”，
+      // 以便新服务端新增消息类型时旧客户端仍能给出提示。
+      if (!eventType.startsWith('message.')) {
         return;
       }
 
@@ -2688,7 +2768,13 @@ class ChatDataService extends ChangeNotifier {
       }
       if (identical(updated, messages)) continue;
       _messageCache[id] = RoomMessageHistory(updated);
-      unawaited(_localStore.saveMessages(id, updated));
+      // 只写回真正变化的消息（撤回目标/引用它的消息），
+      // 不再把整间最多 2000 条消息重新编码写库。
+      for (var i = 0; i < updated.length; i++) {
+        if (!identical(updated[i], messages[i])) {
+          unawaited(_localStore.saveMessage(id, updated[i]));
+        }
+      }
       _notifyRoom(id);
       changed = true;
     }

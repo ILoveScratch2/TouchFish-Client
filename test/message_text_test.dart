@@ -211,5 +211,48 @@ void main() {
       expect(message.media?.fileName, '日志.log');
       expect(messagePlainText(message, zh), '[文件]日志.log');
     });
+
+    test('unknown content_type falls back to unsupported message', () {
+      final message = ChatMessage.fromMessageRecord({
+        'mid': 9,
+        'sender_uid': 2,
+        'receiver_uid': 1,
+        'content': '{"question":"未来功能"}',
+        'content_type': 'future_card',
+        'send_time': 1763000000.0,
+      }, 1);
+      expect(message.type, MessageType.unsupported);
+      expect(message.isUnsupported, isTrue);
+      expect(message.contentType, 'future_card');
+      expect(message.rawPayload?['content_type'], 'future_card');
+      expect(messagePlainText(message, zh), zh.messageUnsupported);
+    });
+
+    test('unknown server message event falls back to unsupported message', () {
+      final message = ChatMessage.fromServerMessage({
+        'event': 'message.future_card',
+        'content': '{"question":"未来功能"}',
+        'sender': 'U2',
+        'mid': 10,
+        'time_stamp': 1763000000.0,
+        'content_type': 'future_card',
+      }, myUid: 1);
+      expect(message.type, MessageType.unsupported);
+      expect(message.rawPayload?['event'], 'message.future_card');
+      expect(messagePlainText(message, zh), zh.messageUnsupported);
+    });
+
+    test('unsupported message persists raw payload through toJson/fromJson', () {
+      final original = ChatMessage.fromMessageRecord({
+        'mid': 11,
+        'sender_uid': 2,
+        'content': '{}',
+        'content_type': 'future_card',
+        'send_time': 1763000000.0,
+      }, 1);
+      final restored = ChatMessage.fromJson(original.toJson());
+      expect(restored.type, MessageType.unsupported);
+      expect(restored.rawPayload?['content_type'], 'future_card');
+    });
   });
 }

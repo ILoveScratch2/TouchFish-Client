@@ -6777,4 +6777,13 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get fileDownloadInvalidUrl => '下载地址无效';
+
+  @override
+  String get messageUnsupported => '当前版本不支持该类型消息，请尝试升级版本';
+
+  @override
+  String get messageUnsupportedViewRaw => '查看原始消息体';
+
+  @override
+  String get messageUnsupportedHideRaw => '收起原始消息体';
 }
