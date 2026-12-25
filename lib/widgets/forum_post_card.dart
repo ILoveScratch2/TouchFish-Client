@@ -10,6 +10,7 @@ import '../services/feature_flags.dart';
 import '../services/forum_data_bus.dart';
 import '../services/snackbar_service.dart';
 import '../theme/tokens.dart';
+import '../utils/sticker_syntax.dart';
 import '../utils/talker.dart';
 import 'account/profile_picture.dart';
 import 'forum_attachments.dart';
@@ -18,7 +19,7 @@ import 'sticker_text_renderer.dart';
 import 'support/ticket_compose_sheet.dart';
 
 /// 贴纸渲染
-final _stickerTestPatternFd = RegExp(r':[A-Za-z0-9_]+\+[A-Za-z0-9_-]+:');
+final _stickerTestPatternFd = stickerTestPattern;
 
 enum _PostMenuAction { copy, report, delete }
 

@@ -368,7 +368,7 @@
   "settingsSendModeEnter": "Press Enter to send",
   "settingsSendModeCtrlEnter": "Press Ctrl+Enter to send",  
 
-  "settingsEnableMarkdownTitle": "Render Markdown/LaTeX",
+  "settingsEnableMarkdownTitle": "Render formatted text",
   "settingsEnableMarkdownDesc": "Render Markdown and LaTeX formatted text",
   "settingsChatVoiceButtonTitle": "Voice button in input bar",
   "settingsChatVoiceButtonDesc": "Show the microphone button in the message input bar (voice mode is always available from the special tab)",
@@ -2237,6 +2237,8 @@
   "stickerPackCreate": "Create",
   "stickerAddSticker": "Add sticker",
   "stickerSlugLabel": "Code",
+  "stickerNameLabel": "Sticker name",
+  "stickerTokenHelper": "Chinese characters, letters, digits, _ and - are supported",
   "stickerAdd": "Add",
   "stickerDeletePack": "Delete pack",
   "stickerDeletePackConfirm": "Delete this pack? All stickers in it will be removed.",

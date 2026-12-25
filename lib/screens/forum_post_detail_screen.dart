@@ -22,6 +22,7 @@ import '../services/auth_state.dart';
 import '../services/forum_data_bus.dart';
 import '../services/snackbar_service.dart';
 import 'forum_post_compose_screen.dart';
+import '../utils/sticker_syntax.dart';
 import '../utils/talker.dart';
 import '../utils/clipboard_utils.dart';
 import '../widgets/mention_text_field.dart';
@@ -32,7 +33,7 @@ import '../widgets/app_alert_dialog.dart';
 import '../widgets/app_context_menu.dart';
 
 const double _kPostDetailMaxWidth = 680;
-final _stickerTestPattern = RegExp(r':[A-Za-z0-9_]+\+[A-Za-z0-9_-]+:');
+final _stickerTestPattern = stickerTestPattern;
 
 class _CommentData {
   final ForumComment comment;

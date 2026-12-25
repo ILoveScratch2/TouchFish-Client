@@ -1007,7 +1007,7 @@ class AppLocalizationsOch extends AppLocalizations {
   String get settingsSendModeCtrlEnter => '擊 Ctrl+Enter 以發';
 
   @override
-  String get settingsEnableMarkdownTitle => '染 Markdown/LaTeX 內容';
+  String get settingsEnableMarkdownTitle => '染帶格式之文本';
 
   @override
   String get settingsEnableMarkdownDesc => '將可染之 Markdown/LaTeX 文予以渲染';
@@ -5401,6 +5401,12 @@ class AppLocalizationsOch extends AppLocalizations {
 
   @override
   String get stickerSlugLabel => '代碼';
+
+  @override
+  String get stickerNameLabel => '貼圖名稱';
+
+  @override
+  String get stickerTokenHelper => '容中文、字母、數字、_ 與 -';
 
   @override
   String get stickerAdd => '添加';

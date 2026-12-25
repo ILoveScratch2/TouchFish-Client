@@ -14,6 +14,7 @@ import '../services/file_service.dart';
 import '../services/image_compression_service.dart';
 import '../services/snackbar_service.dart';
 import '../services/ticket_inbox_service.dart';
+import '../utils/sticker_syntax.dart';
 import '../utils/talker.dart';
 import '../utils/format.dart';
 import '../utils/time_ago.dart';
@@ -67,9 +68,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
   /// 回复框 @ 候选
   final List<MentionUser> _mentionUsers = [];
 
-  static final RegExp _stickerPattern = RegExp(
-    r':[A-Za-z0-9_]+\+[A-Za-z0-9_-]+:',
-  );
+  static final RegExp _stickerPattern = stickerTestPattern;
 
   @override
   void initState() {

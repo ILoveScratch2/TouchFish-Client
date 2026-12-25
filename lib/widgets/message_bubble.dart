@@ -27,6 +27,7 @@ import '../services/feature_flags.dart';
 import '../utils/haptics.dart';
 import 'package:exif/exif.dart';
 import '../utils/message_text.dart';
+import '../utils/sticker_syntax.dart';
 import '../utils/talker.dart';
 import '../models/file_attachment.dart';
 import 'file_attachment_view.dart';
@@ -45,7 +46,7 @@ import 'message_swipeable_wrapper.dart';
 import 'redirect_message_view.dart';
 import 'chat/message_bubble_shape.dart';
 
-final _stickerTestPattern = RegExp(r':[A-Za-z0-9_]+\+[A-Za-z0-9_-]+:');
+final _stickerTestPattern = stickerTestPattern;
 
 /// 仅 root
 /// 查看已撤回消息的服务端原始记录
@@ -474,7 +475,7 @@ class MessageBubble extends HookWidget {
   /// 私聊已读回执对方头像
   final String? readReceiptAvatarUrl;
 
-  /// 群聊已读回执的读者（最多取前两个画头像，Solian 的 `_GroupReadAvatars` 形态）
+  /// 群聊已读读者
   final List<TfReadReceiptReader> readReceiptReaders;
 
   /// 当前聊天的图片条目

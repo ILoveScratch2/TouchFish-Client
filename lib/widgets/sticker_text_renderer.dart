@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 import '../models/sticker_model.dart';
 import '../services/api/tf_api_client.dart';
+import '../utils/sticker_syntax.dart';
 import 'stickers/sticker_image.dart';
-
-final _stickerPattern = RegExp(r':([A-Za-z0-9_]+)\+([A-Za-z0-9_-]+):');
 
 class StickerTextRenderer extends StatelessWidget {
   final String text;
@@ -21,7 +20,7 @@ class StickerTextRenderer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final matches = _stickerPattern.allMatches(text).toList();
+    final matches = stickerSyntaxPattern.allMatches(text).toList();
     if (matches.isEmpty) {
       return Text(text, style: style);
     }

@@ -356,7 +356,7 @@
   "settingsSendModeEnter": "擊 Enter 以發",
   "settingsSendModeCtrlEnter": "擊 Ctrl+Enter 以發",
 
-  "settingsEnableMarkdownTitle": "染 Markdown/LaTeX 內容",
+  "settingsEnableMarkdownTitle": "染帶格式之文本",
   "settingsEnableMarkdownDesc": "將可染之 Markdown/LaTeX 文予以渲染",
   "settingsChatVoiceButtonTitle": "輸入欄語音按鈕",
   "settingsChatVoiceButtonDesc": "於輸入欄顯示麥克風按鈕（特殊功能頁恆可入語音模式）",
@@ -2154,6 +2154,8 @@
   "stickerPackCreate": "創建",
   "stickerAddSticker": "添加貼圖",
   "stickerSlugLabel": "代碼",
+  "stickerNameLabel": "貼圖名稱",
+  "stickerTokenHelper": "容中文、字母、數字、_ 與 -",
   "stickerAdd": "添加",
   "stickerDeletePack": "刪除貼圖包",
   "stickerDeletePackConfirm": "刪咗呢個表情包？入面啲表情會一齊冇。",

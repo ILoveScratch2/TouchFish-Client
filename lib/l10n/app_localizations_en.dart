@@ -1065,7 +1065,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsSendModeCtrlEnter => 'Press Ctrl+Enter to send';
 
   @override
-  String get settingsEnableMarkdownTitle => 'Render Markdown/LaTeX';
+  String get settingsEnableMarkdownTitle => 'Render formatted text';
 
   @override
   String get settingsEnableMarkdownDesc =>
@@ -5688,6 +5688,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get stickerSlugLabel => 'Code';
+
+  @override
+  String get stickerNameLabel => 'Sticker name';
+
+  @override
+  String get stickerTokenHelper =>
+      'Chinese characters, letters, digits, _ and - are supported';
 
   @override
   String get stickerAdd => 'Add';

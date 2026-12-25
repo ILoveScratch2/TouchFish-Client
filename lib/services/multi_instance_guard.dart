@@ -2,28 +2,20 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:path_provider/path_provider.dart';
 
 import '../models/settings_service.dart';
 import '../utils/talker.dart';
 import 'rsa_key_trust_service.dart';
 
-/// 多开时对「服务器 + 账号」的进程间互斥。
-///
-/// 开启“允许多开”后，多个 TouchFish 进程会共用同一份本地数据目录，这里负责
-/// 保证同一台机器上同一 (服务器, 账号) 不会被两个实例同时登录。做法是在共享
-/// 目录里维护一张“活实例占位表”，每条记录带实例 id、服务器 authority、uid 与
-/// 心跳时间戳；写入用独立 lock 文件（OS 文件锁）串行化，冲突检测与抢占是同一个
-/// 原子临界区。进程崩溃后心跳停止，记录在超时后被其它实例当作过期条目清理。
-///
-/// 未开启“允许多开”或非桌面平台时所有方法都直接放行，不产生任何副作用。
+/// 多开
 class MultiInstanceGuard {
   static final MultiInstanceGuard instance = MultiInstanceGuard._();
 
   MultiInstanceGuard._();
 
-  /// 开启条件：桌面平台且设置里 allowMultipleInstances = true。
+  /// 开启条件
   bool get _enabled {
     if (kIsWeb) return false;
     if (!(Platform.isWindows || Platform.isMacOS || Platform.isLinux)) {
@@ -38,14 +30,12 @@ class MultiInstanceGuard {
   static const _registryFileName = 'multi_instance_registry.json';
   static const _lockFileName = 'multi_instance_registry.lock';
 
-  /// 心跳间隔；心跳停了 3 次以上（3×间隔）的记录视为过期。
+  /// 心跳间隔
   static const Duration _heartbeatEvery = Duration(seconds: 15);
 
-  /// 注册表记录超过该毫秒数未刷新即视为过期（= 3 次心跳间隔）。
   static const int _staleAfterMs = 45000;
 
-  /// 每个进程唯一的实例 id。pid + 启动时刻可避免快速重启时 pid 复用造成的串扰。
-  ///
+  /// 进程唯一实例 id
   String? _instanceIdCache;
   String get _instanceId =>
       _instanceIdCache ??= '$pid-${DateTime.now().microsecondsSinceEpoch}';
@@ -53,7 +43,7 @@ class MultiInstanceGuard {
   Timer? _heartbeatTimer;
   Map<String, dynamic>? _claim;
 
-  /// 尝试抢占 (当前选中服务器, uid)。已被其它存活实例占住时返回 false。
+  /// 尝试抢占
   Future<bool> acquire({required int uid, required String username}) async {
     if (!_enabled) return true;
     try {
@@ -61,12 +51,13 @@ class MultiInstanceGuard {
       final now = DateTime.now().millisecondsSinceEpoch;
       final acquired = await _withRegistryLock(() async {
         final entries = await _readRegistry();
-        pruneRegistry(entries, now);
+        await _pruneStaleEntries(entries, now);
         if (hasConflict(entries, server, uid, _instanceId)) return false;
         // 清掉本进程可能残留的旧记录后重新登记。
         entries.removeWhere((e) => e[kInst] == _instanceId);
         final claim = <String, dynamic>{
           kInst: _instanceId,
+          kPid: pid,
           kServer: server,
           kUid: uid,
           kUser: username,
@@ -87,7 +78,6 @@ class MultiInstanceGuard {
       }
       return acquired;
     } catch (error, stackTrace) {
-      // 读不到/抢不到锁时放行（本地互斥是尽力而为，别把登录卡死）。
       talker.warning(
         'MultiInstanceGuard.acquire failed; allowing anyway.',
         error,
@@ -97,16 +87,16 @@ class MultiInstanceGuard {
     }
   }
 
-  /// 释放本实例的占位记录（登出时调用）。
+  /// 释放本实例
   Future<void> release() async {
     _stopHeartbeat();
     final claim = _claim;
     _claim = null;
-    if (!_enabled || claim == null) return;
+    if (claim == null) return;
     try {
       await _withRegistryLock(() async {
         final entries = await _readRegistry();
-        entries.removeWhere((e) => e[kInst] == _instanceId);
+        entries.removeWhere((e) => e[kInst] == claim[kInst]);
         await _writeRegistry(entries);
       });
     } catch (error, stackTrace) {
@@ -134,7 +124,7 @@ class MultiInstanceGuard {
       await _withRegistryLock(() async {
         final entries = await _readRegistry();
         final now = DateTime.now().millisecondsSinceEpoch;
-        pruneRegistry(entries, now);
+        await _pruneStaleEntries(entries, now);
         final index = entries.indexWhere(
           (e) =>
               e[kInst] == claim[kInst] &&
@@ -216,13 +206,92 @@ class MultiInstanceGuard {
 
   // registry 单条记录的字段名。
   static const String kInst = 'inst';
+  static const String kPid = 'pid';
   static const String kServer = 'server';
   static const String kUid = 'uid';
   static const String kUser = 'user';
   static const String kTs = 'ts';
+  Future<void> _pruneStaleEntries(
+    List<Map<String, dynamic>> entries,
+    int nowMs,
+  ) async {
+    pruneRegistry(entries, nowMs);
+    await pruneDeadEntries(
+      entries,
+      currentPid: pid,
+      currentInst: _instanceId,
+      isAlive: _isProcessAlive,
+    );
+  }
 
-  /// 清理超过 [staleAfterMs] 未刷新的过期条目（进程崩溃/强杀留下的残骸）。
-  /// 纯函数、就地修改 [entries]，便于测试。
+  /// 清理所属进程已结束的占用记录
+  @visibleForTesting
+  static Future<void> pruneDeadEntries(
+    List<Map<String, dynamic>> entries, {
+    required int currentPid,
+    required String currentInst,
+    required Future<bool> Function(int pid) isAlive,
+  }) async {
+    final aliveCache = <int, bool>{};
+    final kept = <Map<String, dynamic>>[];
+    for (final entry in entries) {
+      final ownerPid = pidForEntry(entry);
+      if (ownerPid != null) {
+        if (ownerPid == currentPid) {
+          // 同一进程只承载一个当前实例
+          if (entry[kInst] != currentInst) continue;
+        } else {
+          final alive = aliveCache[ownerPid] ??= await isAlive(ownerPid);
+          if (!alive) continue;
+        }
+      }
+      kept.add(entry);
+    }
+    entries
+      ..clear()
+      ..addAll(kept);
+  }
+
+  /// 解析占用记录的所属进程 pid
+  static int? pidForEntry(Map<String, dynamic> entry) {
+    final rawPid = entry[kPid];
+    if (rawPid is num) return rawPid.toInt();
+    final inst = entry[kInst];
+    if (inst is String) {
+      final dash = inst.indexOf('-');
+      if (dash > 0) return int.tryParse(inst.substring(0, dash));
+    }
+    return null;
+  }
+
+  static Future<bool> _isProcessAlive(int targetPid) async {
+    if (targetPid <= 0) return false;
+    if (targetPid == pid) return true;
+    try {
+      if (Platform.isWindows) {
+        final result = await Process.run(
+          'tasklist',
+          ['/FI', 'PID eq $targetPid', '/NH', '/FO', 'CSV'],
+        ).timeout(const Duration(seconds: 3));
+        final output = '${result.stdout}';
+        return output.contains('"$targetPid"');
+      }
+      final result = await Process.run(
+        'kill',
+        ['-0', '$targetPid'],
+      ).timeout(const Duration(seconds: 3));
+      return result.exitCode == 0;
+    } catch (error, stackTrace) {
+      // 探测失败
+      talker.warning(
+        'MultiInstanceGuard liveness probe failed for pid=$targetPid',
+        error,
+        stackTrace,
+      );
+      return true;
+    }
+  }
+
   static void pruneRegistry(
     List<Map<String, dynamic>> entries,
     int nowMs, {
@@ -235,9 +304,7 @@ class MultiInstanceGuard {
     });
   }
 
-  /// 冲突判定核心：把候选 (server, uid) 与 [entries]（已按当前时刻清理过期后）
-  /// 比较，除 [ownInst] 自己的记录外，是否存在同 server 同 uid 的存活占用。
-  /// 纯函数，便于测试。
+  /// 冲突判定
   static bool hasConflict(
     List<Map<String, dynamic>> entries,
     String candidateServer,

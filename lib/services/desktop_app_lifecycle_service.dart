@@ -10,6 +10,7 @@ import '../models/app_state.dart';
 import '../models/settings_service.dart';
 import '../services/app_foreground_service.dart';
 import '../services/lock_service.dart';
+import '../services/multi_instance_guard.dart';
 import '../utils/l10n.dart';
 import '../utils/talker.dart';
 
@@ -153,36 +154,61 @@ class DesktopAppLifecycleService with TrayListener, WindowListener {
   Future<void> quit() async {
     if (_isQuitting) return;
     _isQuitting = true;
+    await _saveWindowStateBestEffort();
+    await _finishFastQuit();
+  }
+
+  Future<void> _saveWindowStateBestEffort() async {
     try {
-      await _saveWindowState();
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool(keyWasInTray, false);
-      await windowManager.destroy();
+      await _saveWindowState().timeout(const Duration(milliseconds: 600));
     } catch (error, stackTrace) {
-      talker.error('Failed to quit app', error, stackTrace);
+      talker.warning('Save window state during quit failed/timed out', error, stackTrace);
     }
+  }
+
+  /// 快速退出
+  Future<void> _finishFastQuit() async {
+    try {
+      await MultiInstanceGuard.instance
+          .release()
+          .timeout(const Duration(milliseconds: 800));
+    } catch (error, stackTrace) {
+      talker.warning('Release multi-instance claim during quit failed/timed out', error, stackTrace);
+    }
+    try {
+      final prefs = await SharedPreferences.getInstance().timeout(
+        const Duration(milliseconds: 500),
+      );
+      await prefs
+          .setBool(keyWasInTray, false)
+          .timeout(const Duration(milliseconds: 300));
+    } catch (error, stackTrace) {
+      talker.warning('Persist tray state during quit failed/timed out', error, stackTrace);
+    }
+    _wasHiddenInTray = false;
+    try {
+      await trayManager.destroy().timeout(const Duration(milliseconds: 300));
+    } catch (error, stackTrace) {
+      talker.warning('Destroy tray icon during quit failed/timed out', error, stackTrace);
+    }
+    exit(0);
   }
 
   // ---- WindowListener ----
 
   @override
   void onWindowClose() async {
-    if (_isQuitting) {
-      await windowManager.destroy();
-      return;
-    }
+    if (_isQuitting) return;
 
-    await _saveWindowState();
+    await _saveWindowStateBestEffort();
 
     if (isCloseToTrayEnabled) {
       await hideWindow();
     } else {
       // Closing should still quit if close-to-tray is disabled.
       _isQuitting = true;
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool(keyWasInTray, false);
       _wasHiddenInTray = false;
-      await windowManager.destroy();
+      await _finishFastQuit();
     }
   }
 

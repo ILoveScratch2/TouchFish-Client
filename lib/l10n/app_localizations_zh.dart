@@ -1011,7 +1011,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsSendModeCtrlEnter => '按 Ctrl+Enter 发送';
 
   @override
-  String get settingsEnableMarkdownTitle => '渲染Markdown/LaTeX内容';
+  String get settingsEnableMarkdownTitle => '渲染带有格式的文本';
 
   @override
   String get settingsEnableMarkdownDesc => '将可渲染的Markdown/LaTeX文本进行渲染';
@@ -5413,6 +5413,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get stickerSlugLabel => '代码';
+
+  @override
+  String get stickerNameLabel => '贴图名称';
+
+  @override
+  String get stickerTokenHelper => '支持中文、字母、数字、_ 和 -';
 
   @override
   String get stickerAdd => '添加';

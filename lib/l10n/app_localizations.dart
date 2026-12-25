@@ -2059,7 +2059,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsEnableMarkdownTitle.
   ///
   /// In en, this message translates to:
-  /// **'Render Markdown/LaTeX'**
+  /// **'Render formatted text'**
   String get settingsEnableMarkdownTitle;
 
   /// No description provided for @settingsEnableMarkdownDesc.
@@ -10347,6 +10347,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Code'**
   String get stickerSlugLabel;
+
+  /// No description provided for @stickerNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Sticker name'**
+  String get stickerNameLabel;
+
+  /// No description provided for @stickerTokenHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'Chinese characters, letters, digits, _ and - are supported'**
+  String get stickerTokenHelper;
 
   /// No description provided for @stickerAdd.
   ///

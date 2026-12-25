@@ -14,6 +14,7 @@ import '../services/api/tf_api_client.dart';
 import '../services/auth_state.dart';
 import '../services/snackbar_service.dart';
 import '../theme/tokens.dart';
+import '../utils/sticker_syntax.dart';
 import '../utils/talker.dart';
 import '../widgets/app_alert_dialog.dart';
 import '../widgets/stickers/sticker_image.dart';
@@ -803,15 +804,18 @@ class _StickerPackEditorScreenState extends State<StickerPackEditorScreen> {
     final bytes = file?.bytes;
     if (file == null || bytes == null) return;
     if (!mounted) return;
-    final initialSlug = file.name
-        .split('.')
-        .first
-        .replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '-');
-    final slugText = await showDialog<String>(
+    final initialSlug = stickerTokenFromFileName(file.name);
+    final dot = file.name.lastIndexOf('.');
+    final initialName = (dot > 0 ? file.name.substring(0, dot) : file.name)
+        .trim();
+    final draft = await showDialog<_StickerDraft>(
       context: context,
-      builder: (_) => _AddStickerDialog(initialSlug: initialSlug),
+      builder: (_) => _AddStickerDialog(
+        initialSlug: initialSlug,
+        initialName: initialName,
+      ),
     );
-    if (slugText == null || slugText.isEmpty) return;
+    if (draft == null || draft.slug.isEmpty) return;
     setState(() => _busy = true);
     try {
       final uploaded = await TfApiClient.instance.uploadSticker(
@@ -826,7 +830,8 @@ class _StickerPackEditorScreenState extends State<StickerPackEditorScreen> {
           uid,
           password,
           packId: _pack.id,
-          slug: slugText,
+          slug: draft.slug,
+          name: draft.name.isEmpty ? null : draft.name,
           fileHash: hash,
         );
       }
@@ -1180,7 +1185,7 @@ class _CreatePackDialogState extends State<_CreatePackDialog> {
             textInputAction: TextInputAction.next,
             decoration: InputDecoration(
               labelText: l10n.stickerPackPrefix,
-              helperText: 'Only letters, digits, _ and -',
+              helperText: l10n.stickerTokenHelper,
             ),
           ),
           const SizedBox(height: 12),
@@ -1203,38 +1208,72 @@ class _CreatePackDialogState extends State<_CreatePackDialog> {
   }
 }
 
-/// 添加贴图时的 slug 输入
+/// 添加贴图时填写的展示名称与代码
+class _StickerDraft {
+  const _StickerDraft({required this.name, required this.slug});
+
+  final String name;
+  final String slug;
+}
+
+/// 添加贴图时的名称/代码输入
 class _AddStickerDialog extends StatefulWidget {
-  const _AddStickerDialog({required this.initialSlug});
+  const _AddStickerDialog({
+    required this.initialSlug,
+    required this.initialName,
+  });
 
   final String initialSlug;
+  final String initialName;
 
   @override
   State<_AddStickerDialog> createState() => _AddStickerDialogState();
 }
 
 class _AddStickerDialogState extends State<_AddStickerDialog> {
+  late final _name = TextEditingController(text: widget.initialName);
   late final _slug = TextEditingController(text: widget.initialSlug);
 
   @override
   void dispose() {
+    _name.dispose();
     _slug.dispose();
     super.dispose();
   }
 
-  void _submit() => Navigator.pop(context, _slug.text.trim());
+  void _submit() => Navigator.pop(
+    context,
+    _StickerDraft(
+      name: _name.text.trim(),
+      slug: _slug.text.trim(),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     return AlertDialog(
       title: Text(l10n.stickerAddSticker),
-      content: TextField(
-        controller: _slug,
-        autofocus: true,
-        textInputAction: TextInputAction.done,
-        onSubmitted: (_) => _submit(),
-        decoration: InputDecoration(labelText: l10n.stickerSlugLabel),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextField(
+            controller: _name,
+            autofocus: true,
+            textInputAction: TextInputAction.next,
+            decoration: InputDecoration(labelText: l10n.stickerNameLabel),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _slug,
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => _submit(),
+            decoration: InputDecoration(
+              labelText: l10n.stickerSlugLabel,
+              helperText: l10n.stickerTokenHelper,
+            ),
+          ),
+        ],
       ),
       actions: [
         TextButton(

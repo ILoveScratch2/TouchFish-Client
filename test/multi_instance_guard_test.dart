@@ -141,4 +141,58 @@ void main() {
       await expectLater(MultiInstanceGuard.instance.release(), completes);
     });
   });
+
+  group('MultiInstanceGuard.pruneDeadEntries', () {
+    Map<String, dynamic> entry(
+      String inst,
+      int? ownerPid, {
+      int uid = 1,
+    }) => <String, dynamic>{
+      MultiInstanceGuard.kInst: inst,
+      MultiInstanceGuard.kPid: ?ownerPid,
+      MultiInstanceGuard.kServer: 's1',
+      MultiInstanceGuard.kUid: uid,
+      MultiInstanceGuard.kUser: 'u$uid',
+      MultiInstanceGuard.kTs: 1000,
+    };
+
+    test('drops same-pid records from previous hot restart', () async {
+      final entries = [
+        entry('100-1', 100),
+        entry('100-2', 100),
+      ];
+      await MultiInstanceGuard.pruneDeadEntries(
+        entries,
+        currentPid: 100,
+        currentInst: '100-2',
+        isAlive: (_) async => true,
+      );
+      expect(entries.single[MultiInstanceGuard.kInst], '100-2');
+    });
+
+    test('drops records whose process is no longer alive', () async {
+      final entries = [
+        entry('200-1', 200, uid: 1),
+        entry('300-1', 300, uid: 2),
+      ];
+      await MultiInstanceGuard.pruneDeadEntries(
+        entries,
+        currentPid: 100,
+        currentInst: '100-1',
+        isAlive: (ownerPid) async => ownerPid == 300,
+      );
+      expect(entries.single[MultiInstanceGuard.kUid], 2);
+    });
+
+    test('parses legacy instance id prefix when pid field is absent', () async {
+      final entries = [entry('400-123', null)];
+      await MultiInstanceGuard.pruneDeadEntries(
+        entries,
+        currentPid: 100,
+        currentInst: '100-1',
+        isAlive: (ownerPid) async => ownerPid != 400,
+      );
+      expect(entries, isEmpty);
+    });
+  });
 }

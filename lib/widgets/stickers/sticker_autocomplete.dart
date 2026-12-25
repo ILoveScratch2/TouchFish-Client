@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/sticker_model.dart';
 import '../../providers/sticker/sticker_provider.dart';
+import '../../utils/sticker_syntax.dart';
 import 'sticker_image.dart';
 
 /// Sticker 自动补全
@@ -242,11 +243,8 @@ class _StickerInputHelperState extends State<StickerInputHelper> {
     }
     final beforeCursor = text.substring(0, cursorPos);
 
-    // ':' 后至少一个合法字符，避免孤立的 ':' 弹出全部包slug 段允许 '-'（与消息渲染语法 :prefix+slug: 的 [A-Za-z0-9_-] 一致）否则含 '-' 的 slug 打字到一半浮层会消失。
-    final match =
-        RegExp(r':([A-Za-z0-9_]+(?:\+[A-Za-z0-9_-]*)?)$').firstMatch(
-          beforeCursor,
-        );
+    // ':' 后至少一个合法 token 字符；中英文贴图包前缀/贴图代码均可输入。
+    final match = stickerQueryPattern.firstMatch(beforeCursor);
 
     if (match != null) {
       final query = match.group(1)!;

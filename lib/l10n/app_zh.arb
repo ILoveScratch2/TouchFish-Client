@@ -356,7 +356,7 @@
   "settingsSendModeEnter": "按 Enter 发送",
   "settingsSendModeCtrlEnter": "按 Ctrl+Enter 发送",
   
-  "settingsEnableMarkdownTitle": "渲染Markdown/LaTeX内容",
+  "settingsEnableMarkdownTitle": "渲染带有格式的文本",
   "settingsEnableMarkdownDesc": "将可渲染的Markdown/LaTeX文本进行渲染",
   "settingsChatVoiceButtonTitle": "输入栏语音按钮",
   "settingsChatVoiceButtonDesc": "在消息输入栏显示麦克风按钮（特殊功能页始终可进入语音模式）",
@@ -2130,6 +2130,8 @@
   "stickerPackCreate": "创建",
   "stickerAddSticker": "添加贴图",
   "stickerSlugLabel": "代码",
+  "stickerNameLabel": "贴图名称",
+  "stickerTokenHelper": "支持中文、字母、数字、_ 和 -",
   "stickerAdd": "添加",
   "stickerDeletePack": "删除贴图包",
   "stickerDeletePackConfirm": "删除这个表情包？其中的表情会一并移除。",
