@@ -12867,6 +12867,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Allow single-message and merged forwarding.'**
   String get adminFeatureForwardDescription;
+
+  /// No description provided for @networkErrorUnreachable.
+  ///
+  /// In en, this message translates to:
+  /// **'Cannot reach the server. Check the server address or network connection'**
+  String get networkErrorUnreachable;
+
+  /// No description provided for @networkErrorTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'Server connection timed out. Check your network and try again'**
+  String get networkErrorTimeout;
+
+  /// No description provided for @networkErrorInvalidResponse.
+  ///
+  /// In en, this message translates to:
+  /// **'The server returned unreadable data'**
+  String get networkErrorInvalidResponse;
+
+  /// No description provided for @fileDownloadServerUnreachable.
+  ///
+  /// In en, this message translates to:
+  /// **'Cannot reach the file server. Check the server address or network connection'**
+  String get fileDownloadServerUnreachable;
+
+  /// No description provided for @fileDownloadTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'File download timed out. Check your network and try again'**
+  String get fileDownloadTimeout;
+
+  /// No description provided for @fileDownloadNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'File does not exist or has been cleaned up'**
+  String get fileDownloadNotFound;
+
+  /// No description provided for @fileDownloadForbidden.
+  ///
+  /// In en, this message translates to:
+  /// **'You do not have permission to download this file'**
+  String get fileDownloadForbidden;
+
+  /// No description provided for @fileDownloadHttpError.
+  ///
+  /// In en, this message translates to:
+  /// **'Download failed (HTTP {status})'**
+  String fileDownloadHttpError(int status);
+
+  /// No description provided for @fileDownloadWriteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to save file. Check disk space or write permissions'**
+  String get fileDownloadWriteFailed;
+
+  /// No description provided for @fileDownloadInvalidUrl.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid download URL'**
+  String get fileDownloadInvalidUrl;
 }
 
 class _AppLocalizationsDelegate

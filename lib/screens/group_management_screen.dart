@@ -7,6 +7,7 @@ import 'package:file_picker/file_picker.dart';
 import '../l10n/app_localizations.dart';
 import '../models/group_join_policy.dart';
 import '../services/api/tf_api_client.dart';
+import '../services/api/api_error_localization.dart';
 import '../services/auth_state.dart';
 import '../services/feature_flags.dart';
 import '../services/chat_data_service.dart';
@@ -126,7 +127,7 @@ class _GroupManagementScreenState extends State<GroupManagementScreen> {
     );
     if (!mounted) return;
     if (!ok) {
-      _showSnack(l10n.commonFailedOperation);
+      _showSnack(apiFailureMessage(context, l10n.commonFailedOperation));
       return;
     }
     // 静默刷新
@@ -143,7 +144,7 @@ class _GroupManagementScreenState extends State<GroupManagementScreen> {
     );
     if (!mounted) return;
     if (!ok) {
-      _showSnack(l10n.commonFailedOperation);
+      _showSnack(apiFailureMessage(context, l10n.commonFailedOperation));
       return;
     }
     await _load(silent: true);
@@ -173,7 +174,7 @@ class _GroupManagementScreenState extends State<GroupManagementScreen> {
       );
       if (!mounted) return;
       if (!ok) {
-        _showSnack(l10n.commonFailedOperation);
+        _showSnack(apiFailureMessage(context, l10n.commonFailedOperation));
         return;
       }
       await _load(silent: true);
@@ -273,7 +274,7 @@ class _GroupManagementScreenState extends State<GroupManagementScreen> {
       if (!ok) _settings?[key] = previousValue;
     });
     if (!ok) {
-      _showSnack(AppLocalizations.of(context)!.commonFailedOperation);
+      _showSnack(apiFailureMessage(context, AppLocalizations.of(context)!.commonFailedOperation));
     }
   }
 
@@ -299,7 +300,11 @@ class _GroupManagementScreenState extends State<GroupManagementScreen> {
       {'introduction': value},
     );
     if (!mounted) return;
-    _showSnack(ok ? l10n.groupIntroductionUpdated : l10n.commonFailedOperation);
+    _showSnack(
+      ok
+          ? l10n.groupIntroductionUpdated
+          : apiFailureMessage(context, l10n.commonFailedOperation),
+    );
     if (ok) _load();
   }
 
@@ -325,7 +330,11 @@ class _GroupManagementScreenState extends State<GroupManagementScreen> {
       {'enter_hint': value},
     );
     if (!mounted) return;
-    _showSnack(ok ? l10n.groupEnterHintUpdated : l10n.commonFailedOperation);
+    _showSnack(
+      ok
+          ? l10n.groupEnterHintUpdated
+          : apiFailureMessage(context, l10n.commonFailedOperation),
+    );
     if (ok) _load();
   }
 
@@ -351,7 +360,7 @@ class _GroupManagementScreenState extends State<GroupManagementScreen> {
     );
     if (!mounted) return;
     if (!ok) {
-      _showSnack(l10n.commonFailedOperation);
+      _showSnack(apiFailureMessage(context, l10n.commonFailedOperation));
       return;
     }
     setState(() {
@@ -401,7 +410,7 @@ class _GroupManagementScreenState extends State<GroupManagementScreen> {
     );
     if (!mounted) return;
     if (!ok) {
-      _showSnack(l10n.commonFailedOperation);
+      _showSnack(apiFailureMessage(context, l10n.commonFailedOperation));
       return;
     }
     ChatDataService.instance.applyGroupMemberDisplayNames(widget.gid, {
@@ -438,7 +447,7 @@ class _GroupManagementScreenState extends State<GroupManagementScreen> {
     );
     if (!mounted) return;
     if (!ok) {
-      _showSnack(l10n.commonFailedOperation);
+      _showSnack(apiFailureMessage(context, l10n.commonFailedOperation));
       return;
     }
     await ChatDataService.instance.removeRoom('G${widget.gid}');
@@ -470,7 +479,7 @@ class _GroupManagementScreenState extends State<GroupManagementScreen> {
     );
     if (!mounted) return;
     if (!ok) {
-      _showSnack(l10n.groupDissolveFailed);
+      _showSnack(apiFailureMessage(context, l10n.groupDissolveFailed));
       return;
     }
     await ChatDataService.instance.removeRoom('G${widget.gid}');
@@ -584,7 +593,9 @@ class _GroupManagementScreenState extends State<GroupManagementScreen> {
       }
     } catch (e) {
       talker.error('GroupManagement uploadAvatar failed', e);
-      _showSnack(l10n.commonFailedOperation);
+      _showSnack(
+        apiFailureMessageWithL10n(l10n, l10n.commonFailedOperation),
+      );
     }
   }
 
@@ -922,7 +933,7 @@ class _GroupManagementScreenState extends State<GroupManagementScreen> {
       }
     });
     if (!ok) {
-      _showSnack(AppLocalizations.of(context)!.commonFailedOperation);
+      _showSnack(apiFailureMessage(context, AppLocalizations.of(context)!.commonFailedOperation));
     }
   }
 

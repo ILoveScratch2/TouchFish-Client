@@ -338,7 +338,17 @@ class _ImageLightboxState extends State<ImageLightbox> {
         if (url != null) {
           final result = await downloadFile(url, fileName);
           webFailed = !result.succeeded;
-          if (!webFailed) webMessage = l10n?.imageOpenedInNewTab;
+          if (!webFailed) {
+            webMessage = l10n?.imageOpenedInNewTab;
+          } else {
+            webMessage = l10n == null
+                ? null
+                : fileDownloadErrorMessageWithL10n(
+                    l10n,
+                    result,
+                    fallback: l10n.imageSaveFailed,
+                  );
+          }
         } else if (bytes != null && bytes.isNotEmpty) {
           final name = await saveTextFile(
             fileName,
@@ -377,7 +387,7 @@ class _ImageLightboxState extends State<ImageLightbox> {
     final String message;
     if (kIsWeb) {
       message = webFailed
-          ? l10n.imageSaveFailed
+          ? (webMessage ?? l10n.imageSaveFailed)
           : (webMessage ?? l10n.imageOpenedInNewTab);
     } else {
       message = saved == null ? l10n.imageSaveFailed : l10n.imageSaved(saved.path);

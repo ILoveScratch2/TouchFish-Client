@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
@@ -5,8 +6,10 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../providers/task/task_manager_provider.dart';
-import 'file_service.dart';
+import '../utils/talker.dart';
+import 'api/rest_http_logger.dart';
 import 'file_download_result.dart';
+import 'file_service.dart';
 
 typedef DownloadFetcher = Future<http.Response> Function(Uri uri);
 typedef DownloadSaver = Future<String?> Function(
@@ -24,6 +27,31 @@ String sanitizeDownloadFileName(String fileName) {
   return sanitized;
 }
 
+FileDownloadResult _failureFromError(Object error) {
+  if (error is TimeoutException) {
+    return FileDownloadResult(
+      FileDownloadStatus.failed,
+      failure: FileDownloadFailure.timeout,
+      errorMessage: error.toString(),
+    );
+  }
+  if (error is SocketException ||
+      error is http.ClientException ||
+      error is HandshakeException ||
+      error is HttpException) {
+    return FileDownloadResult(
+      FileDownloadStatus.failed,
+      failure: FileDownloadFailure.network,
+      errorMessage: error.toString(),
+    );
+  }
+  return FileDownloadResult(
+    FileDownloadStatus.failed,
+    failure: FileDownloadFailure.unknown,
+    errorMessage: error.toString(),
+  );
+}
+
 @visibleForTesting
 Future<FileDownloadResult> downloadAndSaveFile({
   required String url,
@@ -31,24 +59,72 @@ Future<FileDownloadResult> downloadAndSaveFile({
   required DownloadFetcher fetch,
   required DownloadSaver save,
 }) async {
-  final response = await fetch(Uri.parse(url)).timeout(
-    const Duration(minutes: 2),
-  );
+  final uri = Uri.tryParse(url);
+  if (uri == null || !uri.hasScheme) {
+    logRestRequestError(
+      method: 'GET',
+      uri: Uri.parse(url),
+      error: ArgumentError('Invalid download URL: $url'),
+    );
+    return FileDownloadResult(
+      FileDownloadStatus.failed,
+      failure: FileDownloadFailure.invalidUrl,
+      errorMessage: 'Invalid download URL: $url',
+    );
+  }
+  final started = DateTime.now();
+  logRestRequestDebug(method: 'GET', uri: uri);
+  late http.Response response;
+  try {
+    response = await fetch(uri).timeout(const Duration(minutes: 2));
+  } catch (e, stackTrace) {
+    logRestRequestError(
+      method: 'GET',
+      uri: uri,
+      error: e,
+      stackTrace: stackTrace,
+      elapsed: DateTime.now().difference(started),
+    );
+    return _failureFromError(e);
+  }
   if (response.statusCode < 200 || response.statusCode >= 300) {
-    return const FileDownloadResult(FileDownloadStatus.failed);
+    logRestHttpError(
+      method: 'GET',
+      uri: uri,
+      statusCode: response.statusCode,
+      elapsed: DateTime.now().difference(started),
+      responseBody: response.body,
+    );
+    return FileDownloadResult.httpFailure(response.statusCode);
   }
+  logRestResponseDebug(
+    method: 'GET',
+    uri: uri,
+    statusCode: response.statusCode,
+    elapsed: DateTime.now().difference(started),
+    responseBody: '<${response.bodyBytes.length} bytes>',
+  );
 
-  final destination = await save(
-    sanitizeDownloadFileName(fileName),
-    response.bodyBytes,
-  );
-  if (destination == null) {
-    return const FileDownloadResult(FileDownloadStatus.cancelled);
+  try {
+    final destination = await save(
+      sanitizeDownloadFileName(fileName),
+      response.bodyBytes,
+    );
+    if (destination == null) {
+      return const FileDownloadResult(FileDownloadStatus.cancelled);
+    }
+    return FileDownloadResult(
+      FileDownloadStatus.succeeded,
+      savedPath: destination,
+    );
+  } catch (e, stackTrace) {
+    talker.error('Download save failed', e, stackTrace);
+    return FileDownloadResult(
+      FileDownloadStatus.failed,
+      failure: FileDownloadFailure.write,
+      errorMessage: e.toString(),
+    );
   }
-  return FileDownloadResult(
-    FileDownloadStatus.succeeded,
-    savedPath: destination,
-  );
 }
 
 Future<FileDownloadResult> downloadFile(
@@ -96,23 +172,70 @@ Future<FileDownloadResult> downloadFile(
         return FileDownloadResult(
           FileDownloadStatus.failed,
           taskId: outcome.taskId,
+          failure: outcome.failure ?? FileDownloadFailure.unknown,
+          httpStatus: outcome.httpStatus,
+          errorMessage: outcome.errorMessage,
         );
       }
-    } catch (_) {
-      return const FileDownloadResult(FileDownloadStatus.failed);
+    } catch (e, stackTrace) {
+      talker.error('downloadFile via FileService failed', e, stackTrace);
+      return _failureFromError(e);
     }
   }
 
   // Fallback to old method without progress
-  final response = await http.get(
-    Uri.parse(url),
-  ).timeout(const Duration(minutes: 2));
-  if (response.statusCode < 200 || response.statusCode >= 300) {
-    return const FileDownloadResult(FileDownloadStatus.failed);
+  final uri = Uri.tryParse(url);
+  if (uri == null || !uri.hasScheme) {
+    return FileDownloadResult(
+      FileDownloadStatus.failed,
+      failure: FileDownloadFailure.invalidUrl,
+      errorMessage: 'Invalid download URL: $url',
+    );
   }
-  await writeDownloadAtomically(destination, (temporaryPath) async {
-    await File(temporaryPath).writeAsBytes(response.bodyBytes, flush: true);
-  });
+  final started = DateTime.now();
+  logRestRequestDebug(method: 'GET', uri: uri);
+  late http.Response response;
+  try {
+    response = await http.get(uri).timeout(const Duration(minutes: 2));
+  } catch (e, stackTrace) {
+    logRestRequestError(
+      method: 'GET',
+      uri: uri,
+      error: e,
+      stackTrace: stackTrace,
+      elapsed: DateTime.now().difference(started),
+    );
+    return _failureFromError(e);
+  }
+  if (response.statusCode < 200 || response.statusCode >= 300) {
+    logRestHttpError(
+      method: 'GET',
+      uri: uri,
+      statusCode: response.statusCode,
+      elapsed: DateTime.now().difference(started),
+      responseBody: response.body,
+    );
+    return FileDownloadResult.httpFailure(response.statusCode);
+  }
+  logRestResponseDebug(
+    method: 'GET',
+    uri: uri,
+    statusCode: response.statusCode,
+    elapsed: DateTime.now().difference(started),
+    responseBody: '<${response.bodyBytes.length} bytes>',
+  );
+  try {
+    await writeDownloadAtomically(destination, (temporaryPath) async {
+      await File(temporaryPath).writeAsBytes(response.bodyBytes, flush: true);
+    });
+  } catch (e, stackTrace) {
+    talker.error('Download write failed', e, stackTrace);
+    return FileDownloadResult(
+      FileDownloadStatus.failed,
+      failure: FileDownloadFailure.write,
+      errorMessage: e.toString(),
+    );
+  }
   return FileDownloadResult(
     FileDownloadStatus.succeeded,
     savedPath: destination,

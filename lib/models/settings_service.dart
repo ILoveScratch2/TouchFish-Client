@@ -5,7 +5,7 @@ import 'dart:convert';
 import 'settings_model.dart';
 import '../utils/talker.dart';
 
-/// 同步模式默认值
+/// 同步模式默认
 String defaultSyncMode({bool isWeb = kIsWeb}) => isWeb ? 'browsing' : 'full';
 
 // Settings persistence - Simple, no magic

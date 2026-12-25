@@ -9,6 +9,7 @@ import '../widgets/account/profile_picture.dart';
 import '../widgets/optimized_image.dart';
 import '../models/settings_service.dart';
 import '../services/api/tf_api_client.dart';
+import '../services/api/api_error_localization.dart';
 import '../services/auth_state.dart';
 import '../services/feature_flags.dart';
 import '../services/forum_data_bus.dart';
@@ -845,7 +846,12 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
             final ok = await TfApiClient.instance.joinForum(uid, password, fid);
             if (mounted) {
               TouchFishSnackbarService.instance.show(
-                ok ? l10n.forumJoinSuccess : l10n.forumCreateFailed,
+                ok
+                    ? l10n.forumJoinSuccess
+                    : apiFailureMessageWithL10n(
+                        l10n,
+                        l10n.forumCreateFailed,
+                      ),
               );
               if (ok) setState(() => _isMember = true);
             }
@@ -1068,7 +1074,9 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
     );
     if (!mounted) return;
     TouchFishSnackbarService.instance.show(
-      success ? l10n.forumPostDeleteSuccess : l10n.forumPostDeleteFailed,
+      success
+          ? l10n.forumPostDeleteSuccess
+          : apiFailureMessage(context, l10n.forumPostDeleteFailed),
     );
     if (success) _refresh();
   }
@@ -1150,7 +1158,9 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
     );
     if (!mounted) return;
     TouchFishSnackbarService.instance.show(
-      ok ? l10n.forumEdit : l10n.forumCreateFailed,
+      ok
+          ? l10n.forumEdit
+          : apiFailureMessageWithL10n(l10n, l10n.forumCreateFailed),
     );
     if (ok) _refresh();
   }
@@ -1251,7 +1261,9 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
     final ok = await TfApiClient.instance.pinPost(uid, password, fid, pid);
     if (!mounted) return;
     TouchFishSnackbarService.instance.show(
-      ok ? l10n.forumPinPost : l10n.forumCreateFailed,
+      ok
+          ? l10n.forumPinPost
+          : apiFailureMessageWithL10n(l10n, l10n.forumCreateFailed),
     );
     if (ok) _refresh();
   }
@@ -1270,7 +1282,9 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
     if (!mounted) return;
     final l10n = AppLocalizations.of(context)!;
     TouchFishSnackbarService.instance.show(
-      ok ? l10n.forumUnpinPost : l10n.forumCreateFailed,
+      ok
+          ? l10n.forumUnpinPost
+          : apiFailureMessage(context, l10n.forumCreateFailed),
     );
     if (ok) _refresh();
   }

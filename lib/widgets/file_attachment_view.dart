@@ -228,9 +228,14 @@ class _FileAttachmentViewState extends ConsumerState<FileAttachmentView> {
             ? result.savedPath == null
                   ? l10n.fileDownloadStarted
                   : l10n.fileDownloadSaved(result.savedPath!)
-            : l10n.fileDownloadFailed,
+            : fileDownloadErrorMessage(
+                context,
+                result,
+                fallback: l10n.fileDownloadFailed,
+              ),
       );
-    } catch (_) {
+    } catch (e) {
+      talker.error('attachment download failed', e);
       if (mounted) {
         TouchFishSnackbarService.instance.show(l10n.fileDownloadFailed);
       }
@@ -250,7 +255,13 @@ class _FileAttachmentViewState extends ConsumerState<FileAttachmentView> {
         final result = await downloadFile(url, _attachment.fileName);
         if (!mounted) return;
         TouchFishSnackbarService.instance.show(
-          result.succeeded ? l10n.fileDownloadStarted : l10n.fileDownloadFailed,
+          result.succeeded
+              ? l10n.fileDownloadStarted
+              : fileDownloadErrorMessage(
+                  context,
+                  result,
+                  fallback: l10n.fileDownloadFailed,
+                ),
         );
         return;
       }
@@ -267,6 +278,7 @@ class _FileAttachmentViewState extends ConsumerState<FileAttachmentView> {
         TouchFishSnackbarService.instance.show(l10n.fileDownloadFailed);
       }
     } catch (e) {
+      talker.error('attachment save locally failed', e);
       if (mounted) {
         TouchFishSnackbarService.instance.show(l10n.fileDownloadFailed);
       }

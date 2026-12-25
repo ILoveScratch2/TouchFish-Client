@@ -7105,4 +7105,44 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get adminFeatureForwardDescription =>
       'Allow single-message and merged forwarding.';
+
+  @override
+  String get networkErrorUnreachable =>
+      'Cannot reach the server. Check the server address or network connection';
+
+  @override
+  String get networkErrorTimeout =>
+      'Server connection timed out. Check your network and try again';
+
+  @override
+  String get networkErrorInvalidResponse =>
+      'The server returned unreadable data';
+
+  @override
+  String get fileDownloadServerUnreachable =>
+      'Cannot reach the file server. Check the server address or network connection';
+
+  @override
+  String get fileDownloadTimeout =>
+      'File download timed out. Check your network and try again';
+
+  @override
+  String get fileDownloadNotFound =>
+      'File does not exist or has been cleaned up';
+
+  @override
+  String get fileDownloadForbidden =>
+      'You do not have permission to download this file';
+
+  @override
+  String fileDownloadHttpError(int status) {
+    return 'Download failed (HTTP $status)';
+  }
+
+  @override
+  String get fileDownloadWriteFailed =>
+      'Failed to save file. Check disk space or write permissions';
+
+  @override
+  String get fileDownloadInvalidUrl => 'Invalid download URL';
 }

@@ -6739,4 +6739,36 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get adminFeatureForwardDescription => '允许单条转发与合并转发消息。';
+
+  @override
+  String get networkErrorUnreachable => '无法连接服务器，请检查服务器地址或网络连接';
+
+  @override
+  String get networkErrorTimeout => '连接服务器超时，请检查网络后重试';
+
+  @override
+  String get networkErrorInvalidResponse => '服务器返回了无法解析的数据';
+
+  @override
+  String get fileDownloadServerUnreachable => '无法连接文件服务器，请检查服务器地址或网络连接';
+
+  @override
+  String get fileDownloadTimeout => '文件下载超时，请检查网络后重试';
+
+  @override
+  String get fileDownloadNotFound => '文件不存在或已被清理';
+
+  @override
+  String get fileDownloadForbidden => '没有权限下载该文件';
+
+  @override
+  String fileDownloadHttpError(int status) {
+    return '文件下载失败（HTTP $status）';
+  }
+
+  @override
+  String get fileDownloadWriteFailed => '文件保存失败，请检查磁盘空间或写入权限';
+
+  @override
+  String get fileDownloadInvalidUrl => '下载地址无效';
 }

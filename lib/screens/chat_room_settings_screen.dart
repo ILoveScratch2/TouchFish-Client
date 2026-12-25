@@ -14,6 +14,7 @@ import '../services/chat_export_service.dart';
 import '../services/local_message_store.dart';
 import '../services/snackbar_service.dart';
 import 'group_management_screen.dart';
+import '../services/api/api_error_localization.dart';
 
 class ChatRoomSettingsScreen extends StatefulWidget {
   final ChatRoom chatRoom;
@@ -132,7 +133,10 @@ class _ChatRoomSettingsScreenState extends State<ChatRoomSettingsScreen> {
                   if (!saved) {
                     setState(() => _isPinned = previous);
                     TouchFishSnackbarService.instance.show(
-                      l10n.commonFailedOperation,
+                      apiFailureMessageWithL10n(
+                        l10n,
+                        l10n.commonFailedOperation,
+                      ),
                     );
                     return;
                   }
@@ -272,7 +276,9 @@ class _ChatRoomSettingsScreenState extends State<ChatRoomSettingsScreen> {
       }
     } catch (e) {
       if (!mounted) return;
-      TouchFishSnackbarService.instance.show(l10n.commonFailedOperation);
+      TouchFishSnackbarService.instance.show(
+        apiFailureMessage(context, l10n.commonFailedOperation),
+      );
     }
   }
 
@@ -301,7 +307,10 @@ class _ChatRoomSettingsScreenState extends State<ChatRoomSettingsScreen> {
     if (!mounted || saved) return;
     setState(() => _notifyLevel = previous);
     TouchFishSnackbarService.instance.show(
-      AppLocalizations.of(context)!.commonFailedOperation,
+      apiFailureMessage(
+        context,
+        AppLocalizations.of(context)!.commonFailedOperation,
+      ),
     );
   }
 

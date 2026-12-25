@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -13,23 +14,20 @@ import '../models/upload_session.dart';
 import '../providers/task/task_manager_provider.dart';
 import '../services/api/tf_api_client.dart';
 import '../utils/talker.dart';
+import 'api/rest_http_logger.dart';
+import 'file_download_result.dart';
 
-/// 分块上传的每块大小（字节）。服务端单块上限 10MB，这里取 5MB 以
-/// 平衡进度粒度与请求次数，同时避免单块过大导致加密后内存峰值过高。
+/// 分块上传的每块大小（字节）
 const int kUploadChunkSize = 5 * 1024 * 1024;
 
-/// 小文件（<= 该值）直接走标准单请求上传，避免分块开销。
+/// 小文件（<= 该值）
+/// 单请求上传
 const int kStandardUploadThreshold = 5 * 1024 * 1024;
 
-/// 上传会话本地存储键前缀。
+/// 上传会话本地存储键前缀
 const String _kSessionKeyPrefix = 'upload_session_';
 
-/// 文件上传/下载服务。
-///
-/// 负责：
-/// - 分块上传（含断点续传、SHA256 完整性校验、小文件自动回退标准上传）
-/// - 文件下载（Dio，字节级进度回调）
-/// - 通过 `TaskManagerProvider` 广播进度给 UI。
+/// 文件上传/下载服务
 class FileService {
   FileService._();
   static final FileService instance = FileService._();
@@ -39,11 +37,9 @@ class FileService {
       connectTimeout: const Duration(seconds: 15),
       receiveTimeout: const Duration(minutes: 30),
     ),
-  );
+  )..interceptors.add(const RestLoggingInterceptor());
 
-  /// 上传文件并返回服务端文件哈希；失败时返回 null。
-  ///
-  /// [ref] 用于读取/写入任务状态。任务进度通过 [TaskManager] 暴露。
+  /// 上传文件并返回服务端文件哈希
   Future<String?> uploadFile({
     required int uid,
     required String password,
@@ -111,12 +107,7 @@ class FileService {
     }
   }
 
-  /// 上传字节并返回服务端文件哈希（失败返回 null）。
-  ///
-  /// ≤ [kStandardUploadThreshold] 走单请求，更大的自动分块；供不方便接入
-  /// [TaskManager] 的页面使用（论坛附件、存储管理）。聊天消息仍走
-  /// [uploadFile] 以便在传输面板里展示进度。不传 [filePath] 就不做断点续传
-  /// 会话持久化（避免不同文件复用同一个会话键）。
+  /// 上传字节并返回服务端文件哈希
   Future<String?> uploadBytes({
     required int uid,
     required String password,
@@ -327,8 +318,17 @@ class FileService {
         .toString();
   }
 
-  /// 下载文件到本地路径，返回保存路径与任务 ID；失败时 savedPath 为 null。
-  Future<({String? savedPath, String taskId})> downloadFile({
+  /// 下载文件到本地路径
+  Future<
+    ({
+      String? savedPath,
+      String taskId,
+      FileDownloadFailure? failure,
+      int? httpStatus,
+      String? errorMessage,
+    })
+  >
+  downloadFile({
     required String url,
     required String fileName,
     required String savePath,
@@ -351,8 +351,7 @@ class FileService {
     try {
       taskManager.updateTask(taskId, status: FileTaskStatus.transferring);
 
-      // `.download()` 的 response.data 是 ResponseBody（无 length），不能拿它当字节数；
-      // 用进度回调累计的 received 作为真实已传输字节。
+      // .download() 的 response.data 是 ResponseBody（无 length）
       var receivedBytes = 0;
       await writeDownloadAtomically(savePath, (temporaryPath) async {
         await _downloadDio.download(
@@ -380,23 +379,74 @@ class FileService {
         savePath: savePath,
         bytesTransferred: receivedBytes,
       );
-      return (savedPath: savePath, taskId: taskId);
-    } catch (e) {
-      talker.error('FileService.downloadFile failed', e);
+      return (
+        savedPath: savePath,
+        taskId: taskId,
+        failure: null,
+        httpStatus: null,
+        errorMessage: null,
+      );
+    } catch (e, stackTrace) {
+      talker.error('FileService.downloadFile failed', e, stackTrace);
+      final (failure, httpStatus, detail) = _classifyDownloadError(e);
       taskManager.updateTask(
         taskId,
         status: FileTaskStatus.failed,
-        errorMessage: e.toString(),
+        errorMessage: detail ?? e.toString(),
       );
-      return (savedPath: null, taskId: taskId);
+      return (
+        savedPath: null,
+        taskId: taskId,
+        failure: failure,
+        httpStatus: httpStatus,
+        errorMessage: detail ?? e.toString(),
+      );
     }
   }
 
-  // --- SHA256 ---
+  (FileDownloadFailure, int?, String?) _classifyDownloadError(Object error) {
+    if (error is DioException) {
+      final status = error.response?.statusCode;
+      if (status != null) {
+        final failure = switch (status) {
+          404 || 410 => FileDownloadFailure.notFound,
+          401 || 403 => FileDownloadFailure.forbidden,
+          >= 500 => FileDownloadFailure.server,
+          _ => FileDownloadFailure.http,
+        };
+        return (failure, status, 'HTTP $status');
+      }
+      switch (error.type) {
+        case DioExceptionType.connectionTimeout:
+        case DioExceptionType.sendTimeout:
+        case DioExceptionType.receiveTimeout:
+          return (FileDownloadFailure.timeout, null, error.message);
+        case DioExceptionType.connectionError:
+        case DioExceptionType.badResponse:
+          return (FileDownloadFailure.network, null, error.message);
+        default:
+          return (FileDownloadFailure.unknown, null, error.message);
+      }
+    }
+    if (error is TimeoutException) {
+      return (FileDownloadFailure.timeout, null, error.toString());
+    }
+    if (error is SocketException ||
+        error is HandshakeException ||
+        error is HttpException) {
+      return (FileDownloadFailure.network, null, error.toString());
+    }
+    if (error is FileSystemException) {
+      return (FileDownloadFailure.write, null, error.toString());
+    }
+    return (FileDownloadFailure.unknown, null, error.toString());
+  }
 
-  /// 计算字节的 SHA256（十六进制字符串）。
+  // 神秘 SHA256
+
+  /// 计算字节的 SHA256
   Future<String> computeSha256(List<int> bytes) {
-    // 大文件哈希在 isolate 中计算，避免阻塞 UI。
+    // 大文件哈希在 isolate 中计算
     return compute(_sha256Isolate, Uint8List.fromList(bytes));
   }
 

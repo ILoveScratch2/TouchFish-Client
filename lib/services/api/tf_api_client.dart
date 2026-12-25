@@ -30,6 +30,7 @@ import '../security_notice_service.dart';
 import '../device_identity_service.dart';
 import '../../widgets/server_selector.dart';
 import '../../utils/talker.dart';
+import 'rest_http_logger.dart';
 
 class EssenceResult {
   final List<int> mids;
@@ -1181,7 +1182,36 @@ class TfApiClient {
         receiveTimeout: const Duration(minutes: 30),
         sendTimeout: const Duration(minutes: 30),
       ),
-    );
+    )..interceptors.add(const RestLoggingInterceptor());
+  }
+
+  ApiError? _lastError;
+
+  /// 最近一次 REST 请求失败原因
+  ApiError? get lastError => _lastError;
+
+  void clearLastError() => _lastError = null;
+
+  void _rememberError(ApiError error) {
+    _lastError = error;
+  }
+
+  ApiError _errorFromTransport(Object error) {
+    if (error is TimeoutException) {
+      return const ApiError(code: 'NETWORK_TIMEOUT', message: 'Request timed out');
+    }
+    if (error is SocketException || error is http.ClientException) {
+      return ApiError(code: 'NETWORK_ERROR', message: error.toString());
+    }
+    return ApiError(code: 'NETWORK_ERROR', message: error.toString());
+  }
+
+  ApiError _errorFromHttpStatus(int statusCode, {String? body}) {
+    final trimmed = body?.trim() ?? '';
+    final message = trimmed.isEmpty
+        ? 'HTTP $statusCode'
+        : 'HTTP $statusCode: $trimmed';
+    return ApiError(code: 'HTTP_$statusCode', message: message);
   }
 
   void rebuildHttpClient() {
@@ -1257,10 +1287,13 @@ class TfApiClient {
     Map<String, String>? headers,
     String? userAgent,
   }) async {
+    final uri = Uri.parse(url);
+    final started = DateTime.now();
+    logRestRequestDebug(method: 'GET', uri: uri, body: headers);
     try {
       final response = await _http
           .get(
-            Uri.parse(url),
+            uri,
             headers: {
               ...?headers,
               'User-Agent': userAgent ?? await _officialUserAgent(),
@@ -1268,15 +1301,52 @@ class TfApiClient {
           )
           .timeout(timeout);
       ServerConnectionStatusService.instance.reportReachable();
+      logRestResponseDebug(
+        method: 'GET',
+        uri: uri,
+        statusCode: response.statusCode,
+        elapsed: DateTime.now().difference(started),
+        responseBody: response.body,
+      );
       return response;
-    } on TimeoutException {
+    } on TimeoutException catch (e, stackTrace) {
       _handleConnectivityFailure();
+      logRestRequestError(
+        method: 'GET',
+        uri: uri,
+        error: e,
+        stackTrace: stackTrace,
+        elapsed: DateTime.now().difference(started),
+      );
       rethrow;
-    } on SocketException {
+    } on SocketException catch (e, stackTrace) {
       _handleConnectivityFailure();
+      logRestRequestError(
+        method: 'GET',
+        uri: uri,
+        error: e,
+        stackTrace: stackTrace,
+        elapsed: DateTime.now().difference(started),
+      );
       rethrow;
-    } on http.ClientException {
+    } on http.ClientException catch (e, stackTrace) {
       _handleConnectivityFailure();
+      logRestRequestError(
+        method: 'GET',
+        uri: uri,
+        error: e,
+        stackTrace: stackTrace,
+        elapsed: DateTime.now().difference(started),
+      );
+      rethrow;
+    } catch (e, stackTrace) {
+      logRestRequestError(
+        method: 'GET',
+        uri: uri,
+        error: e,
+        stackTrace: stackTrace,
+        elapsed: DateTime.now().difference(started),
+      );
       rethrow;
     }
   }
@@ -1288,10 +1358,13 @@ class TfApiClient {
     Duration timeout = _defaultTimeout,
     String? userAgent,
   }) async {
+    final uri = Uri.parse(url);
+    final started = DateTime.now();
+    logRestRequestDebug(method: 'POST', uri: uri, body: body);
     try {
       final response = await _http
           .post(
-            Uri.parse(url),
+            uri,
             headers: {
               ...?headers,
               'User-Agent': userAgent ?? await _officialUserAgent(),
@@ -1300,15 +1373,92 @@ class TfApiClient {
           )
           .timeout(timeout);
       ServerConnectionStatusService.instance.reportReachable();
+      logRestResponseDebug(
+        method: 'POST',
+        uri: uri,
+        statusCode: response.statusCode,
+        elapsed: DateTime.now().difference(started),
+        responseBody: response.body,
+      );
       return response;
-    } on TimeoutException {
+    } on TimeoutException catch (e, stackTrace) {
       _handleConnectivityFailure();
+      logRestRequestError(
+        method: 'POST',
+        uri: uri,
+        error: e,
+        stackTrace: stackTrace,
+        elapsed: DateTime.now().difference(started),
+      );
       rethrow;
-    } on SocketException {
+    } on SocketException catch (e, stackTrace) {
       _handleConnectivityFailure();
+      logRestRequestError(
+        method: 'POST',
+        uri: uri,
+        error: e,
+        stackTrace: stackTrace,
+        elapsed: DateTime.now().difference(started),
+      );
       rethrow;
-    } on http.ClientException {
+    } on http.ClientException catch (e, stackTrace) {
       _handleConnectivityFailure();
+      logRestRequestError(
+        method: 'POST',
+        uri: uri,
+        error: e,
+        stackTrace: stackTrace,
+        elapsed: DateTime.now().difference(started),
+      );
+      rethrow;
+    } catch (e, stackTrace) {
+      logRestRequestError(
+        method: 'POST',
+        uri: uri,
+        error: e,
+        stackTrace: stackTrace,
+        elapsed: DateTime.now().difference(started),
+      );
+      rethrow;
+    }
+  }
+
+  Future<http.Response> _headRequest(
+    String url, {
+    Map<String, String>? headers,
+    Duration timeout = _defaultTimeout,
+    String? userAgent,
+  }) async {
+    final uri = Uri.parse(url);
+    final started = DateTime.now();
+    logRestRequestDebug(method: 'HEAD', uri: uri, body: headers);
+    try {
+      final response = await _http
+          .head(
+            uri,
+            headers: {
+              ...?headers,
+              'User-Agent': userAgent ?? await _officialUserAgent(),
+            },
+          )
+          .timeout(timeout);
+      ServerConnectionStatusService.instance.reportReachable();
+      logRestResponseDebug(
+        method: 'HEAD',
+        uri: uri,
+        statusCode: response.statusCode,
+        elapsed: DateTime.now().difference(started),
+        responseBody: response.headers,
+      );
+      return response;
+    } catch (e, stackTrace) {
+      logRestRequestError(
+        method: 'HEAD',
+        uri: uri,
+        error: e,
+        stackTrace: stackTrace,
+        elapsed: DateTime.now().difference(started),
+      );
       rethrow;
     }
   }
@@ -1330,15 +1480,32 @@ class TfApiClient {
     String url, {
     Duration timeout = _probeTimeout,
   }) async {
+    final uri = Uri.parse(url);
+    final started = DateTime.now();
+    logRestRequestDebug(method: 'GET', uri: uri);
     try {
       final response = await _http
           .get(
-            Uri.parse(url),
+            uri,
             headers: {'User-Agent': await _officialUserAgent()},
           )
           .timeout(timeout);
+      logRestResponseDebug(
+        method: 'GET',
+        uri: uri,
+        statusCode: response.statusCode,
+        elapsed: DateTime.now().difference(started),
+        responseBody: response.body,
+      );
       return response.statusCode == 200;
-    } catch (_) {
+    } catch (e, stackTrace) {
+      logRestRequestError(
+        method: 'GET',
+        uri: uri,
+        error: e,
+        stackTrace: stackTrace,
+        elapsed: DateTime.now().difference(started),
+      );
       return false;
     }
   }
@@ -1617,6 +1784,7 @@ class TfApiClient {
     void Function(int statusCode)? onStatus,
     void Function(TfRateLimitException error)? onRateLimited,
   }) async {
+    _lastError = null;
     try {
       // 记录本次请求使用的 token
       final tokenAtRequest = _authToken;
@@ -1638,6 +1806,7 @@ class TfApiClient {
       );
       if (expired) {
         if (await _retryExpiredToken(tokenAtRequest, endedCode)) {
+          _lastError = null;
           result = await _secretPostInternal(
             path,
             body,
@@ -1649,14 +1818,19 @@ class TfApiClient {
       }
       return result;
     } on TfRateLimitException catch (e) {
+      _rememberError(const ApiError(
+        code: 'RATE_LIMITED',
+        message: 'Too many requests',
+      ));
       talker.warning(
         'secretPost $path rate limited'
         '${e.retryAfterSeconds != null ? ' (retry after ${e.retryAfterSeconds}s)' : ''}',
       );
       onRateLimited?.call(e);
       return null;
-    } catch (e) {
-      talker.error('secretPost $path failed', e);
+    } catch (e, stackTrace) {
+      _rememberError(_errorFromTransport(e));
+      talker.error('secretPost $path failed', e, stackTrace);
       return null;
     }
   }
@@ -1708,10 +1882,23 @@ class TfApiClient {
         response.body,
         preparedRequest.aesKey,
       );
-    } catch (_) {
+    } catch (e, stackTrace) {
       if (status == 429) {
         throw TfRateLimitException(retryAfterSeconds: retryAfter);
       }
+      if (status >= 400) {
+        _rememberError(_errorFromHttpStatus(status, body: response.body));
+      } else {
+        _rememberError(ApiError(
+          code: 'INVALID_RESPONSE',
+          message: 'Failed to decrypt server response: $e',
+        ));
+      }
+      talker.error(
+        'REST decryption failed: POST $path HTTP $status',
+        e,
+        stackTrace,
+      );
       rethrow;
     }
     final responseData = _parseJsonMap(plain);
@@ -1720,6 +1907,23 @@ class TfApiClient {
       if (code == null || code == 'rate_limited' || code == 'RATE_LIMITED') {
         throw TfRateLimitException(retryAfterSeconds: retryAfter);
       }
+    }
+    if (responseData != null) {
+      final rawError = responseData['error'];
+      final failed = responseData['success'] == false;
+      if (rawError != null || failed) {
+        final apiError = ApiError.fromResponse(responseData);
+        _rememberError(apiError);
+        talker.error(
+          'REST API error: POST $path HTTP $status -> ${apiError.code}: '
+          '${apiError.message}'
+          '${apiError.detail == null ? '' : ' (${apiError.detail})'}',
+        );
+      } else if (status < 400) {
+        _lastError = null;
+      }
+    } else if (status >= 400) {
+      _rememberError(_errorFromHttpStatus(status));
     }
     onDecoded?.call(responseData);
     return plain;
@@ -4665,14 +4869,9 @@ class TfApiClient {
   Future<FileAttachment?> _fetchFileInfo(String hash) async {
     try {
       final baseUrl = await getBaseUrl();
-      final response = await _http
-          .get(
-            Uri.parse(
-              '$baseUrl/file/get_file_info/${Uri.encodeComponent(hash)}',
-            ),
-            headers: {'User-Agent': await _officialUserAgent()},
-          )
-          .timeout(_defaultTimeout);
+      final response = await _getRequest(
+        '$baseUrl/file/get_file_info/${Uri.encodeComponent(hash)}',
+      );
       if (response.statusCode < 200 || response.statusCode >= 400) return null;
       final decoded = jsonDecode(
         utf8.decode(response.bodyBytes, allowMalformed: true),
@@ -4691,12 +4890,7 @@ class TfApiClient {
   Future<FileAttachment?> _headFileMetadata(String hash) async {
     try {
       final url = await getFileUrl(hash);
-      final response = await _http
-          .head(
-            Uri.parse(url),
-            headers: {'User-Agent': await _officialUserAgent()},
-          )
-          .timeout(_defaultTimeout);
+      final response = await _headRequest(url);
       if (response.statusCode < 200 || response.statusCode >= 400) return null;
       final disposition = response.headers['content-disposition'] ?? '';
       final encodedName = RegExp(

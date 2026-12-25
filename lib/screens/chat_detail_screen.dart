@@ -29,6 +29,7 @@ import '../l10n/app_localizations.dart';
 import '../widgets/mention_text_field.dart';
 import '../services/auth_state.dart';
 import '../services/api/tf_api_client.dart';
+import '../services/api/api_error_localization.dart';
 import '../services/file_service.dart';
 import '../services/image_compression_service.dart';
 import '../services/snackbar_service.dart';
@@ -1018,7 +1019,9 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
       );
       if (!mounted) return;
       if (updated == null) {
-        TouchFishSnackbarService.instance.show(l10n.chatEditFailed);
+        TouchFishSnackbarService.instance.show(
+          apiFailureMessage(context, l10n.chatEditFailed),
+        );
         return;
       }
       // 服务端返回的是权威结果

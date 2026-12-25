@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../l10n/app_localizations.dart';
 import '../models/forum_model.dart';
 import '../services/api/tf_api_client.dart';
+import '../services/api/api_error_localization.dart';
 import '../services/auth_state.dart';
 import '../services/snackbar_service.dart';
 import 'app_alert_dialog.dart';
@@ -148,7 +149,9 @@ class ForumActionMenu extends StatelessWidget {
           TouchFishSnackbarService.instance.show(l10n.forumDeleteSuccess);
           onRefresh();
         } else {
-          TouchFishSnackbarService.instance.show(l10n.forumDeleteFailed);
+          TouchFishSnackbarService.instance.show(
+            apiFailureMessage(context, l10n.forumDeleteFailed),
+          );
         }
       }
     });

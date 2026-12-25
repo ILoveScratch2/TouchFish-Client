@@ -16,6 +16,7 @@ import '../services/database_backup_service.dart';
 import '../services/snackbar_service.dart';
 import '../utils/format.dart';
 import '../services/api/tf_api_client.dart';
+import '../services/api/api_error_localization.dart';
 import '../services/auth_state.dart';
 import '../services/file_cache_service.dart';
 
@@ -526,7 +527,9 @@ class _LocalStorageSettingsState extends State<LocalStorageSettings> {
     final l10n = AppLocalizations.of(context)!;
     final uid = AuthState.instance.uid;
     if (uid == null) {
-      TouchFishSnackbarService.instance.show(l10n.commonFailedOperation);
+      TouchFishSnackbarService.instance.show(
+        apiFailureMessage(context, l10n.commonFailedOperation),
+      );
       return;
     }
     try {
@@ -541,7 +544,9 @@ class _LocalStorageSettingsState extends State<LocalStorageSettings> {
       );
     } catch (e) {
       if (!mounted) return;
-      TouchFishSnackbarService.instance.show(l10n.commonFailedOperation);
+      TouchFishSnackbarService.instance.show(
+        apiFailureMessage(context, l10n.commonFailedOperation),
+      );
     }
   }
 
@@ -549,7 +554,9 @@ class _LocalStorageSettingsState extends State<LocalStorageSettings> {
     final l10n = AppLocalizations.of(context)!;
     final uid = AuthState.instance.uid;
     if (uid == null) {
-      TouchFishSnackbarService.instance.show(l10n.commonFailedOperation);
+      TouchFishSnackbarService.instance.show(
+        apiFailureMessage(context, l10n.commonFailedOperation),
+      );
       return;
     }
     try {
@@ -562,7 +569,9 @@ class _LocalStorageSettingsState extends State<LocalStorageSettings> {
       );
     } catch (e) {
       if (!mounted) return;
-      TouchFishSnackbarService.instance.show(l10n.commonFailedOperation);
+      TouchFishSnackbarService.instance.show(
+        apiFailureMessage(context, l10n.commonFailedOperation),
+      );
     }
   }
 }

@@ -5,6 +5,7 @@ import '../models/user_profile.dart';
 import '../widgets/account/profile_picture.dart';
 import '../widgets/app_alert_dialog.dart';
 import '../services/api/tf_api_client.dart';
+import '../services/api/api_error_localization.dart';
 import '../services/auth_state.dart';
 import '../services/snackbar_service.dart';
 import '../widgets/ui/empty_state.dart';
@@ -196,7 +197,9 @@ class _ForumMemberListSheetState extends State<ForumMemberListSheet> {
       if (result == true) {
         await _fetchMembers();
       } else {
-        TouchFishSnackbarService.instance.show(l10n.forumCreateFailed);
+        TouchFishSnackbarService.instance.show(
+          apiFailureMessageWithL10n(l10n, l10n.forumCreateFailed),
+        );
       }
     }
   }

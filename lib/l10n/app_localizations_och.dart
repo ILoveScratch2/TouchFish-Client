@@ -6721,4 +6721,36 @@ class AppLocalizationsOch extends AppLocalizations {
 
   @override
   String get adminFeatureForwardDescription => '許單條轉發與合併轉發訊息。';
+
+  @override
+  String get networkErrorUnreachable => '未能連伺服器，請檢查伺服器地址或網絡連接';
+
+  @override
+  String get networkErrorTimeout => '連接伺服器逾時，請檢查網絡後重試';
+
+  @override
+  String get networkErrorInvalidResponse => '伺服器返回了無法解析之數據';
+
+  @override
+  String get fileDownloadServerUnreachable => '未能連文件伺服器，請檢查伺服器地址或網絡連接';
+
+  @override
+  String get fileDownloadTimeout => '文件下載逾時，請檢查網絡後重試';
+
+  @override
+  String get fileDownloadNotFound => '文件不存在或已被清理';
+
+  @override
+  String get fileDownloadForbidden => '無權下載此文件';
+
+  @override
+  String fileDownloadHttpError(int status) {
+    return '文件下載未成（HTTP $status）';
+  }
+
+  @override
+  String get fileDownloadWriteFailed => '文件保存未成，請檢查磁盤空間或寫入權限';
+
+  @override
+  String get fileDownloadInvalidUrl => '下載地址無效';
 }

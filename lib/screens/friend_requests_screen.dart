@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
 import '../models/friend_request.dart';
 import '../services/api/tf_api_client.dart';
+import '../services/api/api_error_localization.dart';
 import '../services/auth_state.dart';
 import '../services/chat_data_service.dart';
 import '../services/snackbar_service.dart';
@@ -15,9 +16,9 @@ import '../widgets/ui/error_state.dart';
 import '../widgets/ui/loading_indicator.dart';
 import '../widgets/ui/refreshable.dart';
 
-/// 待处理好友申请列表（服务端 /friend/requests，含申请留言）。
+/// 待处理好友申请列表
 ///
-/// 不依赖通知（通知处理完即删），是申请的持久视图。
+/// 不依赖通知（通知处理完即删）
 class FriendRequestsScreen extends StatefulWidget {
   const FriendRequestsScreen({super.key});
 
@@ -90,12 +91,16 @@ class _FriendRequestsScreenState extends State<FriendRequestsScreen> {
           accept ? l10n.chatInviteAccept : l10n.chatInviteReject,
         );
       } else {
-        TouchFishSnackbarService.instance.show(l10n.commonFailedOperation);
+        TouchFishSnackbarService.instance.show(
+          apiFailureMessage(context, l10n.commonFailedOperation),
+        );
       }
     } catch (e) {
       talker.error('FriendRequests handle failed', e);
       if (mounted) {
-        TouchFishSnackbarService.instance.show(l10n.commonFailedOperation);
+        TouchFishSnackbarService.instance.show(
+          apiFailureMessage(context, l10n.commonFailedOperation),
+        );
       }
     } finally {
       if (mounted) setState(() => _processing.remove(entry.uid));

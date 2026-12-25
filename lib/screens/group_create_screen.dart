@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../l10n/app_localizations.dart';
 import '../models/group_join_policy.dart';
 import '../services/api/tf_api_client.dart';
+import '../services/api/api_error_localization.dart';
 import '../services/auth_state.dart';
 import '../services/snackbar_service.dart';
 import '../utils/talker.dart';
@@ -99,12 +100,16 @@ class _GroupCreateScreenState extends State<GroupCreateScreen> {
         return;
       }
       if (mounted) {
-        TouchFishSnackbarService.instance.show(l10n.groupCreateFailedLimit);
+        TouchFishSnackbarService.instance.show(
+          apiFailureMessage(context, l10n.groupCreateFailedLimit),
+        );
       }
     } catch (e, stack) {
       talker.error('GroupCreate failed', e, stack);
       if (mounted) {
-        TouchFishSnackbarService.instance.show(l10n.commonFailedOperation);
+        TouchFishSnackbarService.instance.show(
+          apiFailureMessage(context, l10n.commonFailedOperation),
+        );
       }
     }
     if (mounted) setState(() => _isCreating = false);

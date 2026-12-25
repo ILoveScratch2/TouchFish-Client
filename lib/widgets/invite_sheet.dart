@@ -18,7 +18,7 @@ class InviteSheet extends StatefulWidget {
 class _InviteSheetState extends State<InviteSheet> {
   final _notificationService = NotificationService.instance;
 
-  /// 正在提交处理结果的入群申请通知，期间按钮置灰不可重复点击
+  /// 正在提交处理结果的入群申请通知
   final Set<String> _handlingJoinRequestKeys = {};
 
   @override

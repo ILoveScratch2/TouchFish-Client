@@ -1,12 +1,77 @@
 import 'package:flutter/widgets.dart';
 import '../../l10n/app_localizations.dart';
 import '../../models/api_error.dart';
+import 'tf_api_client.dart';
 
 /// 翻译一下
 String localizeApiError(BuildContext context, ApiError error) {
   final l10n = AppLocalizations.of(context);
   if (l10n == null) return error.message;
-  final localized = switch (error.code) {
+  return localizedApiErrorMessage(l10n, error) ?? error.message;
+}
+
+/// 错误码翻译
+String? localizedApiErrorMessage(AppLocalizations l10n, ApiError error) {
+  switch (error.code) {
+    case 'NETWORK_ERROR':
+      return l10n.networkErrorUnreachable;
+    case 'NETWORK_TIMEOUT':
+      return l10n.networkErrorTimeout;
+    case 'INVALID_RESPONSE':
+      return l10n.networkErrorInvalidResponse;
+    case 'RATE_LIMITED':
+      return l10n.errorCodeRateLimited;
+  }
+  if (error.code.startsWith('HTTP_')) {
+    final status = int.tryParse(error.code.substring(5));
+    if (status != null) {
+      if (status == 401) return l10n.errorCodeAuthNotAuthenticated;
+      if (status == 403) return l10n.errorCodePermissionDenied;
+      if (status == 404) return l10n.errorCodeResourceNotFound;
+      if (status == 429) return l10n.errorCodeRateLimited;
+      if (status >= 500) return l10n.errorCodeServerError;
+    }
+  }
+  final localized = _localizedApiErrorCode(l10n, error);
+  if (localized == null && error.code.startsWith('FEATURE_DISABLED_')) {
+    return l10n.errorCodeFeatureDisabled;
+  }
+  return localized;
+}
+
+/// 失败提示
+String apiFailureMessage(
+  BuildContext context,
+  String fallback, {
+  ApiError? error,
+}) {
+  final l10n = AppLocalizations.of(context);
+  if (l10n == null) return fallback;
+  return apiFailureMessageWithL10n(l10n, fallback, error: error);
+}
+
+/// 不依赖 [BuildContext]
+String apiFailureMessageWithL10n(
+  AppLocalizations l10n,
+  String fallback, {
+  ApiError? error,
+}) {
+  final resolved = error ?? TfApiClient.instance.lastError;
+  if (resolved == null) return fallback;
+  final localized = localizedApiErrorMessage(l10n, resolved);
+  if (localized != null && localized.isNotEmpty) return localized;
+  final detail = resolved.message.trim();
+  if (detail.isNotEmpty &&
+      detail != resolved.code &&
+      detail != 'UNKNOWN_ERROR' &&
+      !detail.startsWith('HTTP ')) {
+    return '$fallback：$detail';
+  }
+  return fallback;
+}
+
+String? _localizedApiErrorCode(AppLocalizations l10n, ApiError error) {
+  return switch (error.code) {
     'AUTH_TOKEN_EXPIRED' => l10n.errorCodeAuthTokenExpired,
     'AUTH_SESSION_REVOKED' => l10n.sessionEndedRevokedMessage,
     'AUTH_SESSION_REPLACED' => l10n.sessionEndedReplacedMessage,
@@ -80,14 +145,8 @@ String localizeApiError(BuildContext context, ApiError error) {
     'CONFLICT' => l10n.errorCodeConflict,
     'SERVER_ERROR' => l10n.errorCodeServerError,
     // 搜索接口直接返回小写错误码（未走统一错误信封）
-    'rate_limited' => l10n.errorCodeRateLimited,
     'search_keyword_too_short' =>
       l10n.errorCodeValidationSearchKeywordTooShort,
     _ => null,
   };
-  if (localized != null) return localized;
-  if (error.code.startsWith('FEATURE_DISABLED_')) {
-    return l10n.errorCodeFeatureDisabled;
-  }
-  return error.message;
 }

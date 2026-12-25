@@ -4,6 +4,7 @@ import '../l10n/app_localizations.dart';
 import '../models/forum_model.dart';
 import '../routes/app_routes.dart';
 import '../services/api/tf_api_client.dart';
+import '../services/api/api_error_localization.dart';
 import '../services/auth_state.dart';
 import '../services/feature_flags.dart';
 import '../widgets/account/profile_picture.dart';
@@ -256,7 +257,9 @@ class _ForumScreenState extends State<ForumScreen> {
                         _loadForums(showLoading: false);
                       } else {
                         setDialogState(() => isSubmitting = false);
-                        TouchFishSnackbarService.instance.show(l10n.forumCreateFailed);
+                        TouchFishSnackbarService.instance.show(
+                          apiFailureMessage(context, l10n.forumCreateFailed),
+                        );
                       }
                     },
               child: isSubmitting

@@ -16,6 +16,7 @@ import '../l10n/app_localizations.dart';
 import '../utils/l10n.dart';
 import '../utils/notification_avatar_attachment.dart';
 import '../utils/talker.dart';
+import 'api/rest_http_logger.dart';
 import 'inline_reply_service.dart';
 import 'permission_center.dart';
 import 'sound_service.dart';
@@ -704,13 +705,33 @@ class AppNotificationService extends ChangeNotifier
     List<WindowsImage> windowsImages = const [];
     LinuxNotificationIcon? linuxIcon;
     if (notification.avatarUrl != null && notification.avatarUrl!.startsWith('http')) {
+      final avatarUri = Uri.parse(notification.avatarUrl!);
+      logRestRequestDebug(method: 'GET', uri: avatarUri);
       try {
-        final response = await http.get(Uri.parse(notification.avatarUrl!)).timeout(const Duration(seconds: 3));
+        final response = await http.get(avatarUri).timeout(const Duration(seconds: 3));
         if (response.statusCode >= 200 && response.statusCode < 300 && response.bodyBytes.isNotEmpty) {
+          logRestResponseDebug(
+            method: 'GET',
+            uri: avatarUri,
+            statusCode: response.statusCode,
+            responseBody: '<${response.bodyBytes.length} bytes>',
+          );
           senderAvatar = ByteArrayAndroidBitmap(Uint8List.fromList(response.bodyBytes));
+        } else {
+          logRestHttpError(
+            method: 'GET',
+            uri: avatarUri,
+            statusCode: response.statusCode,
+          );
         }
-      } catch (_) {
+      } catch (e, stackTrace) {
         // 发送头像下载失败继续显示通知
+        logRestRequestError(
+          method: 'GET',
+          uri: avatarUri,
+          error: e,
+          stackTrace: stackTrace,
+        );
       }
     }
     if (!kIsWeb &&

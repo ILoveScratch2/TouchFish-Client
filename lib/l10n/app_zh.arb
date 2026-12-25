@@ -2675,5 +2675,16 @@
   "forwardCompositeMessage": "合并转发消息",
   "forwardUnavailable": "转发内容不可用",
   "adminFeatureForward": "转发消息",
-  "adminFeatureForwardDescription": "允许单条转发与合并转发消息。"
+  "adminFeatureForwardDescription": "允许单条转发与合并转发消息。",
+  "networkErrorUnreachable": "无法连接服务器，请检查服务器地址或网络连接",
+  "networkErrorTimeout": "连接服务器超时，请检查网络后重试",
+  "networkErrorInvalidResponse": "服务器返回了无法解析的数据",
+  "fileDownloadServerUnreachable": "无法连接文件服务器，请检查服务器地址或网络连接",
+  "fileDownloadTimeout": "文件下载超时，请检查网络后重试",
+  "fileDownloadNotFound": "文件不存在或已被清理",
+  "fileDownloadForbidden": "没有权限下载该文件",
+  "fileDownloadHttpError": "文件下载失败（HTTP {status}）",
+  "@fileDownloadHttpError": {"placeholders": {"status": {"type": "int"}}},
+  "fileDownloadWriteFailed": "文件保存失败，请检查磁盘空间或写入权限",
+  "fileDownloadInvalidUrl": "下载地址无效"
 }

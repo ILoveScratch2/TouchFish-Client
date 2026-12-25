@@ -2826,5 +2826,16 @@
   "forwardCompositeMessage": "Merged forwarded message",
   "forwardUnavailable": "Forwarded content unavailable",
   "adminFeatureForward": "Forward messages",
-  "adminFeatureForwardDescription": "Allow single-message and merged forwarding."
+  "adminFeatureForwardDescription": "Allow single-message and merged forwarding.",
+  "networkErrorUnreachable": "Cannot reach the server. Check the server address or network connection",
+  "networkErrorTimeout": "Server connection timed out. Check your network and try again",
+  "networkErrorInvalidResponse": "The server returned unreadable data",
+  "fileDownloadServerUnreachable": "Cannot reach the file server. Check the server address or network connection",
+  "fileDownloadTimeout": "File download timed out. Check your network and try again",
+  "fileDownloadNotFound": "File does not exist or has been cleaned up",
+  "fileDownloadForbidden": "You do not have permission to download this file",
+  "fileDownloadHttpError": "Download failed (HTTP {status})",
+  "@fileDownloadHttpError": {"placeholders": {"status": {"type": "int"}}},
+  "fileDownloadWriteFailed": "Failed to save file. Check disk space or write permissions",
+  "fileDownloadInvalidUrl": "Invalid download URL"
 }

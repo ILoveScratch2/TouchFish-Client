@@ -17,6 +17,7 @@ import '../widgets/sticker_text_renderer.dart';
 import '../widgets/ui/skeleton.dart';
 import '../models/settings_service.dart';
 import '../services/api/tf_api_client.dart';
+import '../services/api/api_error_localization.dart';
 import '../services/auth_state.dart';
 import '../services/forum_data_bus.dart';
 import '../services/snackbar_service.dart';
@@ -885,12 +886,16 @@ class _ForumPostDetailScreenState extends State<ForumPostDetailScreen> {
         TouchFishSnackbarService.instance.show(l10n.forumCommentSuccess);
         ForumDataBus.instance.notifyPostsChanged(postId: widget.postId);
       } else {
-        TouchFishSnackbarService.instance.show(l10n.forumCommentFailed);
+        TouchFishSnackbarService.instance.show(
+          apiFailureMessage(context, l10n.forumCommentFailed),
+        );
       }
     } catch (e) {
       talker.error('_submitComment failed', e);
       if (mounted && draftId == _commentDraftId) {
-        TouchFishSnackbarService.instance.show(l10n.forumCommentFailed);
+        TouchFishSnackbarService.instance.show(
+          apiFailureMessage(context, l10n.forumCommentFailed),
+        );
       }
     } finally {
       if (mounted && draftId == _commentDraftId) {
@@ -953,7 +958,9 @@ class _ForumPostDetailScreenState extends State<ForumPostDetailScreen> {
       _leavePost();
     } else {
       setState(() => _isDeletingPost = false);
-      TouchFishSnackbarService.instance.show(l10n.forumPostDeleteFailed);
+      TouchFishSnackbarService.instance.show(
+        apiFailureMessage(context, l10n.forumPostDeleteFailed),
+      );
     }
   }
 

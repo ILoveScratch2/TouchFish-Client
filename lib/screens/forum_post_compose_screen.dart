@@ -9,6 +9,7 @@ import '../l10n/app_localizations.dart';
 import 'draft_box_screen.dart';
 import '../models/user_profile.dart';
 import '../services/api/tf_api_client.dart';
+import '../services/api/api_error_localization.dart';
 import '../services/auth_state.dart';
 import '../services/file_service.dart';
 import '../services/image_compression_service.dart';
@@ -934,12 +935,16 @@ class _ForumPostComposeSheetState extends State<ForumPostComposeSheet> {
         );
       } else {
         await DraftService.instance.saveDraft(draftType, draftId, draftPayload);
-        TouchFishSnackbarService.instance.show(l10n.forumPostFailed);
+        TouchFishSnackbarService.instance.show(
+          apiFailureMessageWithL10n(l10n, l10n.forumPostFailed),
+        );
       }
     } catch (e) {
       talker.error('_submit post failed', e);
       await DraftService.instance.saveDraft(draftType, draftId, draftPayload);
-      TouchFishSnackbarService.instance.show(l10n.forumPostFailed);
+      TouchFishSnackbarService.instance.show(
+        apiFailureMessageWithL10n(l10n, l10n.forumPostFailed),
+      );
     }
   }
 }

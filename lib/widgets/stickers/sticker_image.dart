@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 import 'package:lottie/lottie.dart';
 
 import '../../models/settings_service.dart';
+import '../../services/api/rest_http_logger.dart';
 import '../../services/api/tf_api_client.dart';
 import '../../models/sticker_model.dart';
 import '../../utils/file_type_detector.dart';
@@ -92,14 +93,39 @@ class _StickerImageState extends State<StickerImage> {
     await _acquireDownloadSlot();
     try {
       final url = await TfApiClient.instance.getStickerUrl(widget.hash);
-      final response =
-          await http.get(Uri.parse(url)).timeout(const Duration(seconds: 15));
+      final uri = Uri.parse(url);
+      final started = DateTime.now();
+      logRestRequestDebug(method: 'GET', uri: uri);
+      final response = await http.get(uri).timeout(const Duration(seconds: 15));
       if (response.statusCode < 200 || response.statusCode >= 300) {
-        throw Exception('Sticker unavailable');
+        logRestHttpError(
+          method: 'GET',
+          uri: uri,
+          statusCode: response.statusCode,
+          elapsed: DateTime.now().difference(started),
+        );
+        throw Exception('Sticker unavailable (HTTP ${response.statusCode})');
       }
+      logRestResponseDebug(
+        method: 'GET',
+        uri: uri,
+        statusCode: response.statusCode,
+        elapsed: DateTime.now().difference(started),
+        responseBody: '<${response.bodyBytes.length} bytes>',
+      );
       final bytes = response.bodyBytes;
       unawaited(StickerCache.instance.put(widget.hash, bytes));
       return _StickerPayload.fromBytes(bytes);
+    } catch (e, stackTrace) {
+      logRestRequestError(
+        method: 'GET',
+        uri: Uri.parse(
+          'sticker:${widget.hash}',
+        ),
+        error: e,
+        stackTrace: stackTrace,
+      );
+      rethrow;
     } finally {
       _releaseDownloadSlot();
     }

@@ -18,10 +18,7 @@ import '../widgets/ui/loading_indicator.dart';
 import '../widgets/ui/page_backdrop.dart';
 import '../widgets/ui/refreshable.dart';
 
-/// 通知中心分类。
-///
-/// 顺序即页面顶部 Tab 顺序；第一项「重点」是默认落地的第一屏，
-/// 只展示需要优先关注的通知，避免公告/工单回执等常规通知淹没重点。
+/// 通知中心分类
 enum NotificationFilter {
   priority,
   all,
@@ -81,7 +78,7 @@ class _NotificationsScreenState extends State<NotificationsScreen>
 
   void _onTabChanged() {
     if (!mounted) return;
-    // 切换分类后回到列表顶部，避免沿用上一个分类的滚动位置
+    // 切换分类后回到列表顶部
     if (_scrollController.hasClients) {
       _scrollController.jumpTo(0);
     }

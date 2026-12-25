@@ -256,7 +256,14 @@ Future<void> _saveMessageAsFile(
     if (!context.mounted) return;
     if (result.cancelled) return;
     if (!result.succeeded) {
-      reportFailure();
+      TouchFishSnackbarService.instance.show(
+        fileDownloadErrorMessage(
+          context,
+          result,
+          fallback: l10n.fileDownloadFailed,
+        ),
+        type: SnackbarType.error,
+      );
       return;
     }
     TouchFishSnackbarService.instance.show(
