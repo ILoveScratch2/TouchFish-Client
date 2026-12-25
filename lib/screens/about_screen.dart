@@ -977,21 +977,6 @@ class _AboutScreenState extends State<AboutScreen>
                         ],
                       ),
 
-                      const SizedBox(height: 16),
-
-                      // Hello 按钮（硬编码）
-                      Center(
-                        child: FilledButton.tonal(
-                          onPressed: () {
-                            debugPrint('被你发现了！被你发现了！被你发现了！被你发现了！被你发现了！');
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('被你发现了！')),
-                            );
-                          },
-                          child: const Text('Birthday Edition'),
-                        ),
-                      ),
-
                       const SizedBox(height: 32),
 
                       // Copyright
