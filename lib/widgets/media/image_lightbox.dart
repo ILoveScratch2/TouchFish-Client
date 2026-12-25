@@ -10,19 +10,25 @@ import 'package:flutter/services.dart'
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter_blurhash/flutter_blurhash.dart';
 import 'package:dismissible_page/dismissible_page.dart';
+import 'package:mime/mime.dart' show lookupMimeType;
 import 'package:photo_view/photo_view.dart';
 import 'package:photo_view/photo_view_gallery.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../l10n/app_localizations.dart';
+import '../../models/file_attachment.dart';
 import '../../models/message_model.dart';
 import '../../models/settings_service.dart';
 import '../../services/api/tf_api_client.dart';
 import '../../services/file_cache_service.dart';
 import '../../services/file_download_service.dart';
 import '../../services/save_text_file.dart';
+import '../../services/snackbar_service.dart';
 import '../../utils/blurhash_utils.dart';
+import '../../utils/format.dart';
 import '../../utils/talker.dart';
+import '../app_context_menu.dart';
+import '../sheet_scaffold.dart';
 import 'exif_info_overlay.dart';
 import 'image_error_view.dart';
 
@@ -106,12 +112,14 @@ class _ImageLightboxState extends State<ImageLightbox> {
   bool _controlsVisible = true;
   Timer? _hideTimer;
 
-  /// 是否已切换到原图；默认展示缩略图
-  bool _showOriginal = false;
+  /// 每张图的画质覆盖：true=强制原图，false=强制缩略图，缺省按设置自动判断
+  final Map<int, bool> _originalOverride = {};
 
-  /// 服务端补齐的 blurhash（按 hash 索引）与已发起过的请求
-  final Map<String, String> _blurhashByHash = {};
-  final Set<String> _metadataRequested = {};
+  /// 服务端文件元数据（按 hash 索引）
+  final Map<String, FileAttachment> _metadataByHash = {};
+  final Map<String, Future<FileAttachment?>> _metadataFutures = {};
+
+  static final RegExp _hashPattern = RegExp(r'^[0-9a-f]{64}$');
 
   @override
   void initState() {
@@ -129,7 +137,7 @@ class _ImageLightboxState extends State<ImageLightbox> {
     _focusNode = FocusNode();
     _showExif = widget.exifData != null && widget.exifData!.isNotEmpty;
     _restartHideTimer();
-    _ensureBlurhash(_items[_currentIndex]);
+    _ensureMetadata(_items[_currentIndex]);
     _prewarmRemoteUrls();
   }
   void _prewarmRemoteUrls() {
@@ -152,27 +160,55 @@ class _ImageLightboxState extends State<ImageLightbox> {
     }
   }
 
-  /// 老消息本地可能没 blurhash
-  void _ensureBlurhash(LightboxImageItem item) {
-    final media = item.media;
-    if (isValidBlurHash(media.blurhash)) return;
-    final hash = media.fileHash ?? media.path;
-    // 本地路径/URL not HASH 服务端查不到
-    if (hash.isEmpty || hash.contains('/') || hash.contains('\\')) return;
-    if (!_metadataRequested.add(hash)) return;
-    TfApiClient.instance.getFileMetadata(hash).then((metadata) {
-      final blurhash = metadata?.blurhash;
-      if (blurhash == null || !isValidBlurHash(blurhash)) return;
-      if (!mounted) return;
-      setState(() => _blurhashByHash[hash] = blurhash);
+  /// 图片文件 hash
+  String? _metadataHashFor(LightboxImageItem item) {
+    final hash = item.media.fileHash?.trim();
+    if (hash != null && hash.isNotEmpty) return hash;
+    final path = item.media.path.trim();
+    if (_hashPattern.hasMatch(path)) return path;
+    return null;
+  }
+
+  FileAttachment? _metadataFor(LightboxImageItem item) {
+    final hash = _metadataHashFor(item);
+    return hash == null ? null : _metadataByHash[hash];
+  }
+
+  Future<FileAttachment?>? _metadataFutureFor(LightboxImageItem item) {
+    final hash = _metadataHashFor(item);
+    if (hash == null) return null;
+    final cached = _metadataByHash[hash];
+    if (cached != null) return Future.value(cached);
+    return _metadataFutures.putIfAbsent(hash, () async {
+      try {
+        final metadata = await TfApiClient.instance.getFileMetadata(hash);
+        if (metadata != null) {
+          _metadataByHash[hash] = metadata;
+          if (mounted) setState(() {});
+        } else {
+          _metadataFutures.remove(hash);
+        }
+        return metadata;
+      } catch (e) {
+        _metadataFutures.remove(hash);
+        talker.warning('load image metadata failed $hash', e);
+        return null;
+      }
     });
+  }
+
+  /// 拉取元数据（blurhash / 文件大小 / 分辨率 / 类型）；同一 hash 只请求一次
+  void _ensureMetadata(LightboxImageItem item) {
+    final future = _metadataFutureFor(item);
+    if (future == null) return;
+    unawaited(future.then<void>((_) {}, onError: (Object _) {}));
   }
 
   /// 该条目可用的 blurhash
   String? _blurhashFor(LightboxImageItem item) {
     if (isValidBlurHash(item.media.blurhash)) return item.media.blurhash;
-    final hash = item.media.fileHash ?? item.media.path;
-    return _blurhashByHash[hash];
+    final blurhash = _metadataFor(item)?.blurhash;
+    return isValidBlurHash(blurhash) ? blurhash : null;
   }
 
   @override
@@ -223,16 +259,49 @@ class _ImageLightboxState extends State<ImageLightbox> {
     return !File(path).existsSync();
   }
 
-  /// 是否应展示缩略图而非原图
-  bool _preferThumbnail(LightboxImageItem item) {
-    if (_showOriginal || !_thumbnailModeEnabled) return false;
+  double _autoOriginalLimitMb() {
+    final raw = SettingsService.instance.getValue<String>(
+      'autoOriginalImageMaxMb',
+      '1',
+    );
+    return double.tryParse(raw) ?? 1;
+  }
+
+  bool _isAutoOriginal(LightboxImageItem item) {
+    final limitMb = _autoOriginalLimitMb();
+    if (limitMb <= 0) return false;
+    final mediaSize = item.media.fileSize;
+    final fileSize = mediaSize != null && mediaSize > 0
+        ? mediaSize
+        : _metadataFor(item)?.fileSize;
+    return fileSize != null &&
+        fileSize > 0 &&
+        fileSize <= limitMb * 1024 * 1024;
+  }
+
+  bool _hasThumbnailSource(LightboxImageItem item) {
     if (!item.media.hasThumb) return false;
-    if (!_isRemoteOriginal(item)) return false;
     final path = item.media.path;
-    if (path.startsWith('http')) {
+    if (path.startsWith('http://') || path.startsWith('https://')) {
       return TfApiClient.thumbnailUrlFromFileUrl(path) != null;
     }
-    // 裸 hash
+    // 裸 hash（收到消息时 media.path 为 hash）
+    return path.isNotEmpty &&
+        !path.contains('/') &&
+        !path.contains('\\') &&
+        _hashPattern.hasMatch(path);
+  }
+
+  /// 是否应展示缩略图而非原图
+  bool _preferThumbnail(int index, LightboxImageItem item) {
+    if (!_thumbnailModeEnabled) return false;
+    if (!_hasThumbnailSource(item)) return false;
+    if (!_isRemoteOriginal(item)) return false;
+    final override = _originalOverride[index];
+    if (override == true) return false;
+    if (override == false) return true;
+    // 小图直接看原图：体积不超过设置上限时不加载缩略图
+    if (_isAutoOriginal(item)) return false;
     return true;
   }
 
@@ -482,7 +551,7 @@ class _ImageLightboxState extends State<ImageLightbox> {
           : null;
       // 缩略图模式：主图直接放缩略图
       // 向微信学习
-      final thumbUrl = _preferThumbnail(item)
+      final thumbUrl = _preferThumbnail(index, item)
           ? TfApiClient.thumbnailUrlFromFileUrl(item.media.path)
           : null;
       final provider = thumbUrl != null
@@ -550,7 +619,7 @@ class _ImageLightboxState extends State<ImageLightbox> {
           }
           final url = snapshot.data!;
           // 缩略图模式：不拉原图，直接展示缩略图
-          final thumbUrl = _preferThumbnail(item)
+          final thumbUrl = _preferThumbnail(index, item)
               ? TfApiClient.thumbnailUrlFromFileUrl(url)
               : null;
           if (thumbUrl != null) {
@@ -770,6 +839,13 @@ class _ImageLightboxState extends State<ImageLightbox> {
   Widget build(BuildContext context) {
     final mediaQuery = MediaQuery.of(context);
     final isGallery = _items.length > 1;
+    final currentItem = _items[_currentIndex];
+    final showingThumbnail = _preferThumbnail(_currentIndex, currentItem);
+    final canToggleQuality =
+        _thumbnailModeEnabled &&
+        _hasThumbnailSource(currentItem) &&
+        _isRemoteOriginal(currentItem);
+    final l10n = AppLocalizations.of(context)!;
 
     return Focus(
       focusNode: _focusNode,
@@ -822,7 +898,7 @@ class _ImageLightboxState extends State<ImageLightbox> {
                 onPageChanged: (index) {
                   setState(() => _currentIndex = index);
                   _revealControls();
-                  _ensureBlurhash(_items[index]);
+                  _ensureMetadata(_items[index]);
                 },
                 builder: (context, index) => _pageOptions(context, index),
                 loadingBuilder: (context, event) {
@@ -883,6 +959,59 @@ class _ImageLightboxState extends State<ImageLightbox> {
               ),
               ),
             ),
+
+            // 缩略图状态提示
+            if (showingThumbnail)
+              Positioned(
+                top: mediaQuery.padding.top + 56,
+                left: 16,
+                right: 16,
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 560),
+                    child: Material(
+                      color: Colors.black.withValues(alpha: 0.68),
+                      borderRadius: BorderRadius.circular(20),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(20),
+                        onTap: () {
+                          setState(() {
+                            _originalOverride[_currentIndex] = true;
+                          });
+                          _revealControls();
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 8,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.hd_outlined,
+                                size: 18,
+                                color: Colors.white70,
+                              ),
+                              const SizedBox(width: 6),
+                              Flexible(
+                                child: Text(
+                                  l10n.imageThumbnailHint,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 12,
+                                    height: 1.3,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
 
             // EXIF 信息（仅初始图：点击时已由气泡读出）。
             if (_showExif && widget.exifData != null)
@@ -1001,6 +1130,8 @@ class _ImageLightboxState extends State<ImageLightbox> {
                                   _shareCurrent(context);
                                 case 'copy':
                                   _copyCurrentLink(context);
+                                case 'info':
+                                  _showFileInfo(context);
                               }
                             },
                             itemBuilder: (context) => [
@@ -1048,6 +1179,16 @@ class _ImageLightboxState extends State<ImageLightbox> {
                                         context,
                                       )!.imageCopyLink,
                                     ),
+                                  ],
+                                ),
+                              ),
+                              PopupMenuItem(
+                                value: 'info',
+                                child: Row(
+                                  children: [
+                                    const Icon(Icons.info_outline, size: 18),
+                                    const SizedBox(width: 8),
+                                    Text(l10n.imageFileInfo),
                                   ],
                                 ),
                               ),
@@ -1105,23 +1246,20 @@ class _ImageLightboxState extends State<ImageLightbox> {
                             ),
                           ],
                           // 质量切换：默认缩略图，点按后拉原图（省流量模式友好）
-                          if (_thumbnailModeEnabled &&
-                              _items[_currentIndex].media.hasThumb &&
-                              _isRemoteOriginal(_items[_currentIndex])) ...[
+                          if (canToggleQuality) ...[
                             const SizedBox(width: 8),
                             _iconButton(
-                              icon: _showOriginal
-                                  ? Icons.hd
-                                  : Icons.hd_outlined,
-                              tooltip: _showOriginal
-                                  ? AppLocalizations.of(
-                                      context,
-                                    )!.imageViewThumbnail
-                                  : AppLocalizations.of(
-                                      context,
-                                    )!.imageViewOriginal,
+                              icon: showingThumbnail
+                                  ? Icons.hd_outlined
+                                  : Icons.hd,
+                              tooltip: showingThumbnail
+                                  ? l10n.imageViewOriginal
+                                  : l10n.imageViewThumbnail,
                               onPressed: () {
-                                setState(() => _showOriginal = !_showOriginal);
+                                setState(() {
+                                  _originalOverride[_currentIndex] =
+                                      showingThumbnail;
+                                });
                                 _revealControls();
                               },
                             ),
@@ -1168,6 +1306,187 @@ class _ImageLightboxState extends State<ImageLightbox> {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  void _showFileInfo(BuildContext context) {
+    if (_items.isEmpty || !mounted) return;
+    final index = _currentIndex;
+    final item = _items[index];
+    final isThumbnail = _preferThumbnail(index, item);
+    _ensureMetadata(item);
+    final metadataFuture = _metadataFutureFor(item);
+    final l10n = AppLocalizations.of(context)!;
+    showAppSheet<void>(
+      context: context,
+      builder: (sheetContext) => SheetScaffold(
+        titleText: l10n.imageFileInfo,
+        heightFactor: 0.68,
+        showHandle: true,
+        child: FutureBuilder<FileAttachment?>(
+          future: metadataFuture,
+          initialData: _metadataFor(item),
+          builder: (context, snapshot) {
+            final meta = snapshot.data ?? _metadataFor(item);
+            final loading = snapshot.connectionState == ConnectionState.waiting;
+            final unknown = loading ? '…' : l10n.commonUnknown;
+            final width = item.media.width ?? meta?.width;
+            final height = item.media.height ?? meta?.height;
+            final mediaSize = item.media.fileSize;
+            final size = mediaSize != null && mediaSize > 0
+                ? mediaSize
+                : meta?.fileSize;
+            final mimeRaw =
+                item.media.mimeType ?? meta?.mimeType ?? lookupMimeType(_fileNameFor(item));
+            final mime = (mimeRaw == null || mimeRaw.trim().isEmpty)
+                ? unknown
+                : mimeRaw.trim();
+            final hash =
+                item.media.fileHash ??
+                meta?.hash ??
+                _metadataHashFor(item);
+            final messageId = item.messageId == 'legacy' || item.messageId.isEmpty
+                ? null
+                : item.messageId;
+            final colorScheme = Theme.of(context).colorScheme;
+            final textTheme = Theme.of(context).textTheme;
+
+            Widget row({
+              required IconData icon,
+              required String label,
+              required String value,
+              Widget? trailing,
+              bool mono = false,
+              bool selectable = false,
+            }) {
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Icon(
+                        icon,
+                        size: 18,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            label,
+                            style: textTheme.labelSmall?.copyWith(
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          selectable
+                              ? SelectableText(
+                                  value,
+                                  contextMenuBuilder:
+                                      buildAppSelectableTextContextMenu,
+                                  style: textTheme.bodyMedium?.copyWith(
+                                    fontFamily: mono ? 'monospace' : null,
+                                  ),
+                                )
+                              : Text(
+                                  value,
+                                  style: textTheme.bodyMedium?.copyWith(
+                                    fontFamily: mono ? 'monospace' : null,
+                                  ),
+                                ),
+                        ],
+                      ),
+                    ),
+                    ?trailing,
+                  ],
+                ),
+              );
+            }
+
+            final rows = <Widget>[
+              row(
+                icon: Icons.image_outlined,
+                label: l10n.imageInfoFileName,
+                value: _fileNameFor(item),
+                selectable: true,
+              ),
+              const Divider(height: 1),
+              row(
+                icon: Icons.data_usage,
+                label: l10n.imageInfoFileSize,
+                value: size != null && size > 0
+                    ? formatBytes(size)
+                    : unknown,
+              ),
+              const Divider(height: 1),
+              row(
+                icon: Icons.crop,
+                label: l10n.imageInfoResolution,
+                value: (width != null && width > 0 && height != null && height > 0)
+                    ? '$width × $height'
+                    : unknown,
+              ),
+              const Divider(height: 1),
+              row(
+                icon: Icons.category_outlined,
+                label: l10n.imageInfoFileType,
+                value: mime,
+              ),
+              const Divider(height: 1),
+              row(
+                icon: Icons.hd_outlined,
+                label: l10n.imageInfoQuality,
+                value: isThumbnail
+                    ? l10n.imageQualityThumbnail
+                    : l10n.imageQualityOriginal,
+              ),
+              if (hash != null && hash.isNotEmpty) ...[
+                const Divider(height: 1),
+                row(
+                  icon: Icons.fingerprint,
+                  label: l10n.imageInfoFileHash,
+                  value: hash,
+                  mono: true,
+                  selectable: true,
+                  trailing: IconButton(
+                    icon: Icon(
+                      Icons.copy,
+                      size: 18,
+                      color: colorScheme.primary,
+                    ),
+                    tooltip: l10n.messageActionCopy,
+                    onPressed: () async {
+                      await Clipboard.setData(ClipboardData(text: hash));
+                      TouchFishSnackbarService.instance.show(
+                        l10n.imageInfoCopied,
+                      );
+                    },
+                  ),
+                ),
+              ],
+              if (messageId != null) ...[
+                const Divider(height: 1),
+                row(
+                  icon: Icons.tag,
+                  label: l10n.imageInfoMessageId,
+                  value: messageId,
+                  selectable: true,
+                ),
+              ],
+            ];
+
+            return ListView(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+              children: rows,
+            );
+          },
         ),
       ),
     );

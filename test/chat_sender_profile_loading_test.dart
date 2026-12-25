@@ -1,6 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:touchfish_client/models/message_model.dart';
+import 'package:touchfish_client/models/settings_service.dart';
+import 'package:touchfish_client/models/user_profile.dart';
 import 'package:touchfish_client/services/chat_data_service.dart';
+import 'package:touchfish_client/services/local_message_store.dart';
 
 ChatMessage _msg({
   required String id,
@@ -70,6 +74,45 @@ void main() {
         fetchingRooms: const {},
       );
       expect(missing, isEmpty);
+    });
+  });
+
+  group('processSyncedMessages sender profile fill', () {
+    setUpAll(() async {
+      SharedPreferences.setMockInitialValues({});
+      await SettingsService.instance.init();
+    });
+
+    setUp(() async {
+      await ChatDataService.instance.reset();
+      LocalMessageStore.instance.configureScope('https://example.test', 100);
+      await SettingsService.instance.setValue('inAppNotifications', false);
+    });
+
+    tearDown(() {
+      LocalMessageStore.instance.clearScope();
+    });
+
+    test('fills avatar from cached profile for sync messages', () {
+      ChatDataService.instance.cacheUserProfile(
+        UserProfile(
+          uid: 'U7',
+          username: 'Alice',
+          email: '',
+          stat: 'user',
+          createTime: '0',
+          avatar: 'https://example.test/avatar/7.png',
+        ),
+      );
+      ChatDataService.instance.processSyncedMessages('G9', [
+        _msg(id: '1', senderUid: 7),
+      ]);
+      final message = ChatDataService.instance.getMessages('G9').single;
+      expect(message.senderName, 'Alice');
+      expect(
+        message.senderAvatar,
+        'https://example.test/avatar/7.png?v=0',
+      );
     });
   });
 }

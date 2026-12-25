@@ -1088,6 +1088,42 @@ class AppLocalizationsOch extends AppLocalizations {
   String get imageViewThumbnail => '覽縮略圖';
 
   @override
+  String get imageThumbnailHint => '當前正在檢視壓縮後的圖片，點擊下方 HD 檢視原圖';
+
+  @override
+  String get imageFileInfo => '檔案資訊';
+
+  @override
+  String get imageQualityThumbnail => '縮略圖';
+
+  @override
+  String get imageQualityOriginal => '原圖';
+
+  @override
+  String get imageInfoFileName => '檔案名稱';
+
+  @override
+  String get imageInfoFileSize => '檔案大小';
+
+  @override
+  String get imageInfoResolution => '解析度';
+
+  @override
+  String get imageInfoFileType => '檔案類型';
+
+  @override
+  String get imageInfoQuality => '當前畫質';
+
+  @override
+  String get imageInfoFileHash => '檔案雜湊';
+
+  @override
+  String get imageInfoMessageId => '訊息 ID';
+
+  @override
+  String get imageInfoCopied => '已複製到剪貼簿';
+
+  @override
   String get chatSelectPlaceholder => '擇一對話以啟談';
 
   @override

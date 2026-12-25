@@ -2002,11 +2002,12 @@ class ChatDataService extends ChangeNotifier {
     bool isHistorical = false,
   }) {
     if (messages.isEmpty) return;
+    final filledMessages = _fillSenderInfo(messages);
     _withBatchedRoomNotify(() {
       _beginIngest();
       try {
         final timeline = <ChatMessage>[];
-        for (final msg in messages) {
+        for (final msg in filledMessages) {
           // 事件（撤回等变更
           if (msg.contentType == 'event') {
             _applyEventMessage(roomId, msg);
@@ -2166,10 +2167,7 @@ class ChatDataService extends ChangeNotifier {
     }
 
     if (!msg.isMe && msg.senderAvatar == null && msg.senderUid != null) {
-      _fetchProfileForRoom(
-        roomIdFromUid(msg.senderUid!),
-        messageRoomId: roomId,
-      );
+      _fetchProfileForRoom(roomIdFromUid(msg.senderUid!));
     }
 
     final uid = AuthState.instance.uid;
@@ -2286,7 +2284,7 @@ class ChatDataService extends ChangeNotifier {
     return DateTime.tryParse(value.toString());
   }
 
-  void _fetchProfileForRoom(String roomId, {String? messageRoomId}) {
+  void _fetchProfileForRoom(String roomId) {
     if (_userCache[roomId] != null) return;
     // 防止重复加载同一用户
     if (!_fetchingUsers.add(roomId)) return;
@@ -2315,7 +2313,6 @@ class ChatDataService extends ChangeNotifier {
           _userCache[roomIdFromUid(puid)] = profile;
           _updateRoomAndContacts(roomId, profile.username, profile.avatar);
           _fillMsgAvatars(
-            messageRoomId ?? roomId,
             puid,
             profile.username,
             profile.avatar,
@@ -2418,7 +2415,7 @@ class ChatDataService extends ChangeNotifier {
     );
     // 批量启动加载
     for (final senderRoomId in missingProfiles) {
-      _fetchProfileForRoom(senderRoomId, messageRoomId: roomId);
+      _fetchProfileForRoom(senderRoomId);
     }
   }
 
@@ -2503,43 +2500,48 @@ class ChatDataService extends ChangeNotifier {
     _notifyRoom(roomId);
   }
 
-  void _fillMsgAvatars(
-    String roomId,
-    int senderUid,
-    String? username,
-    String? avatar,
-  ) {
-    final msgs = _messageCache[roomId];
-    if (msgs == null) return;
-    var changed = false;
-    final updated = msgs.map((m) {
-      var next = m;
-      if (!next.isMe &&
-          next.senderUid == senderUid &&
-          next.senderAvatar == null) {
-        changed = true;
-        next = next.copyWith(senderName: username, senderAvatar: avatar);
+  void _fillMsgAvatars(int senderUid, String? username, String? avatar) {
+    if (avatar == null) return;
+    for (final entry in _messageCache.entries.toList(growable: false)) {
+      final roomId = entry.key;
+      final msgs = entry.value;
+      var changed = false;
+      final updated = msgs.map((m) {
+        var next = m;
+        final missingName =
+            next.senderName == null || next.senderName!.trim().isEmpty;
+        final missingAvatar = next.senderAvatar == null;
+        if (!next.isMe &&
+            next.senderUid == senderUid &&
+            (missingName || missingAvatar)) {
+          changed = true;
+          next = next.copyWith(
+            senderName: missingName ? username : next.senderName,
+            senderAvatar: next.senderAvatar ?? avatar,
+          );
+        }
+        final quote = next.quotePreview;
+        if (quote?.senderUid == senderUid && quote?.senderName == null) {
+          changed = true;
+          next = next.copyWith(
+            quotePreview: quote!.copyWith(senderName: username),
+          );
+        }
+        final forwarded = next.forwardPreview;
+        if (forwarded?.senderUid == senderUid &&
+            forwarded?.senderName == null) {
+          changed = true;
+          next = next.copyWith(
+            forwardPreview: forwarded!.copyWith(senderName: username),
+          );
+        }
+        return next;
+      }).toList();
+      if (changed) {
+        _messageCache[roomId] = RoomMessageHistory(updated);
+        unawaited(_localStore.saveMessages(roomId, updated));
+        _notifyRoom(roomId);
       }
-      final quote = next.quotePreview;
-      if (quote?.senderUid == senderUid && quote?.senderName == null) {
-        changed = true;
-        next = next.copyWith(
-          quotePreview: quote!.copyWith(senderName: username),
-        );
-      }
-      final forwarded = next.forwardPreview;
-      if (forwarded?.senderUid == senderUid && forwarded?.senderName == null) {
-        changed = true;
-        next = next.copyWith(
-          forwardPreview: forwarded!.copyWith(senderName: username),
-        );
-      }
-      return next;
-    }).toList();
-    if (changed) {
-      _messageCache[roomId] = RoomMessageHistory(updated);
-      _localStore.saveMessages(roomId, updated);
-      _notifyRoom(roomId);
     }
   }
 

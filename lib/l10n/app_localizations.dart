@@ -2218,6 +2218,78 @@ abstract class AppLocalizations {
   /// **'View thumbnail'**
   String get imageViewThumbnail;
 
+  /// No description provided for @imageThumbnailHint.
+  ///
+  /// In en, this message translates to:
+  /// **'You are viewing a compressed image. Tap HD below to view the original.'**
+  String get imageThumbnailHint;
+
+  /// No description provided for @imageFileInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'File info'**
+  String get imageFileInfo;
+
+  /// No description provided for @imageQualityThumbnail.
+  ///
+  /// In en, this message translates to:
+  /// **'Thumbnail'**
+  String get imageQualityThumbnail;
+
+  /// No description provided for @imageQualityOriginal.
+  ///
+  /// In en, this message translates to:
+  /// **'Original'**
+  String get imageQualityOriginal;
+
+  /// No description provided for @imageInfoFileName.
+  ///
+  /// In en, this message translates to:
+  /// **'File name'**
+  String get imageInfoFileName;
+
+  /// No description provided for @imageInfoFileSize.
+  ///
+  /// In en, this message translates to:
+  /// **'File size'**
+  String get imageInfoFileSize;
+
+  /// No description provided for @imageInfoResolution.
+  ///
+  /// In en, this message translates to:
+  /// **'Resolution'**
+  String get imageInfoResolution;
+
+  /// No description provided for @imageInfoFileType.
+  ///
+  /// In en, this message translates to:
+  /// **'File type'**
+  String get imageInfoFileType;
+
+  /// No description provided for @imageInfoQuality.
+  ///
+  /// In en, this message translates to:
+  /// **'Display quality'**
+  String get imageInfoQuality;
+
+  /// No description provided for @imageInfoFileHash.
+  ///
+  /// In en, this message translates to:
+  /// **'File hash'**
+  String get imageInfoFileHash;
+
+  /// No description provided for @imageInfoMessageId.
+  ///
+  /// In en, this message translates to:
+  /// **'Message ID'**
+  String get imageInfoMessageId;
+
+  /// No description provided for @imageInfoCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied to clipboard'**
+  String get imageInfoCopied;
+
   /// No description provided for @chatSelectPlaceholder.
   ///
   /// In en, this message translates to:

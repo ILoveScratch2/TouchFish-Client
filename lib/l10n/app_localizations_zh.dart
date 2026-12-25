@@ -1092,6 +1092,42 @@ class AppLocalizationsZh extends AppLocalizations {
   String get imageViewThumbnail => '查看缩略图';
 
   @override
+  String get imageThumbnailHint => '当前正在查看压缩后的图片，点击下方 HD 查看原图';
+
+  @override
+  String get imageFileInfo => '文件信息';
+
+  @override
+  String get imageQualityThumbnail => '缩略图';
+
+  @override
+  String get imageQualityOriginal => '原图';
+
+  @override
+  String get imageInfoFileName => '文件名';
+
+  @override
+  String get imageInfoFileSize => '文件大小';
+
+  @override
+  String get imageInfoResolution => '分辨率';
+
+  @override
+  String get imageInfoFileType => '文件类型';
+
+  @override
+  String get imageInfoQuality => '当前画质';
+
+  @override
+  String get imageInfoFileHash => '文件哈希';
+
+  @override
+  String get imageInfoMessageId => '消息 ID';
+
+  @override
+  String get imageInfoCopied => '已复制到剪贴板';
+
+  @override
   String get chatSelectPlaceholder => '选择一个聊天开始对话';
 
   @override

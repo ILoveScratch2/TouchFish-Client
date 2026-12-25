@@ -388,6 +388,18 @@
   "imageExif": "覽 EXIF",
   "imageViewOriginal": "覽原圖",
   "imageViewThumbnail": "覽縮略圖",
+  "imageThumbnailHint": "當前正在檢視壓縮後的圖片，點擊下方 HD 檢視原圖",
+  "imageFileInfo": "檔案資訊",
+  "imageQualityThumbnail": "縮略圖",
+  "imageQualityOriginal": "原圖",
+  "imageInfoFileName": "檔案名稱",
+  "imageInfoFileSize": "檔案大小",
+  "imageInfoResolution": "解析度",
+  "imageInfoFileType": "檔案類型",
+  "imageInfoQuality": "當前畫質",
+  "imageInfoFileHash": "檔案雜湊",
+  "imageInfoMessageId": "訊息 ID",
+  "imageInfoCopied": "已複製到剪貼簿",
 
 
   "chatSelectPlaceholder": "擇一對話以啟談",

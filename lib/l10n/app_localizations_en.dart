@@ -1150,6 +1150,43 @@ class AppLocalizationsEn extends AppLocalizations {
   String get imageViewThumbnail => 'View thumbnail';
 
   @override
+  String get imageThumbnailHint =>
+      'You are viewing a compressed image. Tap HD below to view the original.';
+
+  @override
+  String get imageFileInfo => 'File info';
+
+  @override
+  String get imageQualityThumbnail => 'Thumbnail';
+
+  @override
+  String get imageQualityOriginal => 'Original';
+
+  @override
+  String get imageInfoFileName => 'File name';
+
+  @override
+  String get imageInfoFileSize => 'File size';
+
+  @override
+  String get imageInfoResolution => 'Resolution';
+
+  @override
+  String get imageInfoFileType => 'File type';
+
+  @override
+  String get imageInfoQuality => 'Display quality';
+
+  @override
+  String get imageInfoFileHash => 'File hash';
+
+  @override
+  String get imageInfoMessageId => 'Message ID';
+
+  @override
+  String get imageInfoCopied => 'Copied to clipboard';
+
+  @override
   String get chatSelectPlaceholder => 'Select a chat to start talking';
 
   @override
